@@ -45,6 +45,7 @@ function workspace(files) {
         ideDataWindowStripTags,
         ideDataWindowExecutableSql,
         ideDataWindowOpenMapper,
+        ideDataWindowCloseEnv,
       }`)(tree, grep, (path) => String(path).split('/').pop()),
     root,
   }
@@ -235,27 +236,50 @@ check(attrSql.includes('WHERE is_deleted = 0'), 'where 仍然收成一行', attr
 
 console.log('\ndata bridge: 点 pageByQuery 时发出去的 openSql 请求')
 
-/** 假桥：记录请求，立刻回一条 ok 的回执。 */
-async function captureOpenSql(api, root, path, line) {
+/**
+ * 假桥：记录请求并作答。
+ *
+ * 跳转前会先问一次 `environments`，所以这里按动作分别回执：
+ * `options.environments` 决定环境列表；多套环境时选择器要 React 才能真渲染，
+ * 用 `options.choose` 模拟用户点选（缺省取第一行的 env）。
+ */
+async function captureOpenSql(api, root, path, line, options = {}) {
   const handlers = new Set()
   const requests = []
+  const pickers = []
   const saved = {
     addEventListener: globalThis.addEventListener,
     removeEventListener: globalThis.removeEventListener,
     dispatchEvent: globalThis.dispatchEvent,
     bridge: globalThis.__DSH_DATA_WINDOW_BRIDGE__,
   }
+  const environments = options.environments ?? [{ env: 'dev1', label: '开发', databaseCount: 3 }]
+  const store = {
+    notices: [],
+    setNotice(text) { this.notices.push(text) },
+    setEnvPicker(next) {
+      if (next === null || next === undefined) return
+      pickers.push(next)
+      setTimeout(() => {
+        const choice = options.choose === undefined ? (next.rows[0]?.env ?? null) : options.choose
+        api.ideDataWindowCloseEnv(store, choice)
+      }, 0)
+    },
+  }
   globalThis.__DSH_DATA_WINDOW_BRIDGE__ = { v: 1 }
   globalThis.addEventListener = (name, handler) => handlers.add(handler)
   globalThis.removeEventListener = (name, handler) => handlers.delete(handler)
   globalThis.dispatchEvent = (event) => {
-    requests.push(event.detail)
+    const detail = event.detail
+    requests.push(detail)
+    const payload = detail.action === 'environments'
+      ? { ok: true, root: detail.root, environments, defaultEnv: environments[0]?.env ?? '' }
+      : { ok: true, database: 'bw_order', env: detail.env ?? environments[0]?.env ?? '' }
     setTimeout(() => {
-      for (const handler of handlers) handler({ detail: { v: 1, id: event.detail.id, action: event.detail.action, ok: true } })
+      for (const handler of handlers) handler({ detail: { v: 1, id: detail.id, action: detail.action, ...payload } })
     }, 0)
     return true
   }
-  const store = { notices: [], setNotice(text) { this.notices.push(text) } }
   try {
     await api.ideDataWindowOpenMapper(store, (key) => key, root, path, 'pageByQuery', line)
   } finally {
@@ -264,7 +288,12 @@ async function captureOpenSql(api, root, path, line) {
     globalThis.dispatchEvent = saved.dispatchEvent
     globalThis.__DSH_DATA_WINDOW_BRIDGE__ = saved.bridge
   }
-  return { request: requests[0], notices: store.notices }
+  return {
+    requests,
+    request: requests.find((entry) => entry.action !== 'environments'),
+    pickers,
+    notices: store.notices,
+  }
 }
 
 const clickApi = workspace({
@@ -289,12 +318,34 @@ const clicked = await captureOpenSql(
 )
 const payload = clicked.request ?? {}
 check(payload.action === 'openSql', '发出的是 openSql 请求', String(payload.action))
+check(payload.env === 'dev1', '只有一个环境时直接带上它，不弹选择器', `${payload.env} / pickers=${clicked.pickers.length}`)
+check(clicked.pickers.length === 0, '单环境不打断用户', String(clicked.pickers.length))
 check(payload.title === 'PlatformOrderMapper.pageByQuery', '标题带类名与方法名', payload.title)
 check(/-- defaults: page=1; req=1/.test(payload.sql ?? ''), '头部列出默认参数', payload.sql)
 check(!/-- unresolved include/.test(payload.sql ?? ''), '没有未解析的 include', payload.sql)
 check((payload.sql ?? '').includes('WHERE p.order_no = 1'), 'SQL 带上了 otherFilters 里的条件', payload.sql)
 check(!/\bWHERE\s+ORDER\s+BY\b/i.test(payload.sql ?? ''), '不会发出空 WHERE 的 SQL', payload.sql)
 check(clicked.notices.includes('dataWindowOpening'), '点击后先提示正在打开', JSON.stringify(clicked.notices))
+
+console.log('\ndata bridge: 多个环境时先选环境再打开')
+
+const manyEnvs = [
+  { env: 'dev1', label: '开发', databaseCount: 6, default: true },
+  { env: 'test', label: '测试', databaseCount: 4 },
+]
+const multi = await captureOpenSql(clickApi.api, clickApi.root,
+  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java',
+  8, { environments: manyEnvs })
+check(multi.pickers.length === 1, '多环境时弹一次选择器', String(multi.pickers.length))
+check((multi.pickers[0]?.rows ?? []).length === 2, '选择器列出全部环境', JSON.stringify(multi.pickers[0]?.rows))
+check(multi.request?.env === 'dev1', '选择器里选中的环境进了请求', String(multi.request?.env))
+check(multi.requests[0]?.action === 'environments', '先问环境再打开', String(multi.requests[0]?.action))
+
+const cancelled = await captureOpenSql(clickApi.api, clickApi.root,
+  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java',
+  8, { environments: manyEnvs, choose: null })
+check(cancelled.requests.length === 1, '取消选择后不再发打开请求', String(cancelled.requests.length))
+check(!cancelled.notices.includes('dataWindowOpening'), '取消时不提示正在打开', JSON.stringify(cancelled.notices))
 
 console.log('\ndata bridge: 真实 SQL 不会被当成标签删掉')
 

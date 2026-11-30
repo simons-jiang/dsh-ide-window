@@ -494,5 +494,10 @@
   "theme_cobalt2": "钴蓝 Cobalt2",
   "theme_shades_of_purple": "紫影 Shades of Purple",
   "theme_winter_is_coming": "凛冬 Winter is Coming",
-  "theme_noctis": "夜曲 Noctis"
+  "theme_noctis": "夜曲 Noctis",
+  "dataWindowPickEnv": "选择环境",
+  "dataWindowEnvDefault": "默认",
+  "dataWindowEnvDatabases": "{n} 个库",
+  "dataWindowEnvLoading": "正在获取数据窗口的环境…",
+  "dataWindowEnvNoTable": "这个环境里没有这张表"
 }

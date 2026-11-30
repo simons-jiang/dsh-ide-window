@@ -494,5 +494,10 @@
   "theme_cobalt2": "Cobalt2",
   "theme_shades_of_purple": "Shades of Purple",
   "theme_winter_is_coming": "Winter is Coming",
-  "theme_noctis": "Noctis"
+  "theme_noctis": "Noctis",
+  "dataWindowPickEnv": "Choose an environment",
+  "dataWindowEnvDefault": "default",
+  "dataWindowEnvDatabases": "{n} databases",
+  "dataWindowEnvLoading": "Reading the data window environments…",
+  "dataWindowEnvNoTable": "That table is not in this environment"
 }

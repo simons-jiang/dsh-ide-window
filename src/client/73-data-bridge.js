@@ -25,6 +25,11 @@ const IDE_DATA_WINDOW_RESPONSE = 'dsh-data-window:response'
 const IDE_DATA_WINDOW_TAG_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|[^>"'])*`
 
 const IDE_DATA_WINDOW_ACK_MS = 2000
+/**
+ * 列环境要等数据窗口切过去看有没有发现完（它自己上限 20s），给得比开表宽。
+ * 超时就当「没得选」继续，不让选择器把一次跳转卡死。
+ */
+const IDE_DATA_WINDOW_ENV_ACK_MS = 8000
 
 /** Whether the data window plugin is installed and active in this page. */
 function ideDataWindowAvailable() {
@@ -32,7 +37,7 @@ function ideDataWindowAvailable() {
 }
 
 /** One request/response round trip; always resolves, never rejects. */
-function ideDataWindowRequest(detail) {
+function ideDataWindowRequest(detail, timeoutMs = IDE_DATA_WINDOW_ACK_MS) {
   if (!ideDataWindowAvailable()) return Promise.resolve({ ok: false, reason: 'not-installed' })
   const id = typeof globalThis.crypto?.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
@@ -47,7 +52,7 @@ function ideDataWindowRequest(detail) {
     const timer = setTimeout(() => {
       cleanup()
       resolve({ ok: false, reason: 'timeout' })
-    }, IDE_DATA_WINDOW_ACK_MS)
+    }, timeoutMs)
     const cleanup = () => {
       clearTimeout(timer)
       globalThis.removeEventListener(IDE_DATA_WINDOW_RESPONSE, onResponse)
@@ -57,6 +62,47 @@ function ideDataWindowRequest(detail) {
       detail: { v: 1, id, ...detail },
     }))
   })
+}
+
+/** 一个工作区发现到的环境；失败/未安装时是空数组（按「没得选」处理）。 */
+async function ideDataWindowEnvironments(root) {
+  if (root === '') return []
+  const ack = await ideDataWindowRequest({ action: 'environments', root }, IDE_DATA_WINDOW_ENV_ACK_MS)
+  if (ack?.ok !== true || !Array.isArray(ack.environments)) return []
+  return ack.environments.filter((row) => typeof row?.env === 'string' && row.env !== '')
+}
+
+/** 等待用户在环境列表里点一个；取消时回传 null。 */
+let ideDataWindowEnvResolve = null
+
+function ideDataWindowPickEnv(store, rows) {
+  return new Promise((resolve) => {
+    ideDataWindowEnvResolve = resolve
+    store.setEnvPicker({ rows })
+  })
+}
+
+/** 收尾：关浮层并把结果交给等待方（点选、Esc、点遮罩都走这里）。 */
+function ideDataWindowCloseEnv(store, env) {
+  store.setEnvPicker(null)
+  const resolve = ideDataWindowEnvResolve
+  ideDataWindowEnvResolve = null
+  if (resolve !== null) resolve(env)
+}
+
+/**
+ * 跳转前问一次环境：0 套 → 不指定；1 套 → 直接用它；多套 → 让用户选。
+ *
+ * @returns 环境名（空串表示不指定），用户取消时是 null —— 调用方要整个中止。
+ */
+async function ideDataWindowChooseEnv(store, tr, root) {
+  if (root === '' || !ideDataWindowAvailable()) return ''
+  store.setNotice(tr('dataWindowEnvLoading'))
+  const rows = await ideDataWindowEnvironments(root)
+  store.setNotice('')
+  if (rows.length === 0) return ''
+  if (rows.length === 1) return rows[0].env
+  return await ideDataWindowPickEnv(store, rows)
 }
 
 /** Read one workspace file through the plugin's own text route. */
@@ -91,6 +137,7 @@ function ideDataWindowNotice(store, tr, ack, label) {
     'no-datasource': 'dataWindowNoDatasource',
     'table-not-found': 'dataWindowNoTable',
     'query-failed': 'dataWindowQueryFailed',
+    'env-not-found': 'dataWindowEnvNoTable',
   }
   const key = reasons[ack?.reason] ?? 'dataWindowFailed'
   store.setNotice(`${tr(key)}${ack?.reason === undefined ? '' : ` (${ack.reason})`}`)
@@ -108,10 +155,13 @@ async function ideDataWindowOpenEntity(store, tr, root, path) {
     store.setNotice(tr('dataWindowNoTableName'))
     return
   }
+  const env = await ideDataWindowChooseEnv(store, tr, root)
+  if (env === null) return
   store.setNotice(tr('dataWindowOpening'))
   const ack = await ideDataWindowRequest({
     action: 'openTable',
     root,
+    env,
     schema: parsed.schema,
     table: parsed.table,
   })
@@ -578,12 +628,74 @@ async function ideDataWindowOpenMapper(store, tr, root, path, symbol, line) {
     unresolved.length === 0 ? '' : `-- unresolved include: ${unresolved.join(', ')}`,
   ].filter((line) => line !== '').join('\n')
   const header = notes === '' ? '' : `${notes}\n`
+  const env = await ideDataWindowChooseEnv(store, tr, root)
+  if (env === null) return
   store.setNotice(tr('dataWindowOpening'))
   const ack = await ideDataWindowRequest({
     action: 'openSql',
     root,
+    env,
     sql: `${header}${sql}`,
     title: `${typeName}.${name}`,
   })
   ideDataWindowNotice(store, tr, ack, `${typeName}.${name}`)
+}
+
+/**
+ * 「先选环境」浮层：`openTable` / `openSql` 碰到多套环境时挡在前面。
+ *
+ * 点一行回传环境名；Esc / 点遮罩 / 关闭键回传 null（整次跳转中止，什么也不做）。
+ * 挂在面板层（`shell.overlay` 之外的 `state.envPicker`），和文件树的选择器同一套度量。
+ */
+function IdeDataWindowEnvPicker({ store, state, tr }) {
+  const picker = state.envPicker
+  useEffect(() => {
+    if (picker === null || picker === undefined) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      ideDataWindowCloseEnv(store, null)
+    }
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => globalThis.removeEventListener('keydown', onKey, true)
+  }, [store, picker])
+  if (picker === null || picker === undefined) return null
+  const close = () => ideDataWindowCloseEnv(store, null)
+  const rows = Array.isArray(picker.rows) ? picker.rows : []
+  return h(React.Fragment, null, [
+    h(IdeStyles, { key: 'style' }),
+    h('div', {
+      key: 'backdrop',
+      className: 'iw-overlay',
+      onPointerDown: close,
+      onContextMenu: (event) => {
+        event.preventDefault()
+        close()
+      },
+    }, h('div', {
+      key: 'card',
+      className: 'iw-pop iw-env-pop',
+      role: 'dialog',
+      'aria-label': tr('dataWindowPickEnv'),
+      onPointerDown: (event) => event.stopPropagation(),
+    }, [
+      h('div', { key: 'head', className: 'iw-pop-head' }, [
+        h('span', { key: 't', className: 'iw-pop-name' }, tr('dataWindowPickEnv')),
+        h('button', { key: 'x', type: 'button', className: 'iw-pop-close', title: tr('close'), onClick: close }, '\u00d7'),
+      ]),
+      h('div', { key: 'body', className: 'iw-pick-body' }, rows.map((row) => h('button', {
+        key: row.env,
+        type: 'button',
+        className: 'iw-pick-row',
+        onClick: () => ideDataWindowCloseEnv(store, row.env),
+      }, [
+        h('span', { key: 'main', className: 'iw-pick-main' }, String(row.label ?? row.env)),
+        h('span', { key: 'sub', className: 'iw-pick-sub' }, [
+          row.default === true ? tr('dataWindowEnvDefault') : '',
+          tr('dataWindowEnvDatabases').replace('{n}', String(Number(row.databaseCount) || 0)),
+        ].filter((part) => part !== '').join(' · ')),
+      ]))),
+    ])),
+  ])
 }

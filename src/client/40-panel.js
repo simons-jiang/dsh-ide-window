@@ -557,6 +557,12 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
       state,
       tr,
     }),
+    h(IdeDataWindowEnvPicker, {
+      key: 'envpicker',
+      store,
+      state,
+      tr,
+    }),
     h(IdeGutterMenu, {
       key: 'guttermenu',
       store,

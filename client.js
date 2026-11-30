@@ -501,6 +501,11 @@ window.__ModuleLoader__.load({
     "theme_shades_of_purple": "Shades of Purple",
     "theme_winter_is_coming": "Winter is Coming",
     "theme_noctis": "Noctis",
+    "dataWindowPickEnv": "Choose an environment",
+    "dataWindowEnvDefault": "default",
+    "dataWindowEnvDatabases": "{n} databases",
+    "dataWindowEnvLoading": "Reading the data window environments…",
+    "dataWindowEnvNoTable": "That table is not in this environment",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -995,6 +1000,11 @@ window.__ModuleLoader__.load({
     "theme_shades_of_purple": "紫影 Shades of Purple",
     "theme_winter_is_coming": "凛冬 Winter is Coming",
     "theme_noctis": "夜曲 Noctis",
+    "dataWindowPickEnv": "选择环境",
+    "dataWindowEnvDefault": "默认",
+    "dataWindowEnvDatabases": "{n} 个库",
+    "dataWindowEnvLoading": "正在获取数据窗口的环境…",
+    "dataWindowEnvNoTable": "这个环境里没有这张表",
   }
 
 // ---- 00-css.js -----------------------------------------------------------
@@ -3540,6 +3550,8 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-overlay .iw-diff-body,
 .iw-overlay .iw-pick-body { flex: 1 1 auto; min-height: 0; }
+/* 环境选择器比差异视图窄得多：一列「环境名 + 库数」，不要铺满一屏。 */
+.iw-overlay .iw-pop.iw-env-pop { width: min(420px, 92vw); max-height: min(60vh, 480px); }
 .iw-pop-close {
   border: 0;
   border-radius: 4px;
@@ -5799,6 +5811,8 @@ function ideCreateStore(refs) {
     treeMenu: null,
     /** A file-tree overlay (diff or picker), or null. */
     treePopup: null,
+    /** 「先选环境」浮层：`{ rows }`, or null. */
+    envPicker: null,
     /** A file the tree should scroll to: `{ path, stamp }`, or null. */
     revealFile: null,
     /** Files shown with Git annotate: `path → true`. */
@@ -6829,6 +6843,11 @@ function ideCreateStore(refs) {
     patch({ treePopup: popup === null || popup === undefined ? null : popup })
   }
 
+  /** Open or close the data-window environment picker. */
+  function setEnvPicker(picker) {
+    patch({ envPicker: picker === null || picker === undefined ? null : picker })
+  }
+
   /** Turn the Git annotate gutter on or off for one file. */
   function toggleAnnotate(path) {
     if (typeof path !== 'string' || path === '') return
@@ -7151,6 +7170,7 @@ function ideCreateStore(refs) {
     closeMenus,
     setTreeMenu,
     setTreePopup,
+    setEnvPicker,
     setCodeMenu,
     setCodeSymbolMenu,
     setLastSymbol,
@@ -9448,6 +9468,9 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
       return
     }
+    // A notice left by an earlier action would sit next to a working chain and
+    // contradict it ("没有已知调用点" while the tree lists five).
+    store.setNotice('')
     const anchor = popupAt(event, 620)
     const started = ideNow()
     const root = { name, path: tab.path, line: position.line + 1, position }
@@ -10473,6 +10496,12 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
     }),
     h(IdeTreePopup, {
       key: 'treepopup',
+      store,
+      state,
+      tr,
+    }),
+    h(IdeDataWindowEnvPicker, {
+      key: 'envpicker',
       store,
       state,
       tr,
@@ -12033,10 +12062,16 @@ function ideTextualIsDeclaration(text, name) {
   if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
   const use = new RegExp(`\\b${ideRegexEscape(name)}\\s*\\(`)
   if (!use.test(text)) return false
+  // A declaration is `<type tokens> name(`. The tokens must be real words:
+  // letting `\s` be part of a token made `        helper(` look like
+  // `type helper(`, so every indented line counted as a declaration — and the
+  // caller sweep then dropped every real call row.
   const declaration = new RegExp(
-    `^\\s*(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\\s+)*[\\w$<>\\[\\],.?\\s]+\\s+${ideRegexEscape(name)}\\s*\\(`,
+    `^\\s*(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\\s+)*[\\w$<>\\[\\],.?]+(?:\\s+[\\w$<>\\[\\],.?]+)*\\s+${ideRegexEscape(name)}\\s*\\(`,
   )
-  return declaration.test(text)
+  if (!declaration.test(text)) return false
+  // `return helper(` / `new Helper(` have the same shape but are calls.
+  return !new RegExp(`\\b(?:return|throw|new|assert|else|case|yield|do|try)\\s+${ideRegexEscape(name)}\\s*\\(`).test(text)
 }
 
 /**
@@ -12063,12 +12098,93 @@ function ideTextualIsReceiverCall(text, name) {
 }
 
 /**
+ * Index of the `(` that opens `name(...)` on one line, or `-1`.
+ *
+ * `indexOf(name)` alone is not enough: the receiver may contain the name
+ * (`generateService.generate(`) and a name that is a prefix of another
+ * identifier would point at the wrong place.
+ */
+function ideParenIndex(text, name) {
+  const line = String(text ?? '')
+  let from = 0
+  while (from < line.length) {
+    const at = line.indexOf(name, from)
+    if (at < 0) return -1
+    const before = at === 0 ? '' : line[at - 1]
+    const rest = line.slice(at + name.length)
+    const indent = rest.length - rest.trimStart().length
+    if (!/[\w$]/.test(before) && rest[indent] === '(') return at + name.length + indent
+    from = at + name.length
+  }
+  return -1
+}
+
+/**
+ * How many arguments (or parameters) sit inside the `(...)` that starts at
+ * `line`/`column`.
+ *
+ * `-1` means "could not read it with confidence" — the list never closes inside
+ * a 200-line window, or it holds a comma whose nesting is ambiguous (`<>`,
+ * `{}`, a comment). Callers must treat that as unknown, never as zero: the
+ * count is what tells overloads apart, and a wrong number would drop a real
+ * call edge.
+ */
+function ideArityAt(lines, line, column) {
+  let depth = 0
+  let commas = 0
+  let content = false
+  let started = false
+  for (let index = Math.max(0, line); index < lines.length && index <= line + 200; index += 1) {
+    const text = String(lines[index] ?? '')
+    for (let at = index === line ? Math.max(0, column) : 0; at < text.length; at += 1) {
+      const char = text[at]
+      if (char === '"' || char === "'") {
+        const quote = char
+        at += 1
+        while (at < text.length && text[at] !== quote) {
+          if (text[at] === '\\') at += 1
+          at += 1
+        }
+        if (started && depth === 1) content = true
+        continue
+      }
+      if (char === '/' && (text[at + 1] === '/' || text[at + 1] === '*')) return -1
+      if (char === '<' || char === '>' || char === '{' || char === '}') {
+        if (started) return -1
+        continue
+      }
+      if (char === '(') {
+        depth += 1
+        started = true
+        continue
+      }
+      if (char === ')') {
+        if (depth === 0) return -1
+        depth -= 1
+        if (depth === 0 && started) return content ? commas + 1 : 0
+        continue
+      }
+      if (!started || depth !== 1) continue
+      if (char === ',') {
+        commas += 1
+        content = true
+        continue
+      }
+      if (char !== ' ' && char !== '\t') content = true
+    }
+  }
+  return -1
+}
+
+/**
  * Text fallback for symbols the engine reports no usages for.
  *
  * Two shapes matter:
  *  - a **method**: search its own name at call sites, and for a non-static one
  *    keep only receiver calls (`service.detail(...)`) — a bare `detail(...)` is
- *    usually a different local helper;
+ *    usually a different local helper. The exception is a bare call in the file
+ *    that declares the method: a private method cannot be reached from anywhere
+ *    else, so there the argument count decides between overloads;
  *  - a **field** (Lombok-style property): the field has no accessor in the
  *    sources and references on it answer only its declaration, so its
  *    `getX`/`setX`/`isX` call sites are the closest thing to usages.
@@ -12110,6 +12226,25 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
     // the owner, so the receiver is one.
     return /^[A-Z]/.test(receiver) && owners.includes(receiver)
   }
+  /**
+   * Whether a bare call in the declaring file has the declaration's arity.
+   *
+   * `advance(billId, from, to)` and `advance(billId, from, to, a, b)` are two
+   * methods behind one name; without this the callers of a private method would
+   * include the other overload's calls.
+   */
+  const arityAgrees = async (path, line, text, name) => {
+    const declarationLines = await linesOf(tabPath)
+    if (declarationLines === undefined) return true
+    const params = ideArityAt(declarationLines, position.line, position.character)
+    if (params < 0) return true
+    const callLines = await linesOf(path)
+    if (callLines === undefined) return true
+    const open = ideParenIndex(String(callLines[line - 1] ?? text), name)
+    if (open < 0) return true
+    const args = ideArityAt(callLines, line - 1, open)
+    return args < 0 || args === params
+  }
   const collect = async (pattern, names, requireReceiver) => {
     const found = await ideGrepQuery(root, pattern, { caseSensitive: true, extensions: IDE_CODE_EXTENSIONS })
     if (found.ok !== true) return []
@@ -12121,8 +12256,14 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
       const text = String(match.text ?? '')
       const name = names.find((candidate) => ideTextualIsCall(text, candidate))
       if (name === undefined) continue
-      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) continue
-      if (requireReceiver && !(await receiverBelongsTo(match.path, match.line - 1, text, name))) continue
+      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) {
+        // A bare call reaches this method only from the file that declares it;
+        // anywhere else the name means that class's own method.
+        if (match.path !== tabPath) continue
+        if (!(await arityAgrees(match.path, match.line, text, name))) continue
+      } else if (requireReceiver && !(await receiverBelongsTo(match.path, match.line - 1, text, name))) {
+        continue
+      }
       seen.add(key)
       rows.push({ path: match.path, line: match.line, snippet: match.text })
     }
@@ -12622,84 +12763,6 @@ function ideChainDeclaresAt(lines, line) {
   return ideDeclarations(lines, line - 1, line).length > 0
 }
 
-/**
- * Index of the `(` that opens `name(...)` on one line, or `-1`.
- *
- * `indexOf(name)` alone is not enough: the receiver may contain the name
- * (`generateService.generate(`) and a name that is a prefix of another
- * identifier would point at the wrong place.
- */
-function ideChainParenAt(text, name) {
-  const line = String(text ?? '')
-  let from = 0
-  while (from < line.length) {
-    const at = line.indexOf(name, from)
-    if (at < 0) return -1
-    const before = at === 0 ? '' : line[at - 1]
-    const rest = line.slice(at + name.length)
-    const indent = rest.length - rest.trimStart().length
-    if (!/[\w$]/.test(before) && rest[indent] === '(') return at + name.length + indent
-    from = at + name.length
-  }
-  return -1
-}
-
-/**
- * How many arguments (or parameters) sit inside the `(...)` that starts at
- * `line`/`column`.
- *
- * `-1` means "could not read it with confidence" — the list never closes inside
- * a 200-line window, or it holds a comma whose nesting is ambiguous (`<>`,
- * `{}`, a comment). Callers must treat that as unknown, never as zero: the
- * count is what tells overloads apart, and a wrong number would drop a real
- * call edge.
- */
-function ideChainArity(lines, line, column) {
-  let depth = 0
-  let commas = 0
-  let content = false
-  let started = false
-  for (let index = Math.max(0, line); index < lines.length && index <= line + 200; index += 1) {
-    const text = String(lines[index] ?? '')
-    for (let at = index === line ? Math.max(0, column) : 0; at < text.length; at += 1) {
-      const char = text[at]
-      if (char === '"' || char === "'") {
-        const quote = char
-        at += 1
-        while (at < text.length && text[at] !== quote) {
-          if (text[at] === '\\') at += 1
-          at += 1
-        }
-        if (started && depth === 1) content = true
-        continue
-      }
-      if (char === '/' && (text[at + 1] === '/' || text[at + 1] === '*')) return -1
-      if (char === '<' || char === '>' || char === '{' || char === '}') {
-        if (started) return -1
-        continue
-      }
-      if (char === '(') {
-        depth += 1
-        started = true
-        continue
-      }
-      if (char === ')') {
-        if (depth === 0) return -1
-        depth -= 1
-        if (depth === 0 && started) return content ? commas + 1 : 0
-        continue
-      }
-      if (!started || depth !== 1) continue
-      if (char === ',') {
-        commas += 1
-        content = true
-        continue
-      }
-      if (char !== ' ' && char !== '\t') content = true
-    }
-  }
-  return -1
-}
 
 /**
  * Turn the caller tree into the tree the popup shows.
@@ -12787,12 +12850,12 @@ async function ideCallChain(store, root, options = {}) {
    */
   const belongsToAnotherOverload = async (node, location) => {
     const callerLines = await linesOf(location.path)
-    const open = ideChainParenAt(callerLines[location.line - 1], node.name)
+    const open = ideParenIndex(callerLines[location.line - 1], node.name)
     if (open < 0) return false
     const overloads = (await declarationsOf(node.path)).filter((entry) => entry.name === node.name)
     if (overloads.length < 2) return false
-    const args = ideChainArity(callerLines, location.line - 1, open)
-    const params = ideChainArity(await linesOf(node.path), node.position.line, node.position.character)
+    const args = ideArityAt(callerLines, location.line - 1, open)
+    const params = ideArityAt(await linesOf(node.path), node.position.line, node.position.character)
     return args >= 0 && params >= 0 && args !== params
   }
   /**
@@ -14803,6 +14866,11 @@ const IDE_DATA_WINDOW_RESPONSE = 'dsh-data-window:response'
 const IDE_DATA_WINDOW_TAG_ATTRS = String.raw`(?:"[^"]*"|'[^']*'|[^>"'])*`
 
 const IDE_DATA_WINDOW_ACK_MS = 2000
+/**
+ * 列环境要等数据窗口切过去看有没有发现完（它自己上限 20s），给得比开表宽。
+ * 超时就当「没得选」继续，不让选择器把一次跳转卡死。
+ */
+const IDE_DATA_WINDOW_ENV_ACK_MS = 8000
 
 /** Whether the data window plugin is installed and active in this page. */
 function ideDataWindowAvailable() {
@@ -14810,7 +14878,7 @@ function ideDataWindowAvailable() {
 }
 
 /** One request/response round trip; always resolves, never rejects. */
-function ideDataWindowRequest(detail) {
+function ideDataWindowRequest(detail, timeoutMs = IDE_DATA_WINDOW_ACK_MS) {
   if (!ideDataWindowAvailable()) return Promise.resolve({ ok: false, reason: 'not-installed' })
   const id = typeof globalThis.crypto?.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
@@ -14825,7 +14893,7 @@ function ideDataWindowRequest(detail) {
     const timer = setTimeout(() => {
       cleanup()
       resolve({ ok: false, reason: 'timeout' })
-    }, IDE_DATA_WINDOW_ACK_MS)
+    }, timeoutMs)
     const cleanup = () => {
       clearTimeout(timer)
       globalThis.removeEventListener(IDE_DATA_WINDOW_RESPONSE, onResponse)
@@ -14835,6 +14903,47 @@ function ideDataWindowRequest(detail) {
       detail: { v: 1, id, ...detail },
     }))
   })
+}
+
+/** 一个工作区发现到的环境；失败/未安装时是空数组（按「没得选」处理）。 */
+async function ideDataWindowEnvironments(root) {
+  if (root === '') return []
+  const ack = await ideDataWindowRequest({ action: 'environments', root }, IDE_DATA_WINDOW_ENV_ACK_MS)
+  if (ack?.ok !== true || !Array.isArray(ack.environments)) return []
+  return ack.environments.filter((row) => typeof row?.env === 'string' && row.env !== '')
+}
+
+/** 等待用户在环境列表里点一个；取消时回传 null。 */
+let ideDataWindowEnvResolve = null
+
+function ideDataWindowPickEnv(store, rows) {
+  return new Promise((resolve) => {
+    ideDataWindowEnvResolve = resolve
+    store.setEnvPicker({ rows })
+  })
+}
+
+/** 收尾：关浮层并把结果交给等待方（点选、Esc、点遮罩都走这里）。 */
+function ideDataWindowCloseEnv(store, env) {
+  store.setEnvPicker(null)
+  const resolve = ideDataWindowEnvResolve
+  ideDataWindowEnvResolve = null
+  if (resolve !== null) resolve(env)
+}
+
+/**
+ * 跳转前问一次环境：0 套 → 不指定；1 套 → 直接用它；多套 → 让用户选。
+ *
+ * @returns 环境名（空串表示不指定），用户取消时是 null —— 调用方要整个中止。
+ */
+async function ideDataWindowChooseEnv(store, tr, root) {
+  if (root === '' || !ideDataWindowAvailable()) return ''
+  store.setNotice(tr('dataWindowEnvLoading'))
+  const rows = await ideDataWindowEnvironments(root)
+  store.setNotice('')
+  if (rows.length === 0) return ''
+  if (rows.length === 1) return rows[0].env
+  return await ideDataWindowPickEnv(store, rows)
 }
 
 /** Read one workspace file through the plugin's own text route. */
@@ -14869,6 +14978,7 @@ function ideDataWindowNotice(store, tr, ack, label) {
     'no-datasource': 'dataWindowNoDatasource',
     'table-not-found': 'dataWindowNoTable',
     'query-failed': 'dataWindowQueryFailed',
+    'env-not-found': 'dataWindowEnvNoTable',
   }
   const key = reasons[ack?.reason] ?? 'dataWindowFailed'
   store.setNotice(`${tr(key)}${ack?.reason === undefined ? '' : ` (${ack.reason})`}`)
@@ -14886,10 +14996,13 @@ async function ideDataWindowOpenEntity(store, tr, root, path) {
     store.setNotice(tr('dataWindowNoTableName'))
     return
   }
+  const env = await ideDataWindowChooseEnv(store, tr, root)
+  if (env === null) return
   store.setNotice(tr('dataWindowOpening'))
   const ack = await ideDataWindowRequest({
     action: 'openTable',
     root,
+    env,
     schema: parsed.schema,
     table: parsed.table,
   })
@@ -15356,14 +15469,76 @@ async function ideDataWindowOpenMapper(store, tr, root, path, symbol, line) {
     unresolved.length === 0 ? '' : `-- unresolved include: ${unresolved.join(', ')}`,
   ].filter((line) => line !== '').join('\n')
   const header = notes === '' ? '' : `${notes}\n`
+  const env = await ideDataWindowChooseEnv(store, tr, root)
+  if (env === null) return
   store.setNotice(tr('dataWindowOpening'))
   const ack = await ideDataWindowRequest({
     action: 'openSql',
     root,
+    env,
     sql: `${header}${sql}`,
     title: `${typeName}.${name}`,
   })
   ideDataWindowNotice(store, tr, ack, `${typeName}.${name}`)
+}
+
+/**
+ * 「先选环境」浮层：`openTable` / `openSql` 碰到多套环境时挡在前面。
+ *
+ * 点一行回传环境名；Esc / 点遮罩 / 关闭键回传 null（整次跳转中止，什么也不做）。
+ * 挂在面板层（`shell.overlay` 之外的 `state.envPicker`），和文件树的选择器同一套度量。
+ */
+function IdeDataWindowEnvPicker({ store, state, tr }) {
+  const picker = state.envPicker
+  useEffect(() => {
+    if (picker === null || picker === undefined) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      ideDataWindowCloseEnv(store, null)
+    }
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => globalThis.removeEventListener('keydown', onKey, true)
+  }, [store, picker])
+  if (picker === null || picker === undefined) return null
+  const close = () => ideDataWindowCloseEnv(store, null)
+  const rows = Array.isArray(picker.rows) ? picker.rows : []
+  return h(React.Fragment, null, [
+    h(IdeStyles, { key: 'style' }),
+    h('div', {
+      key: 'backdrop',
+      className: 'iw-overlay',
+      onPointerDown: close,
+      onContextMenu: (event) => {
+        event.preventDefault()
+        close()
+      },
+    }, h('div', {
+      key: 'card',
+      className: 'iw-pop iw-env-pop',
+      role: 'dialog',
+      'aria-label': tr('dataWindowPickEnv'),
+      onPointerDown: (event) => event.stopPropagation(),
+    }, [
+      h('div', { key: 'head', className: 'iw-pop-head' }, [
+        h('span', { key: 't', className: 'iw-pop-name' }, tr('dataWindowPickEnv')),
+        h('button', { key: 'x', type: 'button', className: 'iw-pop-close', title: tr('close'), onClick: close }, '\u00d7'),
+      ]),
+      h('div', { key: 'body', className: 'iw-pick-body' }, rows.map((row) => h('button', {
+        key: row.env,
+        type: 'button',
+        className: 'iw-pick-row',
+        onClick: () => ideDataWindowCloseEnv(store, row.env),
+      }, [
+        h('span', { key: 'main', className: 'iw-pick-main' }, String(row.label ?? row.env)),
+        h('span', { key: 'sub', className: 'iw-pick-sub' }, [
+          row.default === true ? tr('dataWindowEnvDefault') : '',
+          tr('dataWindowEnvDatabases').replace('{n}', String(Number(row.databaseCount) || 0)),
+        ].filter((part) => part !== '').join(' · ')),
+      ]))),
+    ])),
+  ])
 }
 
 // ---- 74-float.js ---------------------------------------------------------

@@ -2540,6 +2540,8 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-overlay .iw-diff-body,
 .iw-overlay .iw-pick-body { flex: 1 1 auto; min-height: 0; }
+/* 环境选择器比差异视图窄得多：一列「环境名 + 库数」，不要铺满一屏。 */
+.iw-overlay .iw-pop.iw-env-pop { width: min(420px, 92vw); max-height: min(60vh, 480px); }
 .iw-pop-close {
   border: 0;
   border-radius: 4px;

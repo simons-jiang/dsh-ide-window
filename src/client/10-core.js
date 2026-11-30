@@ -891,6 +891,8 @@ function ideCreateStore(refs) {
     treeMenu: null,
     /** A file-tree overlay (diff or picker), or null. */
     treePopup: null,
+    /** 「先选环境」浮层：`{ rows }`, or null. */
+    envPicker: null,
     /** A file the tree should scroll to: `{ path, stamp }`, or null. */
     revealFile: null,
     /** Files shown with Git annotate: `path → true`. */
@@ -1921,6 +1923,11 @@ function ideCreateStore(refs) {
     patch({ treePopup: popup === null || popup === undefined ? null : popup })
   }
 
+  /** Open or close the data-window environment picker. */
+  function setEnvPicker(picker) {
+    patch({ envPicker: picker === null || picker === undefined ? null : picker })
+  }
+
   /** Turn the Git annotate gutter on or off for one file. */
   function toggleAnnotate(path) {
     if (typeof path !== 'string' || path === '') return
@@ -2243,6 +2250,7 @@ function ideCreateStore(refs) {
     closeMenus,
     setTreeMenu,
     setTreePopup,
+    setEnvPicker,
     setCodeMenu,
     setCodeSymbolMenu,
     setLastSymbol,

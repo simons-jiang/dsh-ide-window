@@ -335,7 +335,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 `src/client/73-data-bridge.js` 是数据窗口（`dsh-data-window`）事件桥的**调用方**，契约在对方仓库的 `docs/BRIDGE.md`：
 
 - 数据窗口激活时设置 `window.__DSH_DATA_WINDOW_BRIDGE__ = { v: 1 }`；本插件只在标记存在时显示菜单项；
-- 请求 `dsh-data-window:request`（`openTable` / `openSql`），回执 `dsh-data-window:response`，按 `id` 匹配，2s 超时；
+- 请求 `dsh-data-window:request`（`environments` / `openTable` / `openSql`），回执 `dsh-data-window:response`，按 `id` 匹配，2s 超时（`environments` 8s）；
+- **跳转前先问环境**：`openTable`/`openSql` 之前先发 `environments`——0 套照旧不带，1 套直接用它的 `env`，多套弹 `IdeDataWindowEnvPicker`（`.iw-overlay` + `.iw-pick-row`，`state.envPicker`）让用户点；取消就整次中止、什么都不做。选中的 `env` 随请求带上，数据窗口只在该环境里找表/挑库，找不到回 `env-not-found`（IDE 提示「这个环境里没有这张表」）
 - 文件树右键 Java/Kotlin 文件 → 解析 `@TableName` 发 `openTable`；编辑器符号右键 → Mapper 方法发 `openSql`（`@Select` 等注解优先，其次按 namespace 在 XML 里找 statement，动态 SQL 会带注释提示原文粘贴）；
 - MyBatis 动态 SQL 会先转成可执行 SQL：`<foreach>` 展开 3 条默认值、`#{}`/`${}` 按方法签名里的参数类型填默认值（数字 `1`、字符串 `'demo'`、日期时间），SQL 头部注释列出默认参数；XML 的 `<if>/<where>/<set>/<trim>/<choose>` 会展开成静态 SQL。仍不自动执行，用户在数据窗口里改值后自己跑。
 - **`<include refid="..."/>` 会展开再拼**（`test/data-bridge.mjs` 有用例）：同文件 `<sql id>`、跨命名空间的片段、嵌套 include、include 自带的 `<property>` 都解析；解析不到的 refid 在 SQL 里留 `/* include not found: x */` 并在头部注释列出，条件被吃光后剩下的空 `WHERE` 直接去掉——绝不给数据窗口一段 `WHERE` 后面直接 `ORDER BY` 的语法错误 SQL。
