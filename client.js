@@ -19398,6 +19398,25 @@ function ideSidebarCollapsed() {
 }
 
 /**
+ * 导航栏「这一轮是谁收起的」台账（和 dsh-data-window 共用，见 AGENTS.md）。
+ *
+ * 收起以后可能换到兄弟面板，再切回对话——收起的那个面板实例早就不在了，
+ * 「我收的我负责还原」这种实例标志就丢了归属，栏再也不会打开。所以归属记在
+ * 两个插件共享的全局标记上：谁把栏收起来就置 true，离开面板家族时由最后
+ * 离开的一方还原并清掉。
+ */
+const IDE_SIDEBAR_FOLD_KEY = '__DSH_PANEL_SIDEBAR_FOLDED__'
+
+/** 面板家族是否把导航栏收起来过。 */
+function ideFoldLedger() {
+  return globalThis[IDE_SIDEBAR_FOLD_KEY] === true
+}
+
+function ideSetFoldLedger(value) {
+  globalThis[IDE_SIDEBAR_FOLD_KEY] = value === true
+}
+
+/**
  * 中栏面板家族「谁占着」的约定（和 dsh-data-window 共用，见 AGENTS.md）。
  *
  * 面板挂载时把自己的 id 写进 `globalThis.__DSH_ACTIVE_PANEL__`；卸载时**延后一拍**
@@ -20110,7 +20129,7 @@ function apply(ctx) {
   // Entering is now purely "fold the column and (from this plugin's own
   // controls) open the float"; the panel never re-selects itself.
   let immersive = false
-  let sidebarHidden = false
+
   /**
    * Whether the workspace panel has been opened in this page. The file-address
    * claim stays off until it has, so a user who never uses this panel keeps the
@@ -20130,20 +20149,26 @@ function apply(ctx) {
    */
   const IDE_WIDE_LAYOUT = 1024
 
-  /** Hide the navigation column, unless the user already had it closed. */
+  /** Hide the navigation column, unless it is already closed. */
   function hideSidebar() {
     const layout = refs.layout.current
-    if (layout === undefined || sidebarHidden) return
+    if (layout === undefined) return
     if ((Number(globalThis.innerWidth) || 0) < IDE_WIDE_LAYOUT) return
     if (ideSidebarCollapsed()) return
     layout.toggleSidebar()
-    sidebarHidden = true
+    ideSetFoldLedger(true)
   }
 
-  /** Put the navigation column back, but only if this mode closed it. */
+  /**
+   * Put the navigation column back when the family is left.
+   *
+   * 归属看共享台账而不是本实例的标志：收起可能是兄弟面板（数据窗口）做的，
+   * 切换过去再回对话时得由最后离开的一方还原。用户自己又展开的情况不动它。
+   */
   function restoreSidebar() {
-    if (!sidebarHidden) return
-    sidebarHidden = false
+    if (!ideFoldLedger()) return
+    ideSetFoldLedger(false)
+    if (!ideSidebarCollapsed()) return
     refs.layout.current?.toggleSidebar()
     // Restoring the column changes the shell's geometry; a resize notification
     // is what makes the shell re-measure instead of leaving the composer laid
@@ -20305,7 +20330,7 @@ function apply(ctx) {
 
   /** Toolbar control: the user takes over the column, so this mode stops owning it. */
   function toggleSidebarManually() {
-    sidebarHidden = false
+    ideSetFoldLedger(false)
     refs.layout.current?.toggleSidebar()
   }
 

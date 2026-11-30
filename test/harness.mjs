@@ -158,7 +158,10 @@ function stubContext(remote, log) {
   const layout = {
     panelInfo: { getSnapshot: () => ({ activePanelId: null }) },
     selectPanel: (id) => record.selected = id,
-    toggleSidebar: () => { record.sidebarToggles = (record.sidebarToggles ?? 0) + 1 },
+    toggleSidebar: () => {
+      record.sidebarToggles = (record.sidebarToggles ?? 0) + 1
+      column.collapsed = !column.collapsed
+    },
     beginNavigation: () => new AbortController().signal,
     openRightbar: () => {},
     closeRightbar: () => {},
@@ -268,11 +271,20 @@ const window = {
     load(spec) { loaded.push(spec) },
   },
 }
+// The shell's navigation column: `ideSidebarCollapsed()` reads the frame marker,
+// and `layout.toggleSidebar()` flips it — one shared flag so a fold is visible to
+// the next restore, the way it is in the real shell.
+const column = { collapsed: false }
 const sandbox = {
   window,
   console,
   React: undefined,
-  document: { querySelector: () => null, documentElement: { lang: 'zh-CN' } },
+  document: {
+    querySelector: (selector) => (selector === '[data-shell-overlay]'
+      ? { parentElement: { hasAttribute: (name) => name === 'data-sidebar-collapsed' && column.collapsed } }
+      : null),
+    documentElement: { lang: 'zh-CN' },
+  },
   navigator: { language: 'zh-CN' },
   localStorage: (() => {
     // A real map: persistence checks are meaningless against a no-op store.
@@ -3220,6 +3232,7 @@ check(modeStore.getState().activePath === 'src/App.ts', 'a path outside the work
 const selectionsBeforeMount = mode.record.selected
 const leave = mainInject.onEnter()
 check(mode.record.sidebarToggles === 1, 'entering hides the navigation column', String(mode.record.sidebarToggles))
+check(column.collapsed === true, 'the column really is collapsed after entering')
 check(mode.record.selected === selectionsBeforeMount, 'entering never re-selects a panel', String(mode.record.selected))
 check(typeof mainInject.onEnter() === 'function', 'a repeated mount effect is a no-op cleanup')
 mainInject.onEnter()()
@@ -3228,6 +3241,7 @@ leave()
 // 还原是延后一拍的：切换面板时兄弟插件会在同一拍里认领中栏，先让出这一拍。
 await tick()
 check(mode.record.sidebarToggles === 2, 'leaving restores the navigation column', String(mode.record.sidebarToggles))
+check(column.collapsed === false, 'the column really is expanded again after leaving')
 
 // 换到另一个插件面板（数据窗口）时不能还原：它认领了中栏，导航栏继续收起。
 const leaveForSibling = mainInject.onEnter()
@@ -3237,6 +3251,7 @@ sandbox.__DSH_ACTIVE_PANEL__ = 'dsh-data-window:database'
 leaveForSibling()
 await tick()
 check(mode.record.sidebarToggles === 3, 'switching to another plugin panel keeps the column folded', String(mode.record.sidebarToggles))
+check(sandbox.__DSH_PANEL_SIDEBAR_FOLDED__ === true, 'the fold ledger survives the switch, so the sibling can hand it back', String(sandbox.__DSH_PANEL_SIDEBAR_FOLDED__))
 sandbox.__DSH_ACTIVE_PANEL__ = ''
 // 从兄弟面板回到本面板再回对话：栏一直收着（进场不再重复折叠），离开时才还原。
 const leaveBack = mainInject.onEnter()
