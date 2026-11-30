@@ -24,6 +24,23 @@ async function dictionary(locale) {
   return `  const IDE_TEXT_${locale.toUpperCase()} = {\n${body}\n  }`
 }
 
+/**
+ * 安装引导内联进 bundle。
+ *
+ * 这两份 markdown 是用户「复制给 AI」的原文。以前由宿主路由按请求读文件，可
+ * 宿主模块要重启 DSH 才会重新加载——用户刷新了页面、拿到带按钮的新客户端，
+ * 宿主要是旧的，点下去就是 404，而失败提示又在对话框背后，看起来像「点了没
+ * 反应」。内联之后没有网络、没有版本耦合：客户端自己就有全文。
+ */
+async function guides() {
+  const entries = []
+  for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md']]) {
+    const text = await readFile(join(here, 'docs', 'guides', file), 'utf8')
+    entries.push(`    ${JSON.stringify(id)}: ${JSON.stringify(text)},`)
+  }
+  return `  const IDE_GUIDES = {\n${entries.join('\n')}\n  }`
+}
+
 const fragments = []
 for (const name of files) {
   const text = await readFile(join(sourceDir, name), 'utf8')
@@ -42,6 +59,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 ${await dictionary('en')}
 ${await dictionary('zh')}
+${await guides()}
 
 ${fragments.join('\n')}
     // 'shortcuts' is read directly at apply time (the plugin contributes two

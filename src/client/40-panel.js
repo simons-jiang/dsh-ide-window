@@ -184,22 +184,27 @@ let ideSetupDismissed = false
 /**
  * The guide shown when the LSP seam is not mounted.
  *
- * Browsing works without a language server; navigating does not. The page says
- * what is missing, how to install the pinned LSP packages, where the JetBrains
- * licence lives, and re-checks on demand.
+ * Browsing works without a language server; navigating does not. The page used to
+ * print two commands, which assumed the user had the repository checked out and
+ * could tell which step failed on their own. It now hands over an install guide
+ * written for an AI assistant: the user pastes it into any assistant (DSH's own
+ * conversation included) and that one probes the machine, installs, and verifies.
  */
 function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
+  // 结果就地显示在按钮下面：横幅在对话框背后，用户看不到。
+  const [copyState, setCopyState] = useState('')
+  // 剪贴板有可能「报成功但没写进去」（窗口没焦点时 execCommand 会这样），
+  // 所以复制完再给一个「显示全文」的入口，任何环境都拿得到这段文字。
+  const [showManual, setShowManual] = useState(false)
   if (open !== true) return null
-  const mac = ideHostIsMacos()
-  // The commands are the whole point of this page: copy-paste, in order, for the
-  // machine that runs DSH — not for the browser's rendering mode.
-  const scriptCommand = mac
-    ? '~/dev/dsh-ide-window/enable-navigation.sh'
-    : '& "$env:USERPROFILE\\dev\\dsh-ide-window\\enable-navigation.ps1"'
-  const licenceCommand = mac
-    ? '~/.dsh/lsp-bin/*/bin/intellij-server license login'
-    : '& "$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe" license login'
-  const copyAll = () => ideCopyWithNotice(store, tr, `${scriptCommand}\n${licenceCommand}`)
+  const copyGuide = () => {
+    const guide = ideGuideText('navigation')
+    if (guide === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('setupGuidePrefix')}\n\n${guide}`) ? 'done' : 'failed')
+  }
   return h('div', {
     key: 'backdrop',
     className: 'iw-setup-backdrop',
@@ -215,35 +220,52 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
     h('div', { key: 'title', className: 'iw-setup-title' }, tr('setupTitle')),
     h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('setupBody'))),
     h('ol', { key: 'steps', className: 'iw-setup-steps' }, [
+      // 按钮就放在第 1 步下面：用户读到「点下面的按钮」时手边就是它。
       h('li', { key: 's1' }, [
-        h('div', { key: 'l', className: 'iw-setup-step-label' }, tr('setupStepScript')),
-        h('pre', { key: 'c', className: 'iw-setup-code' }, scriptCommand),
+        tr('setupStepGuide'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('button', {
+          key: 'guide',
+          type: 'button',
+          className: 'iw-btn primary',
+          onClick: copyGuide,
+        }, tr('setupCopyGuide'))),
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('setupGuideCopied') : tr('setupGuideFailed')),
+        // 剪贴板不可用时至少让用户能选中全文手动复制，别只给一句「失败了」。
+        copyState === 'done' && showManual !== true ? h('button', {
+          key: 'show',
+          type: 'button',
+          className: 'iw-setup-linkish',
+          onClick: () => setShowManual(true),
+        }, tr('setupGuideShow')) : null,
+        copyState === 'failed' || showManual === true ? h('textarea', {
+          key: 'manual',
+          className: 'iw-setup-manual',
+          readOnly: true,
+          rows: 6,
+          value: `${tr('setupGuidePrefix')}\n\n${ideGuideText('navigation')}`,
+          onFocus: (event) => event.target.select(),
+        }) : null,
       ]),
+      // 授权链接同样贴着第 2 步，而不是挤在句子里。
       h('li', { key: 's2' }, [
-        h('div', { key: 'l', className: 'iw-setup-step-label' }, tr('setupStepLicence')),
-        h('pre', { key: 'c', className: 'iw-setup-code' }, licenceCommand),
+        tr('setupStepLicence'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
+          key: 'a',
+          href: 'https://account.jetbrains.com/licenses',
+          target: '_blank',
+          rel: 'noreferrer',
+        }, 'account.jetbrains.com')),
       ]),
       h('li', { key: 's3' }, tr('setupStepRestart')),
-    ]),
-    h('div', { key: 'licence', className: 'iw-setup-link' }, [
-      `${tr('setupLicence')} `,
-      h('a', {
-        key: 'a',
-        href: 'https://account.jetbrains.com/licenses',
-        target: '_blank',
-        rel: 'noreferrer',
-      }, 'account.jetbrains.com'),
     ]),
     still === true
       ? h('div', { key: 'still', className: 'iw-setup-still' }, tr('setupStill'))
       : null,
     h('div', { key: 'actions', className: 'iw-setup-actions' }, [
-      h('button', {
-        key: 'copy',
-        type: 'button',
-        className: 'iw-btn',
-        onClick: copyAll,
-      }, tr('setupCopyAll')),
       h('button', {
         key: 'check',
         type: 'button',
@@ -254,7 +276,7 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
       h('button', {
         key: 'close',
         type: 'button',
-        className: 'iw-btn primary',
+        className: 'iw-btn',
         onClick: onClose,
       }, tr('setupClose')),
     ]),

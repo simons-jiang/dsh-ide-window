@@ -186,6 +186,17 @@ async function ideDoctorQuery() {
   }
 }
 
+/**
+ * One install guide, exactly as it ships (`docs/guides/*.md`, inlined by build.mjs).
+ *
+ * @returns the markdown, or '' for an unknown id.
+ */
+function ideGuideText(id) {
+  const guides = typeof IDE_GUIDES === 'object' && IDE_GUIDES !== null ? IDE_GUIDES : {}
+  const text = guides[id]
+  return typeof text === 'string' ? text : ''
+}
+
 /** The Java-kind route, resolved against the page base. */
 function ideKindsUrl() {
   const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'

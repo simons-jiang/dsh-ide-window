@@ -20,17 +20,15 @@
     "icon.svg",
     "README.md",
     "AGENTS.md",
-    "install.sh",
-    "install.ps1",
-    "enable-navigation.sh",
-    "enable-navigation.ps1",
     "themes/",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "docs/guides/navigation.md",
+    "docs/guides/install.md"
   ],
   "scripts": {
     "build": "node build.mjs",
     "check": "node --check index.js && node --check client.js",
-    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/status.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/inference.mjs && node test/maven.mjs && node test/theme.mjs && node test/screenshot.mjs"
+    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/status.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/inference.mjs && node test/maven.mjs && node test/theme.mjs && node test/screenshot.mjs && node test/guide.mjs"
   },
   "dsh": {
     "bundle": {

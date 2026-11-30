@@ -202,8 +202,16 @@ window.__ModuleLoader__.load({
     "gutterMenuAnnotate": "Annotate with Git blame",
     "gutterMenuUnannotate": "Close Git annotate",
     "setupTitle": "Code navigation is not ready",
-    "setupBody": "Browsing, search, Git and copied references already work. Navigation, call chains and usage counts need a JetBrains language server — run the two commands below.",
+    "setupBody": "Browsing, search, Git and copy-reference work already; jumping, call chains and usage counts need the JetBrains language server. Three steps:",
+    "setupStepGuide": "Press “Copy the install guide (for an AI)” below and paste it into any AI assistant (DSH’s own conversation works). It probes this machine — OS, DSH version, profile — and installs the pipeline packages, the server and the config.",
+    "setupStepLicence": "When it asks you to sign in, use this link and make sure the account holds an IDEA Ultimate licence:",
+    "setupStepRestart": "Quit DSH completely (⌘Q / tray exit), reopen it, and press “Check again”.",
     "setupLicence": "Licence:",
+    "setupCopyGuide": "Copy the install guide (for an AI)",
+    "setupGuideCopied": "Copied. Paste it into any AI assistant — it installs and verifies from there.",
+    "setupGuideShow": "Didn’t paste? Show the full text",
+    "setupGuideFailed": "Could not read the install guide; check the DSH startup log",
+    "setupGuidePrefix": "Following the guide below, install and verify DSH code navigation (the IntelliJ language server) on this machine.",
     "setupRecheck": "Check again",
     "setupChecking": "Checking…",
     "setupClose": "Close",
@@ -278,10 +286,6 @@ window.__ModuleLoader__.load({
     "referenceInserted": "Reference inserted into the chat",
     "referenceInsertedPlain": "Inserted as a plain-text reference",
     "referenceNoEditor": "Composer not found; nothing was inserted",
-    "setupStepScript": "Step 1: run the install script (packages, server download, config; use your own path if it is not at the default location)",
-    "setupStepLicence": "Step 2: license the server (opens a browser; an existing license prints \"licensed\")",
-    "setupStepRestart": "Finally: quit DSH completely (⌘Q / tray) and reopen it.",
-    "setupCopyAll": "Copy commands",
     "theme": "Theme",
     "themeTitle": "Theme",
     "themeDark": "Dark themes",
@@ -701,8 +705,16 @@ window.__ModuleLoader__.load({
     "gutterMenuAnnotate": "使用 Git 追溯注解",
     "gutterMenuUnannotate": "关闭 Git 追溯注解",
     "setupTitle": "代码导航未就绪",
-    "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要 JetBrains 语言服务器。按下面两条命令走一遍即可。",
+    "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要 JetBrains 语言服务器。按下面三步走一遍即可。",
+    "setupStepGuide": "点下面「复制安装引导（给 AI）」，把内容贴给任意 AI 助手（贴进 DSH 的对话也行）——它会探测这台机器的系统、DSH 版本和 profile，装好管道包、服务器和配置。",
+    "setupStepLicence": "它要授权时，从这个入口登录，并确认账号有 IDEA Ultimate 授权：",
+    "setupStepRestart": "完全退出 DSH（⌘Q / 托盘退出）再打开，回来点「重新检测」确认。",
     "setupLicence": "授权入口：",
+    "setupCopyGuide": "复制安装引导（给 AI）",
+    "setupGuideCopied": "已复制。粘贴给任意 AI 助手即可，它会照着装完并验证。",
+    "setupGuideShow": "没粘上？显示全文",
+    "setupGuideFailed": "取不到安装引导，请看 DSH 启动日志",
+    "setupGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装并验证 DSH 的代码导航（IntelliJ 语言服务器）。",
     "setupRecheck": "重新检测",
     "setupChecking": "检测中…",
     "setupClose": "关闭",
@@ -777,10 +789,6 @@ window.__ModuleLoader__.load({
     "referenceInserted": "引用已插入对话",
     "referenceInsertedPlain": "已插入纯文本引用",
     "referenceNoEditor": "未找到对话输入框，引用未插入",
-    "setupStepScript": "第 1 步：运行安装脚本（装管道包、下载服务器、写好配置；脚本不在默认位置就改成你的路径）",
-    "setupStepLicence": "第 2 步：授权（会打开浏览器；已授权会直接显示 licensed）",
-    "setupStepRestart": "最后：完全退出 DSH（⌘Q / 托盘退出）再打开。",
-    "setupCopyAll": "复制命令",
     "theme": "主题",
     "themeTitle": "主题切换器",
     "themeDark": "深色主题",
@@ -1005,6 +1013,10 @@ window.__ModuleLoader__.load({
     "dataWindowEnvDatabases": "{n} 个库",
     "dataWindowEnvLoading": "正在获取数据窗口的环境…",
     "dataWindowEnvNoTable": "这个环境里没有这张表",
+  }
+  const IDE_GUIDES = {
+    "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——也就是 IntelliJ 语言服务器那套。\n> 用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、⌥+单击能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `ls ~/.dsh/lsp-bin` | 同上 |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名。\n\n## 1. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n\n## 2. 取语言服务器（约 390 MB，解开后约 1.2 GB）\n\n按架构选一个包，**只能用 `download.jetbrains.com`**（`download-cdn.jetbrains.com` 的同名路径会 404）：\n\n| 系统 | 包 |\n|---|---|\n| macOS Apple Silicon | `intellij-server-271.2085.0-aarch64.sit` |\n| macOS Intel | `intellij-server-271.2085.0.sit` |\n| Windows x64 | `intellij-server-271.2085.0.win.zip` |\n| Windows ARM64 | `intellij-server-271.2085.0-aarch64.win.zip` |\n\nBase URL：`https://download.jetbrains.com/language-server/intellij-server/271.2085.0/`\n\n```sh\n# macOS：下载并解压到 ~/.dsh/lsp-bin（归档是 zip 格式，用 unzip）\nmkdir -p ~/.dsh/lsp-bin ~/.dsh/lsp-data\ncurl -fL -o /tmp/ij-server.zip \"https://download.jetbrains.com/language-server/intellij-server/271.2085.0/intellij-server-271.2085.0-aarch64.sit\"\nunzip -q -o /tmp/ij-server.zip -d ~/.dsh/lsp-bin\nrm -f /tmp/ij-server.zip\nls ~/.dsh/lsp-bin/*/bin/intellij-server      # 必须能看到这个可执行文件\n```\n\n```powershell\n# Windows\nNew-Item -ItemType Directory -Force \"$env:USERPROFILE\\.dsh\\lsp-bin\",\"$env:USERPROFILE\\.dsh\\lsp-data\" | Out-Null\nInvoke-WebRequest -Uri \"https://download.jetbrains.com/language-server/intellij-server/271.2085.0/intellij-server-271.2085.0.win.zip\" -OutFile \"$env:TEMP\\ij-server.zip\"\nExpand-Archive -Path \"$env:TEMP\\ij-server.zip\" -DestinationPath \"$env:USERPROFILE\\.dsh\\lsp-bin\" -Force\nRemove-Item \"$env:TEMP\\ij-server.zip\"\ndir \"$env:USERPROFILE\\.dsh\\lsp-bin\\*\\bin\\intellij-server.exe\"\n```\n\n- 解出来的目录通常叫 `intellij-server-2027.1`，里面的 `bin/intellij-server`（Windows `.exe`）就是后面要写进配置的路径。\n- 下载中断就重试（服务器支持断点，`curl -C -`）；空间不够（< 2 GB）先告诉用户，别硬装。\n\n## 3. 写 `cordis.patch.yml` 的两行\n\n文件在 `~/.dsh/profiles/<profile>/cordis.patch.yml`，**它是一个顶层 YAML 数组**。把下面这段插到**最前面**\n（文件不存在就新建），把 `<服务器路径>` 换成第 2 步的真实绝对路径：\n\n```yaml\n# 代码导航：IntelliJ Language Server\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <服务器路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - --stdio\n              - --eula=cd82e6cdaf2790f1\n              - --system-path=<$DSH>/lsp-data/intellij-server\n              - --data-sharing=none\n              - --log-level=WARNING\n            maxDocumentBytes: 4000000\n```\n\n- macOS 路径形如 `/Users/<你>/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server`；\n  Windows 用正斜杠或双反斜杠，例如 `C:/Users/<你>/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server.exe`。\n- `--eula=cd82e6cdaf2790f1` 是 EULA 认可标记，**不能删**，删了服务器会拒绝启动。\n- 文件里**已经有 `id: lsp`** 时不要重复插入，改成校正里面的 `command:` 与 `--system-path=` 两行（路径可能来自别的机器）。\n- 改完用 `node -e \"require('js-yaml')\"` 之类校验不方便时，至少确认：缩进是 4 个空格一层、`- insert:` 前面没有别的列表项吃掉它。\n\n## 4. 授权（JetBrains 账号）\n\n服务器要授权才干活；没授权时所有查询都会返回 `-32802: no active JetBrains license`。\n\n```sh\n# macOS\n~/.dsh/lsp-bin/*/bin/intellij-server license status\n~/.dsh/lsp-bin/*/bin/intellij-server license login --browser   # 会在浏览器打开登录页\n```\n\n```powershell\n# Windows\n& \"$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe\" license status\n& \"$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe\" license login --browser\n```\n\n- `license status` 输出里出现 `licensed` 才算成功。\n- 需要用户自己在浏览器里登录（有 JetBrains 账号、且账号下有 IDEA Ultimate 授权）。**这一步必须用户配合**，请明确告诉他点了什么。\n- 其它子命令：`login`（不给浏览器参数，命令行贴票据）、`activate`、`trial`、`reset`。\n\n## 5. 重启 DSH（必须完全退出）\n\n授权状态和管道包都在**进程启动时**读，普通关窗不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 6. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；`⌥+单击`（Windows `Alt+单击`）能弹出调用链。\n2. **文件层**（你自己确认）：\n   - `~/.dsh/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `~/.dsh/profiles/$P/cordis.patch.yml` 里有 `id: lsp` 与 `id: lsp-stdio`；\n   - `~/.dsh/lsp-bin/*/bin/intellij-server` 可执行。\n3. **日志**（仍然不对时看这里）：`~/.dsh/logs/dsh-ide-window.log`（插件侧）与 `~/.dsh/lsp-data/intellij-server/log`（服务器侧）。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `pnpm add` 报找不到包 / 403 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，并在报告里说明 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm，store 版本和 DSH 不一致 | 改用第 1 步给的 DSH 自带 pnpm |\n| 下载 404 | 用了 `download-cdn.jetbrains.com` 或架构包名不对 | 回到 `download.jetbrains.com` 并按架构选包 |\n| 解压后找不到 `bin/intellij-server` | `.sit` 其实也是 zip，但有些解压工具有前缀目录 | `ls ~/.dsh/lsp-bin` 看实际层级，路径按真实层级写 |\n| 重启后横幅还在，日志有 `-32601` | 服务器不支持该查询 | 正常降级：插件会改用文本匹配，告诉用户「当前语言服务不支持这项查询」 |\n| 日志有 `-32802` | 没授权 / 授权过期 | 回到第 4 步 `license status|login`，再重启 |\n| 日志有 `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对第 1、3 步用的就是用户正在用的那个 profile |\n| 服务器进程起不来 | `--eula` 丢了、`command:` 路径不对、Windows 上是 `.bat` 没被 shell 调用 | 用绝对路径、`.exe`；先手动跑一次 `intellij-server --version` 看能否启动 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-bin/`、`lsp-data/`、`logs/`，以及用户自己的工作区。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），也不要改用户业务仓库里的代码。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
+    "install": "# 插件安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你把\n> `dsh-ide-window`（DSH 的 IDEA 风格代码工作区插件）装进他的 DSH、或者把它升级/恢复到可用状态。\n> 命令由你执行，解释一句话就够；每一步失败就停下来报告卡在哪一步。\n\n## 0. 先看清这台机器\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| DSH 是否安装 | `ls \"/Applications/DeepSeek Harness.app\"` | `Test-Path \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"` |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 是否已装本插件 | `ls ~/.dsh/profiles/<profile>/node_modules/dsh-ide-window` | 同上 |\n| 已装版本 | `node -p \"require('$HOME/.dsh/profiles/<profile>/node_modules/dsh-ide-window/package.json').version\"`（Windows 换路径） | 同上 |\n\n把结果先一行报给用户，再动手。\n\n## 1. 装（从 npm，推荐）\n\nDSH 的插件装在 profile 里。命令有两种写法，**优先第一种**：\n\n```sh\n# 1a. dsh 命令在 PATH 上时\ndsh plugin --profile desktop add dsh-ide-window\n\n# 1b. 不在 PATH（桌面版通常如此）：用应用自带的 CLI\nELECTRON_RUN_AS_NODE=1 \"/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\" \\\n  \"/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js\" \\\n  plugin --profile desktop add dsh-ide-window\n```\n\n```powershell\n# Windows 对应写法（PowerShell）\n$app = \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"\n$cli = Join-Path (Split-Path $app) \"resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js\"\n$env:ELECTRON_RUN_AS_NODE = '1'\n& $app $cli plugin --profile desktop add dsh-ide-window\n```\n\n- 装完先别重启：先做第 2 步的核对。\n- 用户如果更愿意点界面：让他打开 DSH →「插件」→ 搜索 `dsh-ide-window` → 安装。装完同样走第 2 步。\n\n## 2. 确认它真的挂上了\n\n两处都要看：\n\n```sh\n# (a) profile 的 package.json 里登记了 bundle\nnode -p \"require('$HOME/.dsh/profiles/desktop/package.json').dsh.profile.bundles\"\n# 输出里应有 \"dsh-ide-window\"\n\n# (b) 包本身存在\nls ~/.dsh/profiles/desktop/node_modules/dsh-ide-window/package.json\n```\n\n缺 (a) 时补登记（JSON 数组加一项即可，注意逗号）：\n\n```sh\nnode -e '\nconst fs = require(\"fs\"), p = process.env.HOME + \"/.dsh/profiles/desktop/package.json\"\nconst data = JSON.parse(fs.readFileSync(p, \"utf8\"))\ndata.dsh ??= {}; data.dsh.profile ??= {}; data.dsh.profile.bundles ??= []\nif (!data.dsh.profile.bundles.includes(\"dsh-ide-window\")) data.dsh.profile.bundles.push(\"dsh-ide-window\")\nfs.writeFileSync(p, JSON.stringify(data, null, 2) + \"\\n\")\nconsole.log(data.dsh.profile.bundles)\n'\n```\n\n## 3. 重启并验证\n\n1. 完全退出 DSH（macOS `⌘Q`；Windows 托盘图标 → 退出），重新打开。\n2. 用户按 `⌘2`（Windows `Ctrl+2`）应进入代码工作区：左文件树 + 编辑区；`⌘1` 回对话。\n3. 没反应就对照第 6 节。\n\n## 4. 从仓库装（`link:` 开发版，用户明确要求时才用）\n\n```sh\ngit clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window\n# 然后用第 1 步的命令，把最后的 dsh-ide-window 换成：\n#   link:~/dev/dsh-ide-window        （macOS）\n#   link:C:\\Users\\<你>\\dev\\dsh-ide-window   （Windows）\n```\n\n`link:` 装法不参与版本检查：之后 `git pull` 即可更新，不用重装。\n\n## 5. 升级 / 卸载\n\n- **升级**：`dsh plugin --profile <p> add dsh-ide-window@latest`，或界面里「插件 → 版本 → 检查更新」。升级后重启。\n- **卸载**：`dsh plugin --profile <p> remove dsh-ide-window`，或界面上卸载。卸载不会删代码工作区里用户自己的文件。\n\n## 6. DSH 升级之后（插件突然没了 / 报错）\n\nDSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：\n\n1. 重跑第 1 步（装最新版插件）。\n2. 如果用户之前装过**代码导航（LSP）**：语言服务器本身还在 `~/.dsh/lsp-bin`，但管道包要按新版本重装，并核对 `cordis.patch.yml` 的 `id: lsp` 两行还在——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳。\n3. 重启，按第 3 步验证。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `dsh: command not found` | 桌面版不把 CLI 放进 PATH | 用第 1 步的 `ELECTRON_RUN_AS_NODE` 写法 |\n| `pnpm` 相关报错（`ERR_PNPM_*`） | 用了系统 pnpm，store 版本和 DSH 不一致 | 用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/` 下的 node + pnpm |\n| 装完重启后没有代码工作区入口 | profile 的 `bundles` 没登记 | 按第 2 步补登记 |\n| `⌘2` 进去是空白 / 报错 | 客户端 bundle 是旧缓存 | 应用内 `⌘⇧R` 强刷，或重启 |\n| 界面里「代码导航未就绪」横幅 | 与本插件无关 | 转到 `docs/guides/navigation.md` 那份引导 |\n| 提示 DSH 版本不满足 | 插件要求 DSH ≥ 0.2.2-rc.3 | 先升级 DSH，再重装插件 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh`（`profiles/`、`logs/` 等）与插件仓库目录。\n- **绝不修改 DSH 应用本体**，也不改用户业务仓库的代码；不 `git commit`、不 `npm publish`。\n- 装完用三句话交代：装了什么版本、现在什么状态、还差用户做什么（比如重启）。\n",
   }
 
 // ---- 00-css.js -----------------------------------------------------------
@@ -3607,7 +3619,7 @@ html.iw-select-code .iw-code .iw-vision {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.5);
 }
 .iw-setup {
   width: min(640px, calc(100% - 48px));
@@ -3616,7 +3628,8 @@ html.iw-select-code .iw-code .iw-vision {
   padding: 22px 24px 18px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-lg, 14px);
-  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-2, #23262b));
+  /* 菜单底色是半透明的（浅色主题 0.7），面板空状态会透上来；这张卡片用实底。 */
+  background: var(--dsw-alias-bg-layer-2, #23262b);
   box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.35));
   color: var(--dsw-alias-label-primary, #e6e8ec);
   font-size: 13px;
@@ -3632,34 +3645,44 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-secondary, #98a0ad);
 }
 .iw-setup-steps {
-  margin: 0 0 6px;
+  margin: 0 0 14px;
   padding-left: 20px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
 }
-.iw-setup-steps li { margin-bottom: 6px; }
-.iw-setup-step-label {
-  margin-bottom: 4px;
-  line-height: 1.45;
-}
-.iw-setup-code + .iw-setup-code {
+.iw-setup-steps li { margin-bottom: 10px; }
+.iw-setup-steps a { color: var(--dsw-alias-brand-primary, #5b9dff); }
+/* 第 1 步的按钮、第 2 步的链接：贴在各自那一步下面，不跟正文挤成一行。 */
+.iw-setup-step-action { margin-top: 8px; }
+.iw-setup-status {
   margin-top: 6px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
 }
-.iw-setup-code {
-  margin: 10px 0 12px;
-  padding: 10px 12px;
+.iw-setup-status.failed { color: #d9822b; }
+.iw-setup-linkish {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.iw-setup-manual {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-sm, 6px);
   background: var(--dsw-alias-bg-layer-1, #1b1d22);
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.iw-setup-link {
-  margin-bottom: 12px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  resize: vertical;
 }
-.iw-setup-link a { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-setup-step-action a { font-size: 12.5px; }
 .iw-setup-still {
   margin-bottom: 12px;
   color: #e0a35c;
@@ -7842,25 +7865,34 @@ async function ideTreeRoute(name, body) {
 
 /** Put text on the clipboard, falling back to a selection copy. */
 function ideCopyToClipboard(text) {
-  const clip = globalThis.navigator?.clipboard
-  if (clip !== undefined && typeof clip.writeText === 'function') {
-    void clip.writeText(text).catch(() => undefined)
-    return true
-  }
+  // 同步路径先走：`execCommand('copy')` 只要在用户手势里调用就生效，不需要
+  // 剪贴板权限，也能立刻拿到成败。`navigator.clipboard.writeText` 在权限被拒
+  // 时只会异步 reject——返回值是 Promise，调用方当时看到的是「成功」，等拦截
+  // 到了已经晚了：用户看到「已复制」，剪贴板里其实什么都没有（踩过）。
   try {
     const area = document.createElement('textarea')
     area.value = text
     area.setAttribute('readonly', '')
     area.style.position = 'fixed'
+    area.style.top = '-1000px'
     area.style.opacity = '0'
     document.body.append(area)
     area.select()
-    document.execCommand('copy')
+    const copied = document.execCommand('copy')
     area.remove()
-    return true
+    if (copied) return true
   } catch {
-    return false
+    // 继续试异步接口
   }
+  // 异步接口只在窗口有焦点时用：没焦点时它会弹系统的剪贴板权限确认，用户
+  // 以为卡住了；有焦点时执行到这里说明 execCommand 失败，试一次还有意义。
+  const focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true
+  const clip = globalThis.navigator?.clipboard
+  if (focused && clip !== undefined && typeof clip.writeText === 'function') {
+    void clip.writeText(text).catch(() => undefined)
+    return true
+  }
+  return false
 }
 
 /** Absolute path of one workspace-relative path, in the platform's own form. */
@@ -10127,22 +10159,27 @@ let ideSetupDismissed = false
 /**
  * The guide shown when the LSP seam is not mounted.
  *
- * Browsing works without a language server; navigating does not. The page says
- * what is missing, how to install the pinned LSP packages, where the JetBrains
- * licence lives, and re-checks on demand.
+ * Browsing works without a language server; navigating does not. The page used to
+ * print two commands, which assumed the user had the repository checked out and
+ * could tell which step failed on their own. It now hands over an install guide
+ * written for an AI assistant: the user pastes it into any assistant (DSH's own
+ * conversation included) and that one probes the machine, installs, and verifies.
  */
 function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
+  // 结果就地显示在按钮下面：横幅在对话框背后，用户看不到。
+  const [copyState, setCopyState] = useState('')
+  // 剪贴板有可能「报成功但没写进去」（窗口没焦点时 execCommand 会这样），
+  // 所以复制完再给一个「显示全文」的入口，任何环境都拿得到这段文字。
+  const [showManual, setShowManual] = useState(false)
   if (open !== true) return null
-  const mac = ideHostIsMacos()
-  // The commands are the whole point of this page: copy-paste, in order, for the
-  // machine that runs DSH — not for the browser's rendering mode.
-  const scriptCommand = mac
-    ? '~/dev/dsh-ide-window/enable-navigation.sh'
-    : '& "$env:USERPROFILE\\dev\\dsh-ide-window\\enable-navigation.ps1"'
-  const licenceCommand = mac
-    ? '~/.dsh/lsp-bin/*/bin/intellij-server license login'
-    : '& "$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe" license login'
-  const copyAll = () => ideCopyWithNotice(store, tr, `${scriptCommand}\n${licenceCommand}`)
+  const copyGuide = () => {
+    const guide = ideGuideText('navigation')
+    if (guide === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('setupGuidePrefix')}\n\n${guide}`) ? 'done' : 'failed')
+  }
   return h('div', {
     key: 'backdrop',
     className: 'iw-setup-backdrop',
@@ -10158,35 +10195,52 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
     h('div', { key: 'title', className: 'iw-setup-title' }, tr('setupTitle')),
     h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('setupBody'))),
     h('ol', { key: 'steps', className: 'iw-setup-steps' }, [
+      // 按钮就放在第 1 步下面：用户读到「点下面的按钮」时手边就是它。
       h('li', { key: 's1' }, [
-        h('div', { key: 'l', className: 'iw-setup-step-label' }, tr('setupStepScript')),
-        h('pre', { key: 'c', className: 'iw-setup-code' }, scriptCommand),
+        tr('setupStepGuide'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('button', {
+          key: 'guide',
+          type: 'button',
+          className: 'iw-btn primary',
+          onClick: copyGuide,
+        }, tr('setupCopyGuide'))),
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('setupGuideCopied') : tr('setupGuideFailed')),
+        // 剪贴板不可用时至少让用户能选中全文手动复制，别只给一句「失败了」。
+        copyState === 'done' && showManual !== true ? h('button', {
+          key: 'show',
+          type: 'button',
+          className: 'iw-setup-linkish',
+          onClick: () => setShowManual(true),
+        }, tr('setupGuideShow')) : null,
+        copyState === 'failed' || showManual === true ? h('textarea', {
+          key: 'manual',
+          className: 'iw-setup-manual',
+          readOnly: true,
+          rows: 6,
+          value: `${tr('setupGuidePrefix')}\n\n${ideGuideText('navigation')}`,
+          onFocus: (event) => event.target.select(),
+        }) : null,
       ]),
+      // 授权链接同样贴着第 2 步，而不是挤在句子里。
       h('li', { key: 's2' }, [
-        h('div', { key: 'l', className: 'iw-setup-step-label' }, tr('setupStepLicence')),
-        h('pre', { key: 'c', className: 'iw-setup-code' }, licenceCommand),
+        tr('setupStepLicence'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
+          key: 'a',
+          href: 'https://account.jetbrains.com/licenses',
+          target: '_blank',
+          rel: 'noreferrer',
+        }, 'account.jetbrains.com')),
       ]),
       h('li', { key: 's3' }, tr('setupStepRestart')),
-    ]),
-    h('div', { key: 'licence', className: 'iw-setup-link' }, [
-      `${tr('setupLicence')} `,
-      h('a', {
-        key: 'a',
-        href: 'https://account.jetbrains.com/licenses',
-        target: '_blank',
-        rel: 'noreferrer',
-      }, 'account.jetbrains.com'),
     ]),
     still === true
       ? h('div', { key: 'still', className: 'iw-setup-still' }, tr('setupStill'))
       : null,
     h('div', { key: 'actions', className: 'iw-setup-actions' }, [
-      h('button', {
-        key: 'copy',
-        type: 'button',
-        className: 'iw-btn',
-        onClick: copyAll,
-      }, tr('setupCopyAll')),
       h('button', {
         key: 'check',
         type: 'button',
@@ -10197,7 +10251,7 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
       h('button', {
         key: 'close',
         type: 'button',
-        className: 'iw-btn primary',
+        className: 'iw-btn',
         onClick: onClose,
       }, tr('setupClose')),
     ]),
@@ -13347,6 +13401,17 @@ async function ideDoctorQuery() {
     mavenRepo: typeof parsed.value?.mavenRepo === 'string' ? parsed.value.mavenRepo : '',
     mavenRepoExists: parsed.value?.mavenRepoExists === true,
   }
+}
+
+/**
+ * One install guide, exactly as it ships (`docs/guides/*.md`, inlined by build.mjs).
+ *
+ * @returns the markdown, or '' for an unknown id.
+ */
+function ideGuideText(id) {
+  const guides = typeof IDE_GUIDES === 'object' && IDE_GUIDES !== null ? IDE_GUIDES : {}
+  const text = guides[id]
+  return typeof text === 'string' ? text : ''
 }
 
 /** The Java-kind route, resolved against the page base. */

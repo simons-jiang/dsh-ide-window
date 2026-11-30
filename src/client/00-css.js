@@ -2597,7 +2597,7 @@ html.iw-select-code .iw-code .iw-vision {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.5);
 }
 .iw-setup {
   width: min(640px, calc(100% - 48px));
@@ -2606,7 +2606,8 @@ html.iw-select-code .iw-code .iw-vision {
   padding: 22px 24px 18px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-lg, 14px);
-  background: var(--dsw-specific-menu, var(--dsw-alias-bg-layer-2, #23262b));
+  /* 菜单底色是半透明的（浅色主题 0.7），面板空状态会透上来；这张卡片用实底。 */
+  background: var(--dsw-alias-bg-layer-2, #23262b);
   box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.35));
   color: var(--dsw-alias-label-primary, #e6e8ec);
   font-size: 13px;
@@ -2622,34 +2623,44 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-secondary, #98a0ad);
 }
 .iw-setup-steps {
-  margin: 0 0 6px;
+  margin: 0 0 14px;
   padding-left: 20px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
 }
-.iw-setup-steps li { margin-bottom: 6px; }
-.iw-setup-step-label {
-  margin-bottom: 4px;
-  line-height: 1.45;
-}
-.iw-setup-code + .iw-setup-code {
+.iw-setup-steps li { margin-bottom: 10px; }
+.iw-setup-steps a { color: var(--dsw-alias-brand-primary, #5b9dff); }
+/* 第 1 步的按钮、第 2 步的链接：贴在各自那一步下面，不跟正文挤成一行。 */
+.iw-setup-step-action { margin-top: 8px; }
+.iw-setup-status {
   margin-top: 6px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
 }
-.iw-setup-code {
-  margin: 10px 0 12px;
-  padding: 10px 12px;
+.iw-setup-status.failed { color: #d9822b; }
+.iw-setup-linkish {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.iw-setup-manual {
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-sm, 6px);
   background: var(--dsw-alias-bg-layer-1, #1b1d22);
-  overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.iw-setup-link {
-  margin-bottom: 12px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  resize: vertical;
 }
-.iw-setup-link a { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-setup-step-action a { font-size: 12.5px; }
 .iw-setup-still {
   margin-bottom: 12px;
   color: #e0a35c;

@@ -3415,6 +3415,33 @@ console.log('\nsidebar handoff: 切到另一个插件面板时不要把导航栏
   globalThis.__DSH_ACTIVE_PANEL__ = saved
 }
 
+console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚本')
+{
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(bundleText.includes('IDE_GUIDES'), 'the guides are inlined into the bundle')
+  check(bundleText.includes('ideGuideText'), 'the client reads the inlined guide')
+  check(!bundleText.includes('dsh-ide/guide'), 'the client no longer needs a guide route')
+  check(bundleText.includes('setupCopyGuide'), 'the dialog offers the copy-for-AI button')
+  check(!bundleText.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
+  check(!bundleText.includes('setupStepScript'), 'the old step-by-step command keys are gone')
+
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  const en = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8'))
+  const parity = Object.keys(zh).filter((key) => !(key in en)).concat(Object.keys(en).filter((key) => !(key in zh)))
+  check(parity.length === 0, 'the two locales carry the same keys', parity.slice(0, 4).join(','))
+  for (const key of ['setupStepGuide', 'setupStepLicence', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix']) {
+    check(typeof zh[key] === 'string' && zh[key] !== '' && typeof en[key] === 'string' && en[key] !== '', `locale key ${key} exists in both`)
+  }
+  // 序号交给 <ol>，文案里不要再写「第 1 步」，否则会 1. 第 1 步：重复。
+  check(!zh.setupStepGuide.startsWith('第') && !zh.setupStepLicence.startsWith('第') && !zh.setupStepRestart.startsWith('第'),
+    'the list owns the numbering')
+  check(zh.setupStepGuide.includes('复制安装引导') && zh.setupStepRestart.includes('退出 DSH'),
+    'the steps name the copy button and the restart in order')
+  for (const key of ['setupStepScript', 'setupCopyAll', 'setupCopying']) {
+    check(!(key in zh), `locale key ${key} removed`)
+  }
+}
+
 store.dispose()
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

@@ -268,7 +268,10 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **用量兜底（LSP 无结果时）**：调用方只认同名**调用**（排除声明行）、非静态方法只认 `接收者.名字(` 且接收者的**声明类型**必须是本类/本接口（大写类名当接收者的静态/工具类调用 `ReconBillConverter.toDifferenceResp(…)` 也算本类）（`ideContractNames` 把实现类与其接口都算作 owner，所以实现方法也能找到持有接口的调用方），Java 文件限定；实现方按 `implements 接口` 找类，再在类里找该方法的声明。分节标题都带「（文本匹配）」，不冒充语义结果；三条查询全部失败时提示 `lspFailed`，不再谎报「没有已知调用点」
   - **同文件的裸调用也算**（`advance(id)` 这种）：私有方法只有本文件能调，别处同名裸调用是本类自己的方法；重载靠**实参个数 vs 形参个数**区分（`ideParenIndex` / `ideArityAt`），读不准就保留。语义查询偶尔回空（项目模型未就绪）时，这条兜底能直接把调用方补出来
   - **`ideTextualIsDeclaration` 的类型段不能含 `\s`**：`[\w$<>\[\],.?\s]+\s+名字\(` 会把缩进 + 裸调用（`        advance(`）当成「类型 + 名字(`」，于是每个调用行都被判成声明、被调用方列表整行丢弃（踩过：⌘+单击 报「没有已知调用点」而调用链里明明有 5 个调用方）。类型必须是**用空格隔开的非空 token**，并排除 `return` / `new` / `throw` 这类语句前缀
-- **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。页面**直接给可复制的命令**（不再是「去做某件事」的描述）：macOS 第 1 步 `~/dev/dsh-ide-window/enable-navigation.sh`（装包 + 下载服务器 + 写 patch），第 2 步 `~/.dsh/lsp-bin/*/bin/intellij-server license login`，最后「完全退出 DSH 再打开」；Windows 显示 profile 内的 `pnpm add` 两条。按钮是「复制命令 / 重新检测 / 关闭」，命令按 `ideRuntimeContext.platform` 切换，复制走 `ideCopyWithNotice`。授权在服务器进程内，插件只引导不登录
+- **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。页面**不再给命令**，而是给一份**交给 AI 的安装引导**，三步：①点按钮复制引导（按钮就在第 1 步下面）②按第 2 步的链接登录授权 ③第 3 步完全退出 DSH 再开、点「重新检测」。
+  - **引导内联进 bundle**（`build.mjs` 把 `docs/guides/*.md` 读成 `const IDE_GUIDES = {…}`）：曾经由宿主路由 `/dsh-ide/guide` 按请求读文件，但宿主模块要重启 DSH 才重新加载——用户刷新页面拿到带按钮的新客户端、宿主还是旧的，点下去就是 404，而失败提示又在对话框背后的横幅上，表现成「点了没反应」（用户实测）。现在没有网络也没有版本耦合，`ideGuideText('navigation')` 直接取全文。
+  - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
+  - 引导文件随包发布（`package.json` 的 `files` 里），`test/guide.mjs` 校验文件本身与「bundle 里确实带了两份引导」。授权在服务器进程内，插件只引导不登录
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`simon · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
 - **符号右键菜单**：复制名称 / 复制引用 / 复制引用回对话。引用 = `@相对路径` + `#L{n} 名字`（来自 span 的 `data-iw-line`/`data-iw-sym`）；只给路径是信息缺失。chip 要保持是 chip，行号另打字补上；jar 标签页只有「复制名称」
@@ -586,11 +589,12 @@ test/inference.mjs            归属推断（bean 字段）
 test/maven.mjs                真实 ~/.m2 jar 端到端
 test/theme.mjs                主题：注册表/清单/文件一致、token 集合一致、读取器 400/404
 test/screenshot.mjs           截图：两平台命令行、授权错误归类、选区几何、编辑器接法
-check-dsh-untouched.sh        本体完整性自检（macOS/Linux）
-restore-profile.sh            恢复 profile 到可用状态（macOS/Linux）
+docs/guides/navigation.md     代码导航安装引导（给 AI 读，随包发布）
+docs/guides/install.md        插件安装/升级/恢复引导（给 AI 读，随包发布）
+test/guide.mjs                引导：两份文件的关键步骤、白名单 400/404
+check-dsh-untouched.sh        本体完整性自检（macOS/Linux，开发用）
 start-test-instance.sh        起独立自测实例（固定端口 + 复用本机账号，不再弹登录框）
-check-dsh-untouched.ps1       ↑ 三个脚本的 PowerShell 版本（Windows 开发用）
-restore-profile.ps1
+check-dsh-untouched.ps1       ↑ 两个脚本的 PowerShell 版本（Windows 开发用）
 start-test-instance.ps1
 README.md                     面向使用者的说明（功能/手势/安装）
 CHANGELOG.md                  更新日志（每次发版追加一节，跟着 npm 包一起发）

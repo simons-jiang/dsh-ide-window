@@ -417,25 +417,34 @@ async function ideTreeRoute(name, body) {
 
 /** Put text on the clipboard, falling back to a selection copy. */
 function ideCopyToClipboard(text) {
-  const clip = globalThis.navigator?.clipboard
-  if (clip !== undefined && typeof clip.writeText === 'function') {
-    void clip.writeText(text).catch(() => undefined)
-    return true
-  }
+  // 同步路径先走：`execCommand('copy')` 只要在用户手势里调用就生效，不需要
+  // 剪贴板权限，也能立刻拿到成败。`navigator.clipboard.writeText` 在权限被拒
+  // 时只会异步 reject——返回值是 Promise，调用方当时看到的是「成功」，等拦截
+  // 到了已经晚了：用户看到「已复制」，剪贴板里其实什么都没有（踩过）。
   try {
     const area = document.createElement('textarea')
     area.value = text
     area.setAttribute('readonly', '')
     area.style.position = 'fixed'
+    area.style.top = '-1000px'
     area.style.opacity = '0'
     document.body.append(area)
     area.select()
-    document.execCommand('copy')
+    const copied = document.execCommand('copy')
     area.remove()
-    return true
+    if (copied) return true
   } catch {
-    return false
+    // 继续试异步接口
   }
+  // 异步接口只在窗口有焦点时用：没焦点时它会弹系统的剪贴板权限确认，用户
+  // 以为卡住了；有焦点时执行到这里说明 execCommand 失败，试一次还有意义。
+  const focused = typeof document.hasFocus === 'function' ? document.hasFocus() : true
+  const clip = globalThis.navigator?.clipboard
+  if (focused && clip !== undefined && typeof clip.writeText === 'function') {
+    void clip.writeText(text).catch(() => undefined)
+    return true
+  }
+  return false
 }
 
 /** Absolute path of one workspace-relative path, in the platform's own form. */

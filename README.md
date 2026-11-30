@@ -3,135 +3,42 @@
 DeepSeek Harness（DSH）的 **IDEA 风格代码工作区**插件：把中央区域切成「文件树 + 编辑标签页 + 实时源码」，进入时自动收起左侧导航栏，对话随时可切回。
 
 - 目标 DSH：**0.2.2-rc.3 及以上（0.2.x）**（桌面版或 Web 版都可以，`engines.dsh` 会拦住 0.3 及更旧版本）
-- LSP 管道包版本**跟随当前 DSH**（脚本自动读取，不写死），DSH 夜间版升级后重跑一次脚本即可
+- LSP 管道包版本**跟随当前 DSH**（安装引导会读取当前版本，不写死），DSH 升级后把导航引导重跑一次即可
 - 仓库：<https://github.com/simons-jiang/dsh-ide-window>
 - 包名：`dsh-ide-window`（已发布到 npm）
 
 ---
 
-## 一、安装（一条命令）
+## 一、安装
 
-前提：**已安装并能正常登录 DSH**、机器上有 `git`。插件是本地 link 包，`client.js` 已随仓库提交，**安装方不需要 Node、pnpm 或构建**。
+前提：**已安装并能正常登录 DSH**。装好（或升级）后**完全退出 DSH 再打开**（macOS `⌘Q`，Windows 从托盘退出）——左侧导航或左下角出现「代码工作区」即成功。
 
-**仓库是公开的，不需要 GitHub 账号**：下面的 `git clone`（以及后面的 `curl | bash` 一行装）走匿名 HTTPS，不会要求登录或 token。只有在无法访问 GitHub 时，才需要把仓库换到内网镜像，或者把一份现成仓库复制到目标目录后用 `--dir … --no-pull` 安装（脚本按 `owner/repo` 比较 remote，SSH 与 HTTPS 都认）。
-
-脚本会把「克隆仓库 → 装进 profile → 登记 bundle → 校验」一次做完，可重复执行（已存在就更新）。
-
-### 最省事：在插件管理器里按包名装（已发布到 npm）
+### 方式一：插件管理器（最省事）
 
 1. DSH → 「插件」→「添加插件 ▾」→「安装第三方插件」
-2. 粘贴 `dsh-ide-window`
-3. 点「安装」→「立即启用」→ 完全退出 DSH 重开
+2. 粘贴 `dsh-ide-window` → 点「安装」→「立即启用」
+3. 完全退出 DSH 重开
 
-国内网络建议在同一个弹窗里把「安装源」切到「中国大陆镜像源」；包发布后会同步到 `registry.npmmirror.com`，装的是同一个版本。
+国内网络建议在同一个弹窗里把「安装源」切到「中国大陆镜像源」，包发布后会同步到 `registry.npmmirror.com`，装的是同一个版本。
 
-**macOS**
+### 方式二：把安装引导交给 AI
 
-```sh
-git clone https://github.com/simons-jiang/dsh-ide-window.git ~/dev/dsh-ide-window \
-  && ~/dev/dsh-ide-window/install.sh
-```
+需要**从仓库装（`link:` 开发版）**、**装进非默认 profile**、或 **DSH 升级后恢复**时，把这份引导交给任意 AI 助手（贴进 DSH 自己的对话也行）：
 
-**Windows（PowerShell）**
+- 引导文件：[`docs/guides/install.md`](docs/guides/install.md)（随 npm 包一起发布）
+- 或者直接对 AI 说一句：
 
-```powershell
-git clone https://github.com/simons-jiang/dsh-ide-window.git "$env:USERPROFILE\dev\dsh-ide-window"
-& "$env:USERPROFILE\dev\dsh-ide-window\install.ps1"
-```
+  > 请读取 <https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/docs/guides/install.md> ，按它在这台机器上安装 dsh-ide-window。
 
-### 不下载脚本：HTTP 一行装
-
-脚本本身可以不下到本地，直接拉取执行（同样匿名，不需要账号）：
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/install.sh | bash
-```
-
-```powershell
-irm https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/install.ps1 | iex
-```
-
-带参数时（以 macOS 为例）：
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/install.sh \
-  | bash -s -- --profile desktop --with-lsp
-```
-
-**`raw.githubusercontent.com` 连不上时**（国内网络常见：报 `curl: (28) SSL connection timeout`），换镜像或先 clone：
-
-```sh
-# 镜像一：jsDelivr（与 raw 内容一致，取 @main 最新）
-curl -fsSL https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/install.sh | bash
-```
-
-```sh
-# 镜像二：先 clone（github.com 通常可达），再跑本地脚本
-git clone https://github.com/simons-jiang/dsh-ide-window.git ~/dev/dsh-ide-window \
-  && ~/dev/dsh-ide-window/install.sh
-```
-
-已经有一份仓库（比如从别处拷来的开发副本）时，完全离线也能装：
-
-```sh
-/path/to/dsh-ide-window/install.sh --dir /path/to/dsh-ide-window --no-pull
-```
-
-Windows 对应：
-
-```powershell
-cd $env:USERPROFILE\dev\dsh-ide-window
-.\enable-navigation.ps1
-```
-
-它会装管道包、下载 `-win.zip`、解压到 `%USERPROFILE%\.dsh\lsp-bin`、写好 `cordis.patch.yml`（`command` 指向 `bin\intellij-server.exe`，UTF-8 无 BOM 写回），最后打印授权命令。
-
-注意两点：
-
-1. **插件本体仍然要落到磁盘**——DSH 用 `link:` 目录加载插件，所以脚本会把仓库 clone 到 `~/dev/dsh-ide-window`（或 `-Dir` 指定的位置）。你能省掉的只是"自己 clone + 记住路径 + 手动敲安装命令"，省不掉那一个目录。
-2. `raw.githubusercontent.com` / jsDelivr 给的都是**最后一次推送**的脚本；改了脚本没提交，一行装拿到的仍是旧版。
-
-装完**完全退出 DSH 再打开**（macOS 用 `⌘Q`，Windows 从托盘退出）——左侧导航或左下角出现「代码工作区」即成功。
-
-脚本参数（两种系统同名）：
-
-| 参数 | 作用 |
-|---|---|
-| `--profile <名字>` / `-Profile <名字>` | 装进哪个 profile，默认 `desktop` |
-| `--dir <路径>` / `-Dir <路径>` | 仓库放哪，默认 `~/dev/dsh-ide-window` |
-| `--with-lsp` / `-WithLsp` | 顺带装 LSP 管道包（语言服务器仍要另外准备，见第五节） |
-| `--no-pull` / `-NoPull` | 不更新已有仓库，直接用当前代码 |
-| `-h` / `--help` | macOS 脚本的用法说明 |
-
-### 手动安装（脚本做的就是这三步）
-
-```sh
-git clone https://github.com/simons-jiang/dsh-ide-window.git ~/dev/dsh-ide-window
-dsh plugin --profile desktop add "link:$HOME/dev/dsh-ide-window"
-# 若 profile 的 package.json 里 dsh.profile.bundles 没有 dsh-ide-window，手动加一行
-```
-
-Windows 把路径换成 `"$env:USERPROFILE\dev\dsh-ide-window"`。`dsh` 不在 `PATH` 时，脚本会自动改用应用自带的 CLI，无需额外配置。
-
-### 不想 clone：直接按 commit 装
-
-```sh
-dsh plugin --profile desktop add "git+https://github.com/simons-jiang/dsh-ide-window.git#<40 位 commit>"
-```
-
-版本固定、不会被上游改动影响；缺点是更新要重新装一次新 commit。
+引导里写清了：怎么探测系统、DSH 版本和 profile；`dsh plugin … add` 的两种写法（`dsh` 不在 PATH 时用应用自带 CLI）；怎么确认 bundle 真登记了；从仓库装、升级、DSH 升级后恢复、卸载；以及一张失败对照表。AI 照着做并核对，你只需要在它要重启 DSH 时配合一下。
 
 ### 验证 / 更新 / 卸载
 
 | 做什么 | 怎么做 |
 |---|---|
 | 验证 | DSH 左侧导航点「代码工作区」，或会话表头左侧的按钮；左下角也有入口 |
-| 更新（link 安装） | `cd ~/dev/dsh-ide-window && git pull`，然后重启 DSH |
-| 卸载 | `dsh plugin --profile desktop remove dsh-ide-window`，然后重启 DSH |
-
-### 可选：代码导航（LSP）
-
-不装也能用（浏览、搜索、Git、复制引用都正常），只是双击跳转、调用链、Code Vision 的用法计数会退化为文本匹配。**需要自己准备语言服务器**，见第五节。
+| 更新 | 插件管理器里「检查更新」，或重新装一次；`link:` 安装只需 `git pull` 后重启 |
+| 卸载 | 插件管理器里卸载，或 `dsh plugin --profile desktop remove dsh-ide-window` |
 
 ---
 
@@ -282,88 +189,56 @@ DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作�
 
 ### 支持情况
 
-| 系统 | 服务器包 | 脚本 |
-|---|---|---|
-| macOS（Apple Silicon） | `intellij-server-271.2085.0-aarch64.sit`（387 MB） | `enable-navigation.sh` |
-| macOS（Intel） | `intellij-server-271.2085.0.sit` | 同上 |
-| **Windows x64** | `intellij-server-271.2085.0.win.zip`（389 MB，含 `bin\intellij-server.exe`） | `enable-navigation.ps1` |
-| **Windows ARM64** | `intellij-server-271.2085.0-aarch64.win.zip` | 同上 |
+| 系统 | 服务器包 |
+|---|---|
+| macOS（Apple Silicon） | `intellij-server-271.2085.0-aarch64.sit`（387 MB） |
+| macOS（Intel） | `intellij-server-271.2085.0.sit` |
+| **Windows x64** | `intellij-server-271.2085.0.win.zip`（389 MB，含 `bin\intellij-server.exe`） |
+| **Windows ARM64** | `intellij-server-271.2085.0-aarch64.win.zip` |
 
 下载地址统一是 `https://download.jetbrains.com/language-server/intellij-server/271.2085.0/<包名>`：**必须走 `download.jetbrains.com`**，直接访问 `download-cdn.jetbrains.com` 的同名路径会 404（CDN 只接受签名链接）。
 
-「代码导航未就绪」引导页会按**运行 DSH 的机器**给命令：macOS 给 `enable-navigation.sh`，Windows 给 `enable-navigation.ps1`（Web profile 只知道自己的平台是 `web`，所以再看浏览器报告的宿主系统）。授权命令两端是同一套子命令（`license status|login|activate|trial|reset`），Windows 上换成 `…\bin\intellij-server.exe` 而已。
+### 把引导交给 AI（推荐）
 
-### 一条命令（macOS）
+「代码导航未就绪」页面上有一个按钮：**「复制安装引导（给 AI）」**。点一下，把复制到的内容贴给任意 AI 助手（贴进 DSH 自己的对话也行），它会按这台机器的实际情况做完这些事：
 
-```sh
-~/dev/dsh-ide-window/enable-navigation.sh
-```
+1. 探测系统 / 架构 / DSH 版本 / profile；
+2. 装管道包 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`（版本跟当前 DSH 走）；
+3. 下载并解压语言服务器到 `~/.dsh/lsp-bin`；
+4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio` 两行；
+5. 走授权（`license login --browser`），然后让你完全退出 DSH 重开；
+6. 验证：横幅消失、双击跳转、`⌥+单击` 看调用链。
 
-它会依次完成：装 `@deepseek-ai/dsh-lsp` / `dsh-lsp-stdio` → 下载并解压 JetBrains 服务器（约 1.2 GB）到 `~/.dsh/lsp-bin` → 写好 `cordis.patch.yml` 的两行（路径按本机自动校正）→ 打印授权状态。然后按提示执行一次授权，再**完全退出 DSH 重新打开**：
+引导文件本身在 [`docs/guides/navigation.md`](docs/guides/navigation.md)（随 npm 包发布），也可以直接给 AI 一个链接：
+<https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/docs/guides/navigation.md>。
 
-```sh
-~/.dsh/lsp-bin/*/bin/intellij-server license login
-```
+### 它需要什么
 
-服务器已经在本机时加 `--no-download`；没有 JetBrains 账号/授权时，导航会返回 `-32802`，插件会在横幅里给出授权入口。
+- **JetBrains 账号 + IDEA Ultimate 授权**：服务器是 JetBrains 的授权版，没授权时所有查询返回 `-32802`；授权入口见 <https://account.jetbrains.com/licenses>。
+- **约 2 GB 磁盘**：安装包约 390 MB，解开约 1.2 GB；索引缓存在 macOS 是 `~/Library/Caches/JetBrains/IntelliJServer`。
+- **首次索引几分钟**：这段时间跳转可能返回空结果，属正常。
 
-### 手动三步（脚本做的事）
-
-1. 管道包（版本要跟当前 DSH 一致，脚本会自动读取；手动装时这样取）：
-
-```sh
-DSH_LSP_VERSION="$(defaults read "/Applications/DeepSeek Harness.app/Contents/Info.plist" CFBundleShortVersionString)"
-cd ~/.dsh/profiles/desktop
-pnpm add "@deepseek-ai/dsh-lsp@$DSH_LSP_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_LSP_VERSION"
-```
-
-2. 服务器：[intellij-server 271.2085.0 (aarch64)](https://download.jetbrains.com/language-server/intellij-server/271.2085.0/intellij-server-271.2085.0-aarch64.sit) 下载后 `unzip` 到 `~/.dsh/lsp-bin/`
-3. 授权与重启：`~/.dsh/lsp-bin/*/bin/intellij-server license login`，然后完全退出并重开 DSH
+### 想手动来
 
 <details>
-<summary>YAML 写法（脚本会自动生成，手改时参考）</summary>
+<summary>展开：四步等价命令（AI 走的就是这些）</summary>
 
-下面三步与上面等价：
+1. **管道包**（版本必须与当前 DSH 一致）：
 
-**1) 管道包**（版本必须与 DSH 一致）
+   ```sh
+   cd ~/.dsh/profiles/desktop
+   pnpm add "@deepseek-ai/dsh-lsp@<DSH 版本>" "@deepseek-ai/dsh-lsp-stdio@<DSH 版本>"
+   ```
 
-```sh
-dsh plugin --profile desktop add "@deepseek-ai/dsh-lsp@$DSH_LSP_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_LSP_VERSION"   # DSH_LSP_VERSION = 当前 DSH 版本，如 0.2.2-rc.5
-```
+   pnpm 用 DSH 自带的那份（`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/`），否则会撞上 `ERR_PNPM_UNEXPECTED_STORE`。
 
-**2) 语言服务器**：IntelliJ 授权版（build `271.2085.0`）放到本机 `~/.dsh/lsp-bin/intellij-server-2027.1/`，然后在 profile 的 `cordis.patch.yml` 里插两行：
+2. **服务器**：按上表下载，`unzip` 到 `~/.dsh/lsp-bin/`（Windows 用 `Expand-Archive`），确认 `bin/intellij-server`（Windows `.exe`）存在。
 
-```yaml
-- insert:
-    - id: lsp
-      name: "@deepseek-ai/dsh-lsp"
-    - id: lsp-stdio
-      name: "@deepseek-ai/dsh-lsp-stdio"
-      config:
-        servers:
-          java:
-            command: /Users/<you>/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server
-            extensionToLanguage:
-              ".java": java
-            args:
-              - --stdio
-              - --eula=cd82e6cdaf2790f1
-              - --system-path=/Users/<you>/.dsh/lsp-data/intellij-server
-              - --data-sharing=none
-              - --log-level=WARNING
-            maxDocumentBytes: 4000000
-```
+3. **配置**：在 profile 的 `cordis.patch.yml` 顶部插两行 `lsp` / `lsp-stdio`，`command:` 指向上面那个可执行文件，`args` 里保留 `--eula=cd82e6cdaf2790f1` 与 `--system-path=<…>/.dsh/lsp-data/intellij-server`。
 
-Windows 上把这两处换成 `C:/Users/<you>/...`：`command` 指向 `...\bin\intellij-server.bat`（插件会按平台规则给 `.bat`/`.cmd` 加 shell，直接用就行），`--system-path` 指向 `C:/Users/<you>/.dsh/lsp-data/intellij-server`。
+4. **授权并重启**：`…/bin/intellij-server license status` → `license login --browser`，然后完全退出 DSH 重开。
 
-**3) 授权**：需要 IDEA Ultimate 许可。`~/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server license status|login|activate|trial|reset`；登录后**必须重启 DSH**（授权状态缓存在服务器进程里）。
-
-其他要点：
-
-- 服务器约 1.2 GB，带 JetBrains 许可，**不随仓库分发**
-- 索引目录：macOS `~/Library/Caches/JetBrains/IntelliJServer`（约 1.2 GB）；首次启动建索引要几分钟，期间跳转会返回空结果
-- 想接别的语言：在 `servers` 下再加一项并配 `extensionToLanguage`，插件的点击逻辑与语言无关
-- 回滚到 jdtls：把 `command` 换回 `/opt/homebrew/bin/jdtls`，`args` 用 `[-data, ~/.dsh/lsp-data/java]`
+想接别的语言：在 `servers` 下再加一项并配 `extensionToLanguage`，插件的点击逻辑与语言无关。
 
 </details>
 
@@ -391,7 +266,7 @@ JSONL 一行一条，含启动信息（平台 + Node 版本）、每条路由失
 | 右键菜单贴边被裁掉 / 离鼠标很远 | 已修：菜单挂在指针处，放不下时底边贴着指针向上展开；若仍异常请附诊断日志 |
 | 「复制引用回对话」插成了纯文本 | 该文件不在当前会话工作区内，或同名文件无法唯一确认；纯文本引用仍可用 |
 | 插件显示 `pending (waiting for service: webServer)` | 该 profile 没有 Web 服务（如纯 CLI 环境），属正常 |
-| 安装时报 `ERR_PNPM_UNEXPECTED_STORE Unexpected store location` | 用的是**另一个大版本**的 pnpm（v10），而 profile 的 `node_modules` 是 DSH 自带的 pnpm（v11）装的，两者 store 目录不同 | 脚本已改为优先使用 DSH 自带的 pnpm（`%USERPROFILE%\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies`）；手动安装时同样用那份，或在 profile 目录执行一次 `pnpm install` 让它按新 store 重装 |
+| 安装时报 `ERR_PNPM_UNEXPECTED_STORE Unexpected store location` | 用的是**另一个大版本**的 pnpm（v10），而 profile 的 `node_modules` 是 DSH 自带的 pnpm（v11）装的，两者 store 目录不同 | 安装引导里写明了要用 DSH 自带的那份 pnpm（`…/dsh-runtimes/dsh-primary-runtime/dependencies`）；自己手动装时同样用那份，或在 profile 目录执行一次 `pnpm install` 让它按新 store 重装 |
 
 ---
 
@@ -411,7 +286,7 @@ npm test                # 平台 / 诊断日志 / 状态 / VM 夹具 / 归属推
 .\start-test-instance.ps1                                 # Windows
 ```
 
-Windows 另有 `check-dsh-untouched.ps1`、`restore-profile.ps1`，与对应的 `.sh` 等价。
+Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对应的 `.sh` 等价。（安装/恢复类的脚本已撤掉，改由 `docs/guides/*.md` 交给 AI 执行。）
 
 **片段构成**（构建顺序即文件名顺序，共 17 个）：
 
@@ -469,7 +344,7 @@ Windows 另有 `check-dsh-untouched.ps1`、`restore-profile.ps1`，与对应的 
 - 左侧导航行可能被折叠进「更多」菜单，此时用左下角按钮进入
 - 引用回对话依赖对话输入框的 DOM（Lexical 编辑器 + `@` 触发菜单）；DSH 升级若改结构会退化为纯文本引用，不会插错文件
 - Windows 未做完整实机回归（平台层、菜单定位、引用插入已按 Windows 规则实现并有单测）
-- **Windows 上的代码导航脚本未实机验证**：`enable-navigation.ps1` 按 Windows x64/ARM64 的服务器包写成（包内容已核对：`bin\intellij-server.exe` + `lsp-router.exe` + JBR），但还没在 Windows 机器上跑过；失败时把输出发出来即可
+- **Windows 上的代码导航尚未实机验证**：导航引导里给了 Windows 的下载包、`Expand-Archive`、`.exe` 路径和 `license` 命令（包内容已核对：`bin\intellij-server.exe` + `lsp-router.exe` + JBR），但整套流程还没在 Windows 机器上跑过；失败时把 AI 那一步的输出发出来即可
 
 ---
 
