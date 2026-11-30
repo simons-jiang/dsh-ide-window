@@ -117,6 +117,12 @@ function IdeFooterAction({ wide, store, translate, openPanel, backToChat }) {
 
 /** Module entry. */
 function apply(ctx) {
+  // Host theme observable for the embedded terminal view (same contract the
+  // sidebar terminal uses: `getSnapshot()` + `subscribe()`).
+  const floatThemeObservable = {
+    getSnapshot: () => ctx.get('theme')?.getTheme?.(),
+    subscribe: (listener) => ctx.on('theme/change', listener),
+  }
   const refs = {
     remote: { current: undefined },
     files: { current: undefined },
@@ -1285,6 +1291,14 @@ function apply(ctx) {
       store,
       sessions: ctx.get('sessions'),
       modelDirectories: ctx.get('modelDirectories'),
+      // The card's terminal face drives the same PTY service the right-side
+      // terminal tabs use; absent when that bundle is not installed.
+      webTerminals: ctx.get('webTerminals'),
+      // The real terminal view follows the application theme, like its sidebar
+      // counterpart does. The observable is created once so the card does not
+      // resubscribe on every render.
+      theme: floatThemeObservable,
+      locale: ctx.get('locale'),
       translate,
       // The float's `/` and `@` menus read the same catalog and the same file
       // listing the conversation's own composer does: one source of truth.

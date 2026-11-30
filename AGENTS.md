@@ -360,6 +360,9 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 - 挂 `shell.overlay`；可见性跟 **`selectPanel()`**
 - **可拖可缩**：表头拖、四边/右下角缩放（最小 280×220），手势挂 window
+- **终端面孔**：表头终端按钮在「对话 / 终端」间切换。**优先复用 DSH 自己的终端视图**：`lib/client.terminal.js` 是 sidebar-terminal 的 lazy chunk（xterm + `TerminalBody`，509 KB），页面只有在打开过终端标签后才加载它；`ideFloatTerminalChunk()` 先 `require('@deepseek-ai/dsh-client-ui-sidebar-terminal/client.terminal.js')`，未注册时按 client-modules 的 `chunkUrl` 规则（`__DSH_BOOT__.entries` 的 `url` 去掉 `/??` 段）插 `<script>` 让它自己注册，然后 require 拿 `{ TerminalBody }`。渲染时伪造它需要的 slot props（`useTabInfo` 返回固定 occurrence、`useTerminal`/`useTheme` 包 `view.state` 与 theme observable、`t` 取 `locale.bind('sidebarTerminal')`），容器必须 `flex:1; min-height:0; height:100%; overflow:hidden`，否则 xterm 按内容撑到 3000px 溢出卡片（踩过）。
+  - 每个会话一个悬浮终端（key/contentId `dsh-ide-window:float-terminal`），切走不杀进程；`missingTerminal`（Host 重启后旧终端没了）自动 `attempt+1` 换新 contentId 重建，不要显示侧边栏那句「请新建终端」。
+  - chunk 不可用时退回纯文本终端（`IdeFloatPlainTerminal` + `ideTerminalFold`：剥 ANSI、按光标位置覆盖、`\r` 回行首、`\x1b[K` 擦行尾、清屏）。**纯文本分支每帧都要 `view.acknowledge(revision)`**，漏了流会在 snapshot 之后停住（踩过）。
 - `.iw-float *` 一律 `border-box`
 - **字号固定 14px（DSH 正文）**，字体继承宿主；只有配色跟工作区（`data-dsh-theme`）
 - **跟随面板的会话**：消息进 `state.sessionId`；模型 chip 走 `modelDirectories.directoryFor(id).store` 的 `select()`，权限 chip 发 `/permission <preset>`、显示值读投影 `projections.get('permissions').currentValue`

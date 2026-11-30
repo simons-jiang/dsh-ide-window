@@ -2280,6 +2280,16 @@ function floatTranscriptSource() {
     'a nested entry joins the listed directory', JSON.stringify(entryOf({ name: 'Server.java', type: 'file' }, 'src/main')))
   check(entryOf(null, '') === null, 'a malformed entry is dropped', 'null')
 
+  // The terminal face folds ANSI chunks into plain text for the card.
+  const termOf = new Function(`${grabSource('IDE_FLOAT_TERM_LINES', '74-float.js')}\n${grabSource('ideTerminalFold', '74-float.js')}\nreturn ideTerminalFold`)()
+  check(termOf('', '\u001b[31mred\u001b[0m') === 'red', 'terminal colours are stripped', JSON.stringify(termOf('', '\u001b[31mred\u001b[0m')))
+  check(termOf('', 'a\rb') === 'b', 'a carriage return rewrites the current line', JSON.stringify(termOf('', 'a\rb')))
+  check(termOf('', 'ab\bc') === 'ac', 'a backspace erases one character', JSON.stringify(termOf('', 'ab\bc')))
+  check(termOf('old', '\u001b[2Jnew') === 'new', 'clear-screen starts over', JSON.stringify(termOf('old', '\u001b[2Jnew')))
+  check(termOf('', 'a\nb') === 'a\nb', 'newlines keep both rows', JSON.stringify(termOf('', 'a\nb')))
+  const long = Array.from({ length: 700 }, (_, index) => `l${index}`).join('\n')
+  check(termOf('', long).split('\n').length === 600, 'the plain-text screen keeps a bounded last 600 lines', String(termOf('', long).split('\n').length))
+
   // The session switcher lists conversations, newest first, without subagents
   // and without DSH's blank New Session slots (the sidebar hides those too).
   const sessionsOf = new Function(`${grabSource('ideFloatSessions', '74-float.js')}\nreturn ideFloatSessions`)()

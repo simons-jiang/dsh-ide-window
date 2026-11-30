@@ -2424,6 +2424,107 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-float-send:hover { filter: brightness(1.06); }
 .iw-float-send:disabled { opacity: 0.8; cursor: default; filter: none; }
+/* 终端面孔：卡片里画的是一段普通文本（颜色/光标转义被折掉），
+   外层留出固定高度，命令输出自己滚动。 */
+.iw-float-icon.on {
+  color: var(--dsw-alias-brand-primary, #4f7cf7);
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.14));
+}
+.iw-float-body-term { gap: 0; padding: 0; overflow: hidden; }
+.iw-float-term {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.22));
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+}
+.iw-float-term-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, inherit);
+}
+.iw-float-term-status { flex: 0 0 auto; color: var(--dsw-alias-label-secondary, inherit); }
+.iw-float-term-hint { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-float-term-btn {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, 0.3));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, inherit);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.iw-float-term-btn:hover:enabled { background: var(--dsw-alias-card-fill-hover, rgba(127, 127, 127, 0.12)); color: var(--dsw-alias-label-primary, inherit); }
+.iw-float-term-btn:disabled { opacity: 0.45; cursor: default; }
+.iw-float-term-screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 17px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+.iw-float-term-form { display: flex; flex: 0 0 auto; gap: 6px; }
+.iw-float-term-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, 0.22));
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  outline: none;
+}
+.iw-float-term-input:focus { border-color: var(--dsw-alias-brand-primary, #4f7cf7); }
+.iw-float-term-send {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-accent, #3b6ef0);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.iw-float-term-send:disabled { opacity: 0.6; cursor: default; }
+.iw-float-term-empty { padding: 16px 14px; font-size: 13px; color: var(--dsw-alias-label-tertiary, inherit); }
+/* DSH's terminal view fills its own sidebar tab; inside the card it must be
+   bounded to the body, or xterm measures the content height (3000px) and the
+   screen spills out of the card. */
+.iw-float-term-host {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.iw-float-term-host > section {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
 /* Stop is the send button with a square glyph: same circle, same brand fill,
    only the icon changes. It used to be repainted here (label/error colour),
    which made the running state look like a different control. */

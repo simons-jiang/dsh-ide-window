@@ -2080,7 +2080,290 @@ function IdeFloatMarkdown({ text, tr }) {
  * @param props.sessions - the Client `sessions` service (retention + prompt).
  * @param props.modelDirectories - the model directory service the composer uses.
  */
-function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel }) {
+/** How many plain-text lines the card's terminal keeps before dropping old ones. */
+const IDE_FLOAT_TERM_LINES = 600
+
+/**
+ * Fold one terminal chunk into the card's plain-text screen.
+ *
+ * The card shows text, not a full VT emulator: escape sequences are dropped
+ * (so colour and cursor moves vanish), `\r` rewrites the current line (progress
+ * bars), `\b` erases a character, and a clear-screen sequence starts over.
+ * Ordinary commands read fine; a full-screen program (vim, top) belongs in
+ * DSH's own terminal, which the card's hint says.
+ *
+ * @returns the visible screen text, capped at {@link IDE_FLOAT_TERM_LINES} lines.
+ */
+function ideTerminalFold(screen, data) {
+  const source = typeof data === 'string' ? data : ''
+  const clear = /\x1b\[[23]J/.test(source)
+  const rows = clear || screen === '' ? [] : String(screen).split('\n')
+  let line = rows.length === 0 ? '' : rows.pop()
+  // A real cursor, not 「clear the row」: PTY echo writes `command\r\n`, so a
+  // carriage return must move back to the start and let the next characters
+  // overwrite, exactly as a terminal would. Progress bars rely on the same move.
+  let cursor = line.length
+  let index = 0
+  while (index < source.length) {
+    const char = source[index]
+    if (char === '\x1b') {
+      if (source[index + 1] === '[') {
+        let end = index + 2
+        while (end < source.length && !(source[end] >= '@' && source[end] <= '~')) end += 1
+        const final = source[end]
+        const params = source.slice(index + 2, end)
+        // Erase-in-line: the progress-bar cleanup that follows a rewrite.
+        if (final === 'K') {
+          if (params === '2') line = ''
+          else line = line.slice(0, Math.min(cursor, line.length))
+          cursor = Math.min(cursor, line.length)
+        }
+        index = end + 1
+        continue
+      }
+      if (source[index + 1] === ']') {
+        let end = index + 2
+        while (end < source.length && source[end] !== '\x07' && !(source[end] === '\x1b' && source[end + 1] === '\\')) end += 1
+        index = source[end] === '\x07' ? end + 1 : end + 2
+        continue
+      }
+      index += 2
+      continue
+    }
+    if (char === '\r') { cursor = 0; index += 1; continue }
+    if (char === '\b') { cursor = Math.max(0, cursor - 1); index += 1; continue }
+    if (char === '\n') { rows.push(line); line = ''; cursor = 0; index += 1; continue }
+    if (char === '\t') { line = `${line.slice(0, cursor)}  ${line.slice(cursor)}`; cursor += 2; index += 1; continue }
+    if (char.charCodeAt(0) < 32) { index += 1; continue }
+    line = `${line.slice(0, cursor)}${char}${line.slice(cursor + 1)}`
+    cursor += 1
+    index += 1
+  }
+  rows.push(line)
+  return rows.slice(-IDE_FLOAT_TERM_LINES).join('\n')
+}
+
+/**
+ * The card's terminal face.
+ *
+ * It borrows DSH's own PTY through the `webTerminals` service that backs the
+ * right-side terminal tabs, so the shell, cwd and permissions are the same ones
+ * DSH would give that Session. Rendering is the plain-text fold above, and the
+ * input line sends a whole command at a time.
+ */
+/** The package whose lazy chunk carries the real terminal (xterm + TerminalBody). */
+const IDE_FLOAT_TERMINAL_PACKAGE = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+const IDE_FLOAT_TERMINAL_CHUNK = '@deepseek-ai/dsh-client-ui-sidebar-terminal/client.terminal.js'
+
+let terminalChunkPromise = null
+
+/**
+ * Load DSH's own terminal view (xterm + `TerminalBody`) once.
+ *
+ * The sidebar terminal ships that view as a package-local lazy chunk, so the
+ * page only has it in memory after someone opened a terminal tab. Its factory
+ * registers through `__ModuleLoader__`; from then on `require` resolves it.
+ * When it is not registered yet the chunk URL is computed exactly the way the
+ * client module system computes it and the script registers itself. Failure is
+ * not fatal: the card falls back to its plain-text terminal.
+ */
+function ideFloatTerminalChunk() {
+  if (terminalChunkPromise !== null) return terminalChunkPromise
+  terminalChunkPromise = (async () => {
+    try { return require(IDE_FLOAT_TERMINAL_CHUNK) } catch (error) { void error }
+    const entries = Array.isArray(globalThis.__DSH_BOOT__?.entries) ? globalThis.__DSH_BOOT__.entries : []
+    const row = entries.find((entry) => entry?.id === IDE_FLOAT_TERMINAL_PACKAGE)
+    if (row === undefined || typeof document === 'undefined') return null
+    const resourceStart = typeof row.url === 'string' ? row.url.indexOf('/??') : -1
+    const revisionStart = resourceStart < 0 ? -1 : row.url.indexOf('&rev=', resourceStart + 3)
+    if (resourceStart < 0 || revisionStart < 0) return null
+    const url = `${row.url.slice(0, resourceStart)}/${row.id}/client.terminal.js?${row.url.slice(revisionStart + 1)}`
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = url
+      script.onload = () => resolve()
+      script.onerror = () => reject(new Error('terminal chunk failed'))
+      document.head.append(script)
+    })
+    return require(IDE_FLOAT_TERMINAL_CHUNK)
+  })().catch((error) => {
+    ideLogRecord('warn', 'float', 'terminal chunk unavailable', error?.message ?? String(error))
+    return null
+  })
+  return terminalChunkPromise
+}
+
+/**
+ * The card's terminal face.
+ *
+ * It prefers DSH's own sidebar-terminal view (a real xterm screen: colours,
+ * cursor, full-screen programs, keyboard on the PTY), which shares the
+ * `webTerminals` service with the right-side terminal tabs. Until that chunk is
+ * available the plain-text fold below keeps the face usable.
+ */
+function IdeFloatTerminal({ webTerminals, sessionId, tr, theme, locale }) {
+  const [chunk, setChunk] = useState(undefined)
+  useEffect(() => {
+    let alive = true
+    ideFloatTerminalChunk().then((loaded) => {
+      if (alive) setChunk(loaded)
+    })
+    return () => { alive = false }
+  }, [])
+  if (chunk === undefined) {
+    return h('div', { className: 'iw-float-term-empty' }, tr('floatTerminalConnecting'))
+  }
+  if (chunk === null || typeof chunk.TerminalBody !== 'function' || theme === undefined || theme === null || locale === undefined || locale === null) {
+    ideLogRecord('warn', 'float', 'terminal fallback', JSON.stringify({ loaded: chunk !== null && chunk !== undefined, keys: Object.keys(chunk ?? {}), body: typeof chunk?.TerminalBody, theme: theme !== undefined && theme !== null, locale: locale !== undefined && locale !== null }))
+    return h(IdeFloatPlainTerminal, { webTerminals, sessionId, tr })
+  }
+  return h(IdeFloatDshTerminal, { chunk, webTerminals, sessionId, theme, locale })
+}
+
+/**
+ * DSH's `TerminalBody` with the slots it expects fabricated for the card:
+ * a fixed occurrence key, a theme observable and the sidebar-terminal copy.
+ */
+function IdeFloatDshTerminal({ chunk, webTerminals, sessionId, theme, locale }) {
+  const base = 'dsh-ide-window:float-terminal'
+  // Bumped only when the saved terminal behind the content id no longer exists
+  // (the process ended): rebind a fresh PTY instead of the sidebar's empty state.
+  const [attempt, setAttempt] = useState(0)
+  const key = attempt === 0 ? base : `${base}:${attempt}`
+  const view = useMemo(() => {
+    try {
+      return webTerminals.view(sessionId, key, key)
+    } catch (error) {
+      ideLogRecord('warn', 'float', 'terminal view failed', error?.message ?? String(error))
+      return null
+    }
+  }, [webTerminals, sessionId, key])
+  const state = useSyncExternalStore(
+    view === null ? () => () => {} : view.state.subscribe,
+    view === null ? () => null : view.state.getSnapshot,
+    view === null ? () => null : view.state.getSnapshot,
+  )
+  useEffect(() => {
+    if (state?.issue === 'missingTerminal') setAttempt((current) => current + 1)
+  }, [state?.issue])
+  const tab = useMemo(() => ({ id: key, visible: true, actions: { openTab: () => {} } }), [key])
+  const useTabInfo = useMemo(() => () => ({ tab }), [tab])
+  const useTerminal = useMemo(() => () => useSyncExternalStore(view.state.subscribe, view.state.getSnapshot), [view])
+  const useTheme = useMemo(() => (selector) => useSyncExternalStore(theme.subscribe, () => selector(theme.getSnapshot())), [theme])
+  const t = useMemo(() => locale.bind('sidebarTerminal'), [locale])
+  const TerminalBody = chunk.TerminalBody
+  return h('div', { className: 'iw-float-term-host' }, h(TerminalBody, { useTabInfo, useTerminal, useTheme, view: () => view, t }))
+}
+
+function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
+  const key = 'dsh-ide-window:float-terminal'
+  const usable = webTerminals !== undefined && webTerminals !== null && sessionId !== ''
+  const view = useMemo(() => {
+    if (!usable) return null
+    try {
+      return webTerminals.view(sessionId, key, key)
+    } catch (error) {
+      ideLogRecord('warn', 'float', 'terminal view failed', error?.message ?? String(error))
+      return null
+    }
+  }, [usable, webTerminals, sessionId])
+  const [screen, setScreen] = useState('')
+  const [draft, setDraft] = useState('')
+  const screenRef = useRef(null)
+  const subscribe = view === null ? () => () => {} : (listener) => view.state.subscribe(listener)
+  const snapshot = view === null ? () => null : () => view.state.getSnapshot()
+  const state = useSyncExternalStore(subscribe, snapshot, snapshot)
+  useEffect(() => {
+    if (view === null) return undefined
+    const off = view.mount()
+    return typeof off === 'function' ? off : undefined
+  }, [view])
+  const revision = state?.render?.revision
+  useEffect(() => {
+    if (view === null) return
+    const render = view.state.getSnapshot().render
+    if (render === undefined) return
+    const frame = render.frame
+    setScreen((current) => (frame.type === 'snapshot'
+      ? ideTerminalFold('', frame.screen)
+      : frame.type === 'output' ? ideTerminalFold(current, frame.data) : current))
+    // The stream releases one frame at a time: without this ack it stops after
+    // the snapshot and the screen never grows again.
+    view.acknowledge(render.revision)
+  }, [view, revision])
+  useEffect(() => {
+    const element = screenRef.current
+    if (element !== null) element.scrollTop = element.scrollHeight
+  }, [screen])
+  useEffect(() => {
+    const element = screenRef.current
+    if (element === null || view === null) return undefined
+    const fit = () => {
+      const width = element.clientWidth
+      const height = element.clientHeight
+      if (width <= 0 || height <= 0) return
+      view.resize(Math.max(20, Math.floor(width / 7.2)), Math.max(6, Math.floor(height / 17)))
+    }
+    fit()
+    if (typeof ResizeObserver !== 'function') return undefined
+    const observer = new ResizeObserver(fit)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [view])
+  if (!usable) return h('div', { className: 'iw-float-term-empty' }, tr('floatTerminalNoSession'))
+  const phase = state?.phase ?? 'loading'
+  const status = phase === 'connected' ? tr('floatTerminalConnected')
+    : phase === 'failed' ? tr('floatTerminalFailed')
+      : phase === 'closed' ? tr('floatTerminalClosed')
+        : phase === 'disconnected' ? tr('floatTerminalDisconnected')
+          : tr('floatTerminalConnecting')
+  const ready = phase === 'connected'
+  const submit = (event) => {
+    event.preventDefault()
+    if (view === null || !ready || draft === '') return
+    view.write(`${draft}\r`, true)
+    setDraft('')
+  }
+  const interrupt = () => {
+    if (view !== null && ready) view.write('\u0003', true)
+  }
+  return h('div', { className: 'iw-float-term' }, [
+    h('div', { key: 'bar', className: 'iw-float-term-bar' }, [
+      h('span', { key: 's', className: 'iw-float-term-status' }, status),
+      h('span', { key: 'h', className: 'iw-float-term-hint' }, tr('floatTerminalHint')),
+      h('button', {
+        key: 'break',
+        type: 'button',
+        className: 'iw-float-term-btn',
+        disabled: !ready,
+        title: tr('floatTerminalInterrupt'),
+        onClick: interrupt,
+      }, 'Ctrl+C'),
+    ]),
+    h('pre', { key: 'screen', className: 'iw-float-term-screen', ref: screenRef }, screen),
+    h('form', { key: 'form', className: 'iw-float-term-form', onSubmit: submit }, [
+      h('input', {
+        key: 'input',
+        className: 'iw-float-term-input',
+        value: draft,
+        placeholder: tr('floatTerminalInput'),
+        disabled: !ready,
+        spellCheck: false,
+        autoComplete: 'off',
+        onChange: (event) => setDraft(event.target.value),
+      }),
+      h('button', {
+        key: 'send',
+        type: 'submit',
+        className: 'iw-float-term-send',
+        disabled: !ready || draft === '',
+        title: tr('floatTerminalRun'),
+      }, '\u21b5'),
+    ]),
+  ])
+}
+
+function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale }) {
   const tr = typeof translate === 'function' ? translate : (key) => key
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [binding, setBinding] = useState(null)
@@ -2121,6 +2404,8 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   // The label of a selection the Host accepted but has not projected yet.
   const [picked, setPicked] = useState(null)
   const [menu, setMenu] = useState('')
+  // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
+  const [face, setFace] = useState('chat')
   // Which workspace the session menu has expanded: `undefined` means 「open the
   // card's own workspace」 (computed when the menu renders), `null` means every
   // group is collapsed.
@@ -3558,6 +3843,20 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       ]),
       // 右侧按钮组绝对定位，标题才能在表头里真正居中。
       h('div', { key: 'right', className: 'iw-float-head-right' }, [
+        webTerminals === undefined || webTerminals === null
+          ? null
+          : h('button', {
+            key: 'terminal',
+            type: 'button',
+            className: `iw-float-icon${face === 'terminal' ? ' on' : ''}`,
+            title: face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
+            'aria-label': face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
+            'aria-pressed': face === 'terminal' ? 'true' : 'false',
+            onClick: () => {
+              setMenu('')
+              setFace(face === 'terminal' ? 'chat' : 'terminal')
+            },
+          }, h(IdeTerminalIcon, { size: 15 })),
         h('button', {
           key: 'new',
           type: 'button',
@@ -3596,7 +3895,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     renderPermissionMenu(),
     h('div', {
       key: 'body',
-      className: 'iw-float-body',
+      className: face === 'terminal' ? 'iw-float-body iw-float-body-term' : 'iw-float-body',
       ref: attachBody,
       onScroll: (event) => {
         const element = event.currentTarget
@@ -3604,7 +3903,9 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
         // 加载更早一页不在这里触发：到顶后继续上滑由上面的回弹累积器负责，
         // 否则一碰到顶就立刻翻页，用户根本看不到「拉扯」的那一下。
       },
-    }, [
+    }, face === 'terminal'
+      ? h(IdeFloatTerminal, { key: 'terminal', webTerminals, sessionId, tr, theme, locale })
+      : [
       startHint !== '' && pull === 0
         ? h('div', { key: 'start', className: 'iw-float-older' }, startHint)
         : olderBusy
@@ -3686,8 +3987,10 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
         }, tr('floatCloseViewer')),
       ]),
     ]),
-    renderQueue(),
-    h('div', { key: 'input', className: 'iw-float-input', ref: inputRef }, [
+    face === 'terminal' ? null : renderQueue(),
+    face === 'terminal'
+      ? null
+      : h('div', { key: 'input', className: 'iw-float-input', ref: inputRef }, [
       refs.length === 0 && images.length === 0 ? null : h('div', { key: 'chips', className: 'iw-float-chips' }, [
         ...refs.map((ref, index) => h('span', { key: `ref:${ref}`, className: 'iw-float-chip-ref' }, [
           h('span', { key: 't', className: 'iw-float-chip-ref-text' }, ref.replace(/^@/, '')),
