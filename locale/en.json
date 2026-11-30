@@ -427,6 +427,8 @@
   "floatSessions": "Sessions",
   "floatNewSession": "New session",
   "floatSessionEmpty": "No other sessions yet",
+  "floatUntitled": "Untitled",
+  "floatUngrouped": "Ungrouped",
   "floatSessionFailed": "Switching the session failed",
   "floatCurrentWorkspace": "current",
   "settingsFloat": "Floating assistant",

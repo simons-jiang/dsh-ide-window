@@ -427,6 +427,8 @@
   "floatSessions": "会话",
   "floatNewSession": "新建会话",
   "floatSessionEmpty": "还没有其他会话",
+  "floatUntitled": "未命名",
+  "floatUngrouped": "未分组",
   "floatSessionFailed": "切换会话失败",
   "floatCurrentWorkspace": "当前",
   "settingsFloat": "悬浮助手卡",

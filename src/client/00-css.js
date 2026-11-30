@@ -1799,7 +1799,6 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-plus { margin-left: 0; font-size: 15px; flex: 0 0 auto; }
 .iw-float-perm { flex: 0 0 auto; }
 .iw-float-foot { display: flex; align-items: center; gap: 6px; }
-.iw-float-stop { background: var(--dsw-alias-state-error-primary, #c95c5c); }
 .iw-float-dot {
   width: 7px;
   height: 7px;
@@ -1935,17 +1934,43 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-primary, inherit);
   font-weight: 600;
 }
-/* One workspace per section: a sticky-ish label, then its conversations. */
+/* One workspace per section: a clickable label, then its conversations. The
+   caret says whether that group is open; only one group is open at a time. */
 .iw-float-group-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px 3px;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  color: var(--dsw-alias-label-tertiary, inherit);
+  padding: 8px 10px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  color: var(--iw-group-color, var(--dsw-alias-label-secondary, inherit));
   text-transform: none;
 }
+.iw-float-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+.iw-float-group-toggle:hover { background: var(--dsw-alias-card-fill-hover, rgba(255, 255, 255, 0.08)); }
+.iw-float-group-caret {
+  flex: 0 0 12px;
+  width: 12px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--iw-group-color, var(--dsw-alias-label-secondary, inherit));
+}
+/* Sessions sit under their workspace name, the way a tree indents children. */
+.iw-float-group-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 10px; }
+.iw-float-group-list .iw-float-menu-item { font-size: 13.5px; padding-left: 8px; }
 .iw-float-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iw-float-group-badge {
   flex: 0 0 auto;
@@ -1956,7 +1981,9 @@ html.iw-select-code .iw-code .iw-vision {
   font-size: 10px;
   line-height: 15px;
 }
-.iw-float-group-current > .iw-float-group-head { color: var(--dsw-alias-label-secondary, inherit); }
+.iw-float-group-current > .iw-float-group-head { font-weight: 700; }
+/* 「未分组」 is a bucket, not a workspace: it keeps the neutral label colour. */
+.iw-float-group-current > .iw-float-group-head .iw-float-group-caret { color: inherit; }
 .iw-float-title {
   font-size: 14px;
   font-weight: 600;
@@ -2397,7 +2424,10 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-float-send:hover { filter: brightness(1.06); }
 .iw-float-send:disabled { opacity: 0.8; cursor: default; filter: none; }
-.iw-float-stop { background: var(--dsw-alias-label-primary, #333); color: var(--dsw-alias-bg-layer-1, #fff); }
+/* Stop is the send button with a square glyph: same circle, same brand fill,
+   only the icon changes. It used to be repainted here (label/error colour),
+   which made the running state look like a different control. */
+.iw-float-stop { background: var(--dsw-alias-bg-accent, #3b6ef0); color: #fff; }
 /* Resize: four edge strips plus a marked corner. The strips are invisible but
    wide enough to hit, and each carries the cursor the edge implies. */
 .iw-float-grip { position: absolute; touch-action: none; z-index: 2; }

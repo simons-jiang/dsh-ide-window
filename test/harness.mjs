@@ -2280,28 +2280,39 @@ function floatTranscriptSource() {
     'a nested entry joins the listed directory', JSON.stringify(entryOf({ name: 'Server.java', type: 'file' }, 'src/main')))
   check(entryOf(null, '') === null, 'a malformed entry is dropped', 'null')
 
-  // The session switcher lists conversations, newest first, without subagents.
+  // The session switcher lists conversations, newest first, without subagents
+  // and without DSH's blank New Session slots (the sidebar hides those too).
   const sessionsOf = new Function(`${grabSource('ideFloatSessions', '74-float.js')}\nreturn ideFloatSessions`)()
   const listing = sessionsOf({
-    ids: ['a', 'b', 'c', 'd'],
+    ids: ['a', 'b', 'c', 'd', 'e'],
     byId: {
-      a: { displayTitle: '旧会话', updatedAt: 10, running: false, cwd: '/w' },
-      b: { displayTitle: '最新会话', updatedAt: 30, running: true, cwd: '/w' },
-      c: { origin: 'subagent', displayTitle: '子代理', updatedAt: 50 },
+      a: { title: '旧会话', updatedAt: 10, running: false, cwd: '/w' },
+      b: { title: '最新会话', updatedAt: 30, running: true, cwd: '/w' },
+      c: { origin: 'subagent', title: '子代理', updatedAt: 50 },
       d: { title: '只有标题', updatedAt: 20 },
+      e: { blank: true, displayTitle: 'dsh-ide-window', updatedAt: 60, cwd: '/w' },
     },
   })
-  check(listing.length === 3, 'subagent sessions stay out of the switcher', JSON.stringify(listing.map((row) => row.title)))
+  check(listing.length === 3, 'subagent and blank sessions stay out of the switcher', JSON.stringify(listing.map((row) => row.title)))
   check(listing[0]?.title === '最新会话' && listing[0]?.running === true, 'the newest conversation comes first', JSON.stringify(listing[0]))
   check(listing[1]?.title === '只有标题', 'a bare title is still a switchable row', JSON.stringify(listing[1]))
+  check(listing[2]?.title === '旧会话', 'the durable title is used, not the directory fallback', JSON.stringify(listing[2]))
   check(sessionsOf({}).length === 0, 'an empty session list renders no rows')
+  // `displayTitle` falls back to the project directory; an untitled Session must
+  // not look like a second copy of its workspace (the menu says 「未命名」).
+  const untitled = sessionsOf({
+    ids: ['u'],
+    byId: { u: { displayTitle: 'dsh-ide-window', updatedAt: 5, cwd: '/w/dsh-ide-window' } },
+  })
+  check(untitled.length === 1 && untitled[0].title === '',
+    'an untitled session keeps an empty title for the localized label', JSON.stringify(untitled))
   // Archived conversations are still rows in the list, but not in the switcher.
   const withArchived = sessionsOf({
     ids: ['a', 'b', 'c'],
     byId: {
-      a: { displayTitle: '活的', updatedAt: 30, cwd: '/w' },
-      b: { displayTitle: '已归档', updatedAt: 20, cwd: '/w' },
-      c: { displayTitle: '也归档', updatedAt: 10, cwd: '/w' },
+      a: { title: '活的', updatedAt: 30, cwd: '/w' },
+      b: { title: '已归档', updatedAt: 20, cwd: '/w' },
+      c: { title: '也归档', updatedAt: 10, cwd: '/w' },
     },
   }, new Set(['b', 'c']))
   check(withArchived.length === 1 && withArchived[0].title === '活的',
@@ -2759,7 +2770,7 @@ function floatTranscriptSource() {
   check(partsOf('', [], []).length === 0, 'an empty composer sends nothing')
 
   // The switcher groups by workspace and opens on the current one.
-  const groupsOf = new Function(`${grabSource('ideBasename', '10-core.js')}\n${grabSource('ideFloatSessionGroups', '74-float.js')}\nreturn ideFloatSessionGroups`)()
+  const groupsOf = new Function(`${grabSource('ideBasename', '10-core.js')}\n${grabSource('ideFloatWorkspaceHue', '74-float.js')}\n${grabSource('ideFloatSessionGroups', '74-float.js')}\nreturn ideFloatSessionGroups`)()
   const groups = groupsOf([
     { sessionId: 'a', title: '工作区B-旧', cwd: '/work/b', updatedAt: 10 },
     { sessionId: 'b', title: '工作区A-新', cwd: '/work/a', updatedAt: 40 },
@@ -2772,6 +2783,42 @@ function floatTranscriptSource() {
   check(groups[1].title === 'b' && groups[1].current === false, 'other workspaces follow', JSON.stringify(groups[1]))
   const noCwd = groupsOf([{ sessionId: 'x', title: '无目录', cwd: '', updatedAt: 1 }], '/work/a')
   check(noCwd.length === 1 && noCwd[0].current === false, 'a session without a workspace stays out of the current group')
+
+  // Grouping follows the registry's Workspace accounting, not the directory:
+  // a Session the sidebar calls 「未分组」 must not reappear under a Workspace.
+  const registry = [
+    { workspaceId: 'wa', path: '/work/a', title: '工作区 A', sessionIds: ['b', 'c'] },
+    { workspaceId: 'wb', path: '/work/b', title: '工作区 B', sessionIds: ['a', 'd'] },
+  ]
+  const byWorkspace = groupsOf([
+    { sessionId: 'a', title: 'B-旧', cwd: '/work/b', updatedAt: 10 },
+    { sessionId: 'b', title: 'A-新', cwd: '/work/a', updatedAt: 40 },
+    { sessionId: 'c', title: 'A-旧', cwd: '/work/a', updatedAt: 20 },
+    { sessionId: 'd', title: 'B-新', cwd: '/work/b/', updatedAt: 30 },
+    { sessionId: 'e', title: '未归组', cwd: '/work/a', updatedAt: 99 },
+  ], '/work/a', registry)
+  check(byWorkspace.length === 3, 'the registry adds the ungrouped bucket', JSON.stringify(byWorkspace.map((group) => group.title)))
+  check(byWorkspace[0]?.title === '工作区 A' && byWorkspace[0]?.current === true,
+    'the current workspace keeps its registry title', JSON.stringify(byWorkspace[0]))
+  check(byWorkspace[2]?.ungrouped === true && byWorkspace[2]?.sessions.length === 1 && byWorkspace[2].sessions[0].sessionId === 'e',
+    'a session the registry does not account for stays ungrouped, even with a matching cwd', JSON.stringify(byWorkspace[2]))
+
+  // Workspace rows reuse the same hue the card title wears, so the header and
+  // the current workspace row are one colour. 「未分组」 is a bucket and stays
+  // neutral (no hue).
+  const hueOf = new Function(`${grabSource('ideFloatWorkspaceHue', '74-float.js')}\nreturn ideFloatWorkspaceHue`)()
+  check(byWorkspace[0]?.hue === hueOf('/work/a'), 'a workspace row takes its own hue', String(byWorkspace[0]?.hue))
+  check(byWorkspace[1]?.hue === hueOf('/work/b'), 'another workspace row takes a different hue', String(byWorkspace[1]?.hue))
+  check(byWorkspace[2]?.hue === null, 'the ungrouped bucket carries no workspace hue', String(byWorkspace[2]?.hue))
+
+  // The switcher opens the card's own workspace expanded; every other group is
+  // one click away, and a card outside the list still opens something.
+  const openOf = new Function(`${grabSource('ideFloatSessionOpen', '74-float.js')}\nreturn ideFloatSessionOpen`)()
+  check(openOf(groups, '/work/a') === '/work/a', 'the card opens on its own workspace', openOf(groups, '/work/a'))
+  check(openOf(groups, '/work/b/') === '/work/b', 'a trailing slash still matches the workspace', openOf(groups, '/work/b/'))
+  check(openOf(groups, '/work/c') === '/work/a', 'an unknown workspace falls back to the first group', openOf(groups, '/work/c'))
+  check(openOf(groups, '') === '/work/a', 'no current workspace still opens the first group', openOf(groups, ''))
+  check(openOf([], '/work/a') === '', 'no groups leaves nothing to expand', openOf([], '/work/a'))
 
   // The model menu is the composer's own catalog, flattened for a narrow card.
   const optionsOf = new Function(`${grabSource('ideFloatModelOptions', '74-float.js')}\nreturn ideFloatModelOptions`)()
@@ -3413,6 +3460,24 @@ console.log('\nsidebar handoff: 切到另一个插件面板时不要把导航栏
   api.ideReleasePanel()
   check(globalThis.__DSH_ACTIVE_PANEL__ === '', '让出后标记清空')
   globalThis.__DSH_ACTIVE_PANEL__ = saved
+}
+
+console.log('\nshortcuts: 输入框里的组合键（含 Shift）照常生效')
+{
+  const api = new Function(`
+    ${grabSource('ideShortcutAllowedInInput', '05-shortcut-registry.js')}
+    return { ideShortcutAllowedInInput }
+  `)()
+  const plain = { code: 'KeyF', modifiers: [] }
+  const shiftSpace = { code: 'Space', modifiers: ['shift'] }
+  const altSpace = { code: 'Space', modifiers: ['alt'] }
+  check(api.ideShortcutAllowedInInput(plain, 'find-in-file', false), 'a plain key is allowed outside inputs')
+  check(!api.ideShortcutAllowedInInput(plain, 'find-in-file', true), 'a plain key yields to the input')
+  // 用户实测：悬浮框开关绑成 Shift+空格后，光标在输入框里就叫不出来。
+  check(api.ideShortcutAllowedInInput(shiftSpace, 'float-toggle', true), 'Shift+Space still fires inside an input')
+  check(api.ideShortcutAllowedInInput(altSpace, 'float-toggle', true), 'Option+Space still fires inside an input')
+  check(api.ideShortcutAllowedInInput(plain, 'back', true), 'the back-to-chat key fires even inside an input')
+  check(!api.ideShortcutAllowedInInput(null, 'find-in-file', true), 'a missing binding never fires')
 }
 
 console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚本')

@@ -1172,10 +1172,10 @@ function apply(ctx) {
 
       for (const command of IDE_SHORTCUTS) {
         if (command.kind !== 'key') continue
-        if (!ideBindingMatches(shortcutBindingOf(command), event, shortcutPlatform)) continue
-        // 组合键（带 ⌘/Ctrl/⌥）在输入框里也生效；纯字母键让输入框先处理，避免抢打字。
-        const withModifier = event.metaKey === true || event.ctrlKey === true || event.altKey === true
-        if (editable && !withModifier && command.action !== 'back') return
+        const binding = shortcutBindingOf(command)
+        if (!ideBindingMatches(binding, event, shortcutPlatform)) continue
+        // 带修饰键的组合（含 Shift）在输入框里也生效；纯键让输入框先处理。
+        if (!ideShortcutAllowedInInput(binding, command.action, editable)) continue
         event.preventDefault()
         if (command.action === 'toggle') openPanel()
         else if (command.action === 'float-toggle') toggleFloat()

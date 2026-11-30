@@ -428,7 +428,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **可脱离工作区（`floatDetached`，默认关）**：`selectPanel()` 不再按面板开合（`panelId === IDE_PANEL_ID || detached`），`enter()` 清理也跳过。脱离时卡片按 **DSH 自己的外观**（不挂 `data-dsh-theme`、字号继承），贴回工作区才用工作区主题与字号
 - **归档不列**：按 `WorkspaceSnapshot.archivedSessionIds` 过滤
 - **引用优先给悬浮卡**：`referenceToChat` 命中上面 `open` 就把 `@引用` 走 `store.setFloatInsert` 追加进卡片草稿并聚焦（不跳转），否则回对话插芯片
-- **切换/新建会话**：按 `cwd` 分组、当前组置顶并滚过去；切换 = `openSession` + `enterProject` + 140ms 重选面板；新建 = `startSession()`（只能按 sessionId 变化判定）
+- **切换/新建会话**：两级菜单——先列工作区（按 `WorkspaceSnapshot.items` 的 `sessionIds` 归属分组，当前工作区置顶并默认展开，未归属会话进「未分组」，与侧边栏一致），点工作区头展开它的会话、再点收起（单开）；会话标题只取 `title`（空显示「未命名」，不再回退目录名），blank（DSH 可复用的新会话占位）、已归档、子代理不上列表；工作区组头 12.5px/600、会话 13.5px，组头颜色与表头标题同源（`ideFloatWorkspaceHue(path)` 的色相，再与正文主色 `color-mix`，所以当前工作区的标题和组头颜色完全一致，不同工作区不同色）。切换 = `openSession` + `enterProject` + 140ms 重选面板；新建 = `startSession()`（只能按 sessionId 变化判定）
 - **终止**：`session.getSnapshot().running` 为真时，发送键变「停止」→ `session.cancel()`
 - **默认大小 744×560**（宽度 = DSH 对话列宽）；设置页 ±20 步进调宽/高（280–1200 px），写 `dsh-ide-window:v1` 的 `floatWidth/floatHeight`；拖动只改当前值
 - **对话按 DSH 的样子排版**：**没有「你 / 助手」标签**；用户消息右对齐、`max-width: min(477px, 82%)`、气泡 `--dsw-specific-bubble` + 20px 圆角 + `10px 16px` + 14px/22px，下方右对齐 `HH:MM`（13px，取事件 `time`）+ 复制按钮；助手整宽左对齐、无气泡、14px/24px（段落/标题/列表节奏同对话：段落 16px 首尾归零）

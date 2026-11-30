@@ -433,6 +433,8 @@ window.__ModuleLoader__.load({
     "floatSessions": "Sessions",
     "floatNewSession": "New session",
     "floatSessionEmpty": "No other sessions yet",
+    "floatUntitled": "Untitled",
+    "floatUngrouped": "Ungrouped",
     "floatSessionFailed": "Switching the session failed",
     "floatCurrentWorkspace": "current",
     "settingsFloat": "Floating assistant",
@@ -936,6 +938,8 @@ window.__ModuleLoader__.load({
     "floatSessions": "会话",
     "floatNewSession": "新建会话",
     "floatSessionEmpty": "还没有其他会话",
+    "floatUntitled": "未命名",
+    "floatUngrouped": "未分组",
     "floatSessionFailed": "切换会话失败",
     "floatCurrentWorkspace": "当前",
     "settingsFloat": "悬浮助手卡",
@@ -2821,7 +2825,6 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-plus { margin-left: 0; font-size: 15px; flex: 0 0 auto; }
 .iw-float-perm { flex: 0 0 auto; }
 .iw-float-foot { display: flex; align-items: center; gap: 6px; }
-.iw-float-stop { background: var(--dsw-alias-state-error-primary, #c95c5c); }
 .iw-float-dot {
   width: 7px;
   height: 7px;
@@ -2957,17 +2960,43 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-primary, inherit);
   font-weight: 600;
 }
-/* One workspace per section: a sticky-ish label, then its conversations. */
+/* One workspace per section: a clickable label, then its conversations. The
+   caret says whether that group is open; only one group is open at a time. */
 .iw-float-group-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px 3px;
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  color: var(--dsw-alias-label-tertiary, inherit);
+  padding: 8px 10px 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  color: var(--iw-group-color, var(--dsw-alias-label-secondary, inherit));
   text-transform: none;
 }
+.iw-float-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--dsw-radius-sm, 6px);
+}
+.iw-float-group-toggle:hover { background: var(--dsw-alias-card-fill-hover, rgba(255, 255, 255, 0.08)); }
+.iw-float-group-caret {
+  flex: 0 0 12px;
+  width: 12px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--iw-group-color, var(--dsw-alias-label-secondary, inherit));
+}
+/* Sessions sit under their workspace name, the way a tree indents children. */
+.iw-float-group-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px 10px; }
+.iw-float-group-list .iw-float-menu-item { font-size: 13.5px; padding-left: 8px; }
 .iw-float-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .iw-float-group-badge {
   flex: 0 0 auto;
@@ -2978,7 +3007,9 @@ html.iw-select-code .iw-code .iw-vision {
   font-size: 10px;
   line-height: 15px;
 }
-.iw-float-group-current > .iw-float-group-head { color: var(--dsw-alias-label-secondary, inherit); }
+.iw-float-group-current > .iw-float-group-head { font-weight: 700; }
+/* 「未分组」 is a bucket, not a workspace: it keeps the neutral label colour. */
+.iw-float-group-current > .iw-float-group-head .iw-float-group-caret { color: inherit; }
 .iw-float-title {
   font-size: 14px;
   font-weight: 600;
@@ -3419,7 +3450,10 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-float-send:hover { filter: brightness(1.06); }
 .iw-float-send:disabled { opacity: 0.8; cursor: default; filter: none; }
-.iw-float-stop { background: var(--dsw-alias-label-primary, #333); color: var(--dsw-alias-bg-layer-1, #fff); }
+/* Stop is the send button with a square glyph: same circle, same brand fill,
+   only the icon changes. It used to be repainted here (label/error colour),
+   which made the running state look like a different control. */
+.iw-float-stop { background: var(--dsw-alias-bg-accent, #3b6ef0); color: #fff; }
 /* Resize: four edge strips plus a marked corner. The strips are invisible but
    wide enough to hit, and each carries the cursor the edge implies. */
 .iw-float-grip { position: absolute; touch-action: none; z-index: 2; }
@@ -4755,6 +4789,21 @@ function ideBindingMatches(binding, event, platform) {
   if (wanted.size !== held.size) return false
   for (const modifier of wanted) if (!held.has(modifier)) return false
   return true
+}
+
+/**
+ * 输入框里能不能抢这个键。
+ *
+ * 带修饰键的组合（⌘/Ctrl/⌥/**Shift**）在输入框里也生效；纯键让输入框先处理，
+ * 避免抢打字。这里按**绑定**判断而不是看事件的 meta/ctrl/alt——早先那样写漏掉了
+ * Shift，于是 `Shift+空格`（用户把悬浮框开关绑到它上面）在输入框里被当成纯键吞掉，
+ * 光标一进输入框就叫不出悬浮框（用户实测）。
+ */
+function ideShortcutAllowedInInput(binding, action, editable) {
+  if (editable !== true) return true
+  // ⌘1 / Ctrl+1 回对话：即使在输入框里也应该生效。
+  if (action === 'back') return true
+  return Array.isArray(binding?.modifiers) && binding.modifiers.length > 0
 }
 
 /** One binding's keycaps, in the order the platform prints them. */
@@ -17052,12 +17101,17 @@ function ideFloatSessions(snapshot, archivedIds) {
     const row = byId[id]
     if (row === null || typeof row !== 'object') continue
     if (row.origin === 'subagent') continue
+    // A blank Session is DSH's reusable New Session slot, not a conversation:
+    // the sidebar hides every blank but the selected one, so listing them here
+    // invented rows the user could not find anywhere. The card has its own
+    // 「＋ 新建会话」 action for the same job.
+    if (row.blank === true) continue
     if (archived.has(id)) continue
     if (row.archived === true) continue
-    const title = typeof row.displayTitle === 'string' && row.displayTitle !== ''
-      ? row.displayTitle
-      : (typeof row.title === 'string' && row.title !== '' ? row.title : '')
-    if (title === '') continue
+    // The row label is the durable title only. `displayTitle` falls back to
+    // the project directory, which made an untitled Session look like a second
+    // copy of its workspace; the menu localizes the empty title as 「未命名」.
+    const title = typeof row.title === 'string' ? row.title.trim() : ''
     rows.push({
       sessionId: id,
       title,
@@ -17073,36 +17127,94 @@ function ideFloatSessions(snapshot, archivedIds) {
 /**
  * Group the switchable Sessions by workspace.
  *
- * DSH keeps one Workspace per directory, and a Session row reports that
- * directory as `cwd`, so the directory is the grouping key. The group holding
- * the panel's current workspace comes first (`current`), then the rest ordered
- * by their newest Session — the same order a person scans this list in.
+ * `workspaces` is the registry list the sidebar groups by, so each group
+ * carries the name the user gave that Workspace, and a Session nobody
+ * accounts for stays 「未分组」 — the directory fallback used to pull such
+ * rows back under a workspace the sidebar never showed them in. Without the
+ * registry (still loading), the directory itself is the grouping key.
  *
- * @returns `[{cwd, title, current, sessions}]`.
+ * The group holding the panel's current workspace comes first (`current`),
+ * then the registry order, with 「未分组」 last.
+ *
+ * @returns `[{cwd, title, current, ungrouped, sessions}]`.
  */
-function ideFloatSessionGroups(rows, currentCwd) {
+function ideFloatSessionGroups(rows, currentCwd, workspaces) {
   const current = typeof currentCwd === 'string' ? currentCwd.replace(/\/+$/, '') : ''
+  const spaces = Array.isArray(workspaces)
+    ? workspaces.filter((space) => space !== null && typeof space === 'object' && typeof space.path === 'string')
+    : []
+  const rank = new Map(spaces.map((space, index) => [space.path.replace(/\/+$/, ''), index]))
+  // Session → owning Workspace, from the same accounting the sidebar uses.
+  const ownerOf = new Map()
+  for (const space of spaces) {
+    for (const id of Array.isArray(space.sessionIds) ? space.sessionIds : []) {
+      if (!ownerOf.has(id)) ownerOf.set(id, space)
+    }
+  }
   const groups = new Map()
+  const ensure = (key, title) => {
+    if (!groups.has(key)) groups.set(key, { key, title, sessions: [] })
+    return groups.get(key)
+  }
   for (const row of Array.isArray(rows) ? rows : []) {
+    const space = spaces.length === 0 ? undefined : ownerOf.get(row?.sessionId)
+    if (space !== undefined) {
+      const key = space.path.replace(/\/+$/, '')
+      ensure(key, space.title || ideBasename(key)).sessions.push(row)
+      continue
+    }
+    if (spaces.length > 0) {
+      ensure('', '').sessions.push(row)
+      continue
+    }
     const key = typeof row?.cwd === 'string' ? row.cwd.replace(/\/+$/, '') : ''
-    if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(row)
+    ensure(key, ideBasename(key) || key.split('/').filter(Boolean).slice(-1)[0] || key).sessions.push(row)
   }
   const list = []
-  for (const [cwd, sessions] of groups) {
+  for (const group of groups.values()) {
     list.push({
-      cwd,
-      title: ideBasename(cwd) || cwd.split('/').filter(Boolean).slice(-1)[0] || cwd,
-      current: cwd !== '' && cwd === current,
-      newest: sessions.reduce((top, row) => Math.max(top, row?.updatedAt ?? 0), 0),
-      sessions,
+      cwd: group.key,
+      title: group.title,
+      hue: group.key === '' ? null : ideFloatWorkspaceHue(group.key),
+      current: group.key !== '' && group.key === current,
+      ungrouped: group.key === '',
+      newest: group.sessions.reduce((top, row) => Math.max(top, row?.updatedAt ?? 0), 0),
+      sessions: group.sessions,
     })
   }
   list.sort((left, right) => {
     if (left.current !== right.current) return left.current ? -1 : 1
+    if (left.ungrouped !== right.ungrouped) return left.ungrouped ? 1 : -1
+    const leftRank = rank.get(left.cwd) ?? Number.MAX_SAFE_INTEGER
+    const rightRank = rank.get(right.cwd) ?? Number.MAX_SAFE_INTEGER
+    if (leftRank !== rightRank) return leftRank - rightRank
     return right.newest - left.newest
   })
   return list
+}
+
+/**
+ * The workspace whose Sessions the switcher opens expanded.
+ *
+ * The card starts on the workspace holding the conversation it is bound to:
+ * that is the list a person is most likely to pick from next. A card bound to
+ * a blank Session (no row in the list) or to a Session outside every listed
+ * workspace falls back to the first group, so the menu never opens empty.
+ *
+ * @returns the expanded `cwd`, or `''` when there is nothing to expand.
+ */
+function ideFloatSessionOpen(groups, currentCwd) {
+  const list = Array.isArray(groups) ? groups : []
+  if (list.length === 0) return ''
+  const current = typeof currentCwd === 'string' ? currentCwd.replace(/\/+$/, '') : ''
+  if (current !== '') {
+    const exact = list.find((group) => group?.cwd === current)
+    if (exact !== undefined) return exact.cwd
+    const holder = list.find((group) => Array.isArray(group?.sessions)
+      && group.sessions.some((row) => typeof row?.cwd === 'string' && row.cwd.replace(/\/+$/, '') === current))
+    if (holder !== undefined) return holder.cwd
+  }
+  return typeof list[0]?.cwd === 'string' ? list[0].cwd : ''
 }
 
 /** Every model of a directory snapshot as one flat list of options. */
@@ -17667,6 +17779,10 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   // The label of a selection the Host accepted but has not projected yet.
   const [picked, setPicked] = useState(null)
   const [menu, setMenu] = useState('')
+  // Which workspace the session menu has expanded: `undefined` means 「open the
+  // card's own workspace」 (computed when the menu renders), `null` means every
+  // group is collapsed.
+  const [sessionOpen, setSessionOpen] = useState(undefined)
   // References and pasted images live as chips between the transcript and the text.
   const [refs, setRefs] = useState([])
   const [images, setImages] = useState([])
@@ -18124,52 +18240,80 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
    * the model chip). Before, they were flex children of the card, so a menu
    * opened at the top of the card — nowhere near the control that opened it.
    */
-  const renderSessionsMenu = () => (menu !== 'sessions' || popup === null
-    ? null
-    : h('div', {
+  const renderSessionsMenu = () => {
+    if (menu !== 'sessions' || popup === null) return null
+    // The menu opens on the workspace the card's conversation belongs to:
+    // that group is expanded, the rest stay one click away. Clicking the
+    // open group collapses it, so the bare workspace list is one click too.
+    // `null` is 「all collapsed」; an empty string is the ungrouped group's key.
+    const openWorkspace = sessionOpen === undefined
+      ? ideFloatSessionOpen(sessionGroups, currentRow?.cwd ?? '')
+      : sessionOpen
+    return h('div', {
       key: 'sessions',
       className: 'iw-float-menu iw-float-sessions',
       ref: menuRef,
       style: { left: `${popup.left ?? 0}px`, top: `${popup.top ?? 0}px`, right: 'auto', bottom: 'auto' },
     }, [
-      h('button', {
-        key: 'new',
-        type: 'button',
-        className: 'iw-float-menu-item iw-float-menu-new',
-        onClick: () => {
-          setMenu('')
-          pinnedAdoptRef.current = true
-          if (typeof startSession === 'function') startSession()
-        },
-      }, `＋ ${tr('floatNewSession')}`),
-      follow ? null : h('div', { key: 'pin', className: 'iw-float-menu-head' }, tr('floatPinnedHint')),
-      sessionRows.length === 0
-        ? h('div', { key: 'empty', className: 'iw-float-menu-empty' }, tr('floatSessionEmpty'))
-        : sessionGroups.map((group) => h('div', {
-          key: `g:${group.cwd}`,
-          className: group.current ? 'iw-float-group-current' : undefined,
-        }, [
-          h('div', { key: 'head', className: 'iw-float-group-head', title: group.cwd }, [
-            h('span', { key: 'n', className: 'iw-float-group-name' }, group.title),
-            group.current ? h('span', { key: 'c', className: 'iw-float-group-badge' }, tr('floatCurrentWorkspace')) : null,
-          ]),
-          ...group.sessions.slice(0, 30).map((row) => h('button', {
-            key: row.sessionId,
-            type: 'button',
-            className: `iw-float-menu-item${row.sessionId === sessionId ? ' on' : ''}`,
-            title: row.cwd === '' ? row.title : row.cwd,
-            onClick: () => {
-              setMenu('')
-              // 不跟随：只换卡片自己的会话，不动 DSH 面板；跟随：照旧打开那个会话。
-              if (!follow) store.setFloatSessionId(row.sessionId)
-              else if (typeof openSession === 'function') openSession(row.sessionId)
-            },
-          }, [
-            h('span', { key: 't', className: 'iw-float-menu-label' }, row.title),
-            row.running ? h('span', { key: 'r', className: 'iw-float-menu-group' }, tr('floatRunning')) : null,
-          ])),
-        ])),
-    ]))
+        h('button', {
+          key: 'new',
+          type: 'button',
+          className: 'iw-float-menu-item iw-float-menu-new',
+          onClick: () => {
+            setMenu('')
+            pinnedAdoptRef.current = true
+            if (typeof startSession === 'function') startSession()
+          },
+        }, `＋ ${tr('floatNewSession')}`),
+        follow ? null : h('div', { key: 'pin', className: 'iw-float-menu-head' }, tr('floatPinnedHint')),
+        sessionRows.length === 0
+          ? h('div', { key: 'empty', className: 'iw-float-menu-empty' }, tr('floatSessionEmpty'))
+          : sessionGroups.map((group) => {
+            const expanded = group.cwd === openWorkspace
+            // The same hue the card title wears: `ideFloatWorkspaceHue(cwd)`,
+            // mixed into the body colour so both themes stay readable. This is
+            // what makes the header and the workspace row the same colour.
+            const hue = Number.isInteger(group.hue) ? group.hue : ideFloatWorkspaceHue(group.cwd)
+            return h('div', {
+              key: `g:${group.cwd}`,
+              className: group.current ? 'iw-float-group-current' : undefined,
+              style: group.ungrouped
+                ? undefined
+                : { '--iw-group-color': `color-mix(in oklab, hsl(${hue} 68% 52%) 72%, var(--dsw-alias-label-primary, currentColor))` },
+            }, [
+              h('button', {
+                key: 'head',
+                type: 'button',
+                className: 'iw-float-group-head iw-float-group-toggle',
+                title: group.ungrouped ? tr('floatUngrouped') : group.cwd,
+                'aria-expanded': expanded ? 'true' : 'false',
+                onClick: () => setSessionOpen(expanded ? null : group.cwd),
+              }, [
+                h('span', { key: 'caret', className: `iw-float-group-caret${expanded ? ' open' : ''}` }, expanded ? '▾' : '▸'),
+                h('span', { key: 'n', className: 'iw-float-group-name' }, group.ungrouped ? tr('floatUngrouped') : group.title),
+                group.current ? h('span', { key: 'c', className: 'iw-float-group-badge' }, tr('floatCurrentWorkspace')) : null,
+              ]),
+              expanded
+                ? h('div', { key: 'list', className: 'iw-float-group-list' }, group.sessions.slice(0, 30).map((row) => h('button', {
+                  key: row.sessionId,
+                  type: 'button',
+                  className: `iw-float-menu-item${row.sessionId === sessionId ? ' on' : ''}`,
+                  title: row.cwd === '' ? (row.title || tr('floatUntitled')) : row.cwd,
+                  onClick: () => {
+                    setMenu('')
+                    // 不跟随：只换卡片自己的会话，不动 DSH 面板；跟随：照旧打开那个会话。
+                    if (!follow) store.setFloatSessionId(row.sessionId)
+                    else if (typeof openSession === 'function') openSession(row.sessionId)
+                  },
+                }, [
+                  h('span', { key: 't', className: 'iw-float-menu-label' }, row.title || tr('floatUntitled')),
+                  row.running ? h('span', { key: 'r', className: 'iw-float-menu-group' }, tr('floatRunning')) : null,
+                ])))
+                : null,
+            ])
+          }),
+      ])
+  }
 
   const renderEffortMenu = () => (menu !== 'effort' || popup === null
     ? null
@@ -18317,7 +18461,9 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       // The conversation's `@` list also offers other conversations.
       const chats = sessionRows
         .filter((row) => row.sessionId !== sessionId)
-        .filter((row) => needle === '' || String(row.title ?? '').toLowerCase().includes(needle))
+        // An untitled conversation has nothing to match or show here.
+        .filter((row) => row.title !== '')
+        .filter((row) => needle === '' || String(row.title).toLowerCase().includes(needle))
         .slice(0, 8)
         .map((row) => ({ kind: 'session', id: row.sessionId, label: row.title, alias: '', description: '', section: 'chat', icon: 'chat' }))
       setSuggest({ sign: '@', token, items: [...files, ...chats], index: 0, dir })
@@ -18539,10 +18685,11 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   // The header names the conversation, not the folder: that is what the menu
   // switches. The workspace stays available in the tooltip and the empty state.
   const currentRow = sessionRows.find((row) => row.sessionId === sessionId)
-  const sessionGroups = ideFloatSessionGroups(sessionRows, state.rootPath ?? '')
+  const sessionGroups = ideFloatSessionGroups(sessionRows, state.rootPath ?? '', workspaceSnapshot?.items)
   const workspace = ideBasename(state.rootPath ?? '') || tr('floatNoWorkspace')
-  const sessionTitle = currentRow?.title
-    ?? (workspace === '' || workspace === tr('floatNoWorkspace') ? tr('floatNoSession') : workspace)
+  const sessionTitle = (currentRow?.title ?? '') !== ''
+    ? currentRow.title
+    : (workspace === '' || workspace === tr('floatNoWorkspace') ? tr('floatNoSession') : workspace)
 
   const viewportWidth = typeof window === 'undefined' ? 0 : window.innerWidth
   const viewportHeight = typeof window === 'undefined' ? 0 : window.innerHeight
@@ -19053,7 +19200,16 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
         className: 'iw-float-title iw-float-title-btn',
         // 悬停给完整标题 + 工作区路径：标题本身最多 20 个字。
         title: `${sessionTitle} · ${state.rootPath ?? ''}`,
-        onClick: () => setMenu(menu === 'sessions' ? '' : 'sessions'),
+        onClick: () => {
+          if (menu === 'sessions') {
+            setMenu('')
+            return
+          }
+          // Every open starts on the card's own workspace again: the menu is
+          // two levels, and the previous expansion is not a preference.
+          setSessionOpen(undefined)
+          setMenu('sessions')
+        },
       }, [
         h('span', { key: 'text', className: 'iw-float-title iw-float-title-text' }, ideFloatTitleText(sessionTitle)),
         h('span', { key: 'caret', className: 'iw-float-title-caret' }, '▾'),
@@ -19392,7 +19548,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
             title: tr('floatStop'),
             'aria-label': tr('floatStop'),
             onClick: () => { void stop() },
-          }, h(IdeStopMarkIcon, { size: 12 }))
+          }, h(IdeStopMarkIcon, { size: 16 }))
           : h('button', {
             key: 'send',
             type: 'button',
@@ -20593,10 +20749,10 @@ function apply(ctx) {
 
       for (const command of IDE_SHORTCUTS) {
         if (command.kind !== 'key') continue
-        if (!ideBindingMatches(shortcutBindingOf(command), event, shortcutPlatform)) continue
-        // 组合键（带 ⌘/Ctrl/⌥）在输入框里也生效；纯字母键让输入框先处理，避免抢打字。
-        const withModifier = event.metaKey === true || event.ctrlKey === true || event.altKey === true
-        if (editable && !withModifier && command.action !== 'back') return
+        const binding = shortcutBindingOf(command)
+        if (!ideBindingMatches(binding, event, shortcutPlatform)) continue
+        // 带修饰键的组合（含 Shift）在输入框里也生效；纯键让输入框先处理。
+        if (!ideShortcutAllowedInInput(binding, command.action, editable)) continue
         event.preventDefault()
         if (command.action === 'toggle') openPanel()
         else if (command.action === 'float-toggle') toggleFloat()

@@ -207,6 +207,21 @@ function ideBindingMatches(binding, event, platform) {
   return true
 }
 
+/**
+ * 输入框里能不能抢这个键。
+ *
+ * 带修饰键的组合（⌘/Ctrl/⌥/**Shift**）在输入框里也生效；纯键让输入框先处理，
+ * 避免抢打字。这里按**绑定**判断而不是看事件的 meta/ctrl/alt——早先那样写漏掉了
+ * Shift，于是 `Shift+空格`（用户把悬浮框开关绑到它上面）在输入框里被当成纯键吞掉，
+ * 光标一进输入框就叫不出悬浮框（用户实测）。
+ */
+function ideShortcutAllowedInInput(binding, action, editable) {
+  if (editable !== true) return true
+  // ⌘1 / Ctrl+1 回对话：即使在输入框里也应该生效。
+  if (action === 'back') return true
+  return Array.isArray(binding?.modifiers) && binding.modifiers.length > 0
+}
+
 /** One binding's keycaps, in the order the platform prints them. */
 function ideBindingKeys(binding, platform) {
   if (binding === null || typeof binding?.code !== 'string') return []
