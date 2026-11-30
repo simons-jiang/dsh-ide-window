@@ -91,84 +91,6 @@ function ideChainDeclaresAt(lines, line) {
   return ideDeclarations(lines, line - 1, line).length > 0
 }
 
-/**
- * Index of the `(` that opens `name(...)` on one line, or `-1`.
- *
- * `indexOf(name)` alone is not enough: the receiver may contain the name
- * (`generateService.generate(`) and a name that is a prefix of another
- * identifier would point at the wrong place.
- */
-function ideChainParenAt(text, name) {
-  const line = String(text ?? '')
-  let from = 0
-  while (from < line.length) {
-    const at = line.indexOf(name, from)
-    if (at < 0) return -1
-    const before = at === 0 ? '' : line[at - 1]
-    const rest = line.slice(at + name.length)
-    const indent = rest.length - rest.trimStart().length
-    if (!/[\w$]/.test(before) && rest[indent] === '(') return at + name.length + indent
-    from = at + name.length
-  }
-  return -1
-}
-
-/**
- * How many arguments (or parameters) sit inside the `(...)` that starts at
- * `line`/`column`.
- *
- * `-1` means "could not read it with confidence" — the list never closes inside
- * a 200-line window, or it holds a comma whose nesting is ambiguous (`<>`,
- * `{}`, a comment). Callers must treat that as unknown, never as zero: the
- * count is what tells overloads apart, and a wrong number would drop a real
- * call edge.
- */
-function ideChainArity(lines, line, column) {
-  let depth = 0
-  let commas = 0
-  let content = false
-  let started = false
-  for (let index = Math.max(0, line); index < lines.length && index <= line + 200; index += 1) {
-    const text = String(lines[index] ?? '')
-    for (let at = index === line ? Math.max(0, column) : 0; at < text.length; at += 1) {
-      const char = text[at]
-      if (char === '"' || char === "'") {
-        const quote = char
-        at += 1
-        while (at < text.length && text[at] !== quote) {
-          if (text[at] === '\\') at += 1
-          at += 1
-        }
-        if (started && depth === 1) content = true
-        continue
-      }
-      if (char === '/' && (text[at + 1] === '/' || text[at + 1] === '*')) return -1
-      if (char === '<' || char === '>' || char === '{' || char === '}') {
-        if (started) return -1
-        continue
-      }
-      if (char === '(') {
-        depth += 1
-        started = true
-        continue
-      }
-      if (char === ')') {
-        if (depth === 0) return -1
-        depth -= 1
-        if (depth === 0 && started) return content ? commas + 1 : 0
-        continue
-      }
-      if (!started || depth !== 1) continue
-      if (char === ',') {
-        commas += 1
-        content = true
-        continue
-      }
-      if (char !== ' ' && char !== '\t') content = true
-    }
-  }
-  return -1
-}
 
 /**
  * Turn the caller tree into the tree the popup shows.
@@ -256,12 +178,12 @@ async function ideCallChain(store, root, options = {}) {
    */
   const belongsToAnotherOverload = async (node, location) => {
     const callerLines = await linesOf(location.path)
-    const open = ideChainParenAt(callerLines[location.line - 1], node.name)
+    const open = ideParenIndex(callerLines[location.line - 1], node.name)
     if (open < 0) return false
     const overloads = (await declarationsOf(node.path)).filter((entry) => entry.name === node.name)
     if (overloads.length < 2) return false
-    const args = ideChainArity(callerLines, location.line - 1, open)
-    const params = ideChainArity(await linesOf(node.path), node.position.line, node.position.character)
+    const args = ideArityAt(callerLines, location.line - 1, open)
+    const params = ideArityAt(await linesOf(node.path), node.position.line, node.position.character)
     return args >= 0 && params >= 0 && args !== params
   }
   /**

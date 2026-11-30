@@ -1339,6 +1339,9 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
       return
     }
+    // A notice left by an earlier action would sit next to a working chain and
+    // contradict it ("没有已知调用点" while the tree lists five).
+    store.setNotice('')
     const anchor = popupAt(event, 620)
     const started = ideNow()
     const root = { name, path: tab.path, line: position.line + 1, position }

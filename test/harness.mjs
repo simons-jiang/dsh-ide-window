@@ -2927,8 +2927,8 @@ function floatTranscriptSource() {
     sourceFunction('ideContractNames', '66-callchain.js'),
     sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
     sourceFunction('ideChainDeclaresAt', '66-callchain.js'),
-    sourceFunction('ideChainParenAt', '66-callchain.js'),
-    sourceFunction('ideChainArity', '66-callchain.js'),
+    sourceFunction('ideParenIndex', '65-lsp.js'),
+    sourceFunction('ideArityAt', '65-lsp.js'),
     `async ${sourceFunction('ideCallChain', '66-callchain.js')}`,
     'return ideCallChain',
   ].join('\n'))
@@ -3034,6 +3034,76 @@ function floatTranscriptSource() {
   check(nodeNames(twoParam).join(',') === 'target,two', 'a 2-argument call is not attached to the 1-parameter overload', JSON.stringify(nodeNames(twoParam)))
 
   const chainShape = (path, line, site, children = []) => ({ path, line, callSite: { path, line: site }, children })
+  // An indented call used to look like `type name(` and was dropped as a
+  // declaration — every caller of every method disappeared with it.
+  const isDecl = new Function([
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
+    'return ideTextualIsDeclaration',
+  ].join('\n'))()
+  check(isDecl('        advance(billId, from);', 'advance') === false, 'an indented call is not a declaration', String(isDecl('        advance(billId, from);', 'advance')))
+  check(isDecl('    private void advance(Long billId) {', 'advance') === true, 'a method declaration still is one', String(isDecl('    private void advance(Long billId) {', 'advance')))
+  check(isDecl('    private List<Bill> advance(Long billId) {', 'advance') === true, 'a generic return type is still a declaration', String(isDecl('    private List<Bill> advance(Long billId) {', 'advance')))
+  check(isDecl('        return advance(billId);', 'advance') === false, 'a return statement is a call', String(isDecl('        return advance(billId);', 'advance')))
+  check(isDecl('        Foo foo = advance(billId);', 'advance') === false, 'an assignment is a call', String(isDecl('        Foo foo = advance(billId);', 'advance')))
+  check(isDecl('        service.advance(billId);', 'advance') === false, 'a receiver call is a call', String(isDecl('        service.advance(billId);', 'advance')))
+
+  // A private method can only be called from the file that declares it, and a
+  // bare call there is its own — unless another overload owns the arguments.
+  const textualCallers = new Function('grepOf', [
+    'const IDE_MAX_TEXTUAL_FILES = 12',
+    'const IDE_CODE_EXTENSIONS = []',
+    'const ideGrepQuery = async (root, pattern) => grepOf(pattern)',
+    'const idePlatform = { toPosix: (path) => String(path) }',
+    sourceFunction('ideBasename', '10-core.js'),
+    sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideReceiverChain', '65-lsp.js'),
+    sourceFunction('ideDeclaredType', '65-lsp.js'),
+    sourceFunction('ideAccessorNames', '65-lsp.js'),
+    sourceFunction('ideParenIndex', '65-lsp.js'),
+    sourceFunction('ideArityAt', '65-lsp.js'),
+    sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
+    sourceFunction('ideTextualIsCall', '65-lsp.js'),
+    sourceFunction('ideTextualIsReceiverCall', '65-lsp.js'),
+    `async ${sourceFunction('ideTextualCallers', '65-lsp.js')}`,
+    'return ideTextualCallers',
+  ].join('\n'))
+  const callImpl = [
+    'public class Impl {',
+    '    private void advance(Long billId, BillStatusEnum from, BillStatusEnum to) {',
+    '    }',
+    '    private void advance(Long billId, BillStatusEnum from, BillStatusEnum to,',
+    '                         PortalConfirmStatusEnum portal, BillAuditStatusEnum audit) {',
+    '    }',
+    '    private void confirm(Long billId) {',
+    '        advance(billId, DRAFT, PENDING, null, null);',
+    '    }',
+    '    private void dispute(Long billId) {',
+    '        advance(billId, DRAFT, VOIDED);',
+    '    }',
+    '}',
+  ]
+  const callOther = ['class Other {', '    void run(Object a, Object b, Object c) {', '        advance(a, b, c);', '    }', '}']
+  const callFiles = { '/ws/Impl.java': callImpl, '/ws/Other.java': callOther }
+  const callStore = {
+    getState: () => ({ rootPath: '/ws', sessionId: 's' }),
+    readText: async (sessionId, root, path) => ({ ok: true, value: (callFiles[path] ?? []).join('\n') }),
+  }
+  const callMatches = [
+    { path: '/ws/Impl.java', line: 2, text: callImpl[1] },
+    { path: '/ws/Impl.java', line: 4, text: callImpl[3] },
+    { path: '/ws/Impl.java', line: 8, text: callImpl[7] },
+    { path: '/ws/Impl.java', line: 11, text: callImpl[10] },
+    { path: '/ws/Other.java', line: 3, text: callOther[2] },
+  ]
+  const callersOf = textualCallers(() => ({ ok: true, matches: callMatches }))
+  const fiveParam = await callersOf(callStore, '/ws/Impl.java', { line: 3, character: 17 }, 'advance', 10, { requireReceiver: true, ownerNames: ['Impl'] })
+  const threeParam = await callersOf(callStore, '/ws/Impl.java', { line: 1, character: 17 }, 'advance', 10, { requireReceiver: true, ownerNames: ['Impl'] })
+  check(JSON.stringify(fiveParam.map((row) => row.line)) === '[8]', 'a bare call in the declaring file counts, and the other overload does not', JSON.stringify(fiveParam.map((row) => row.line)))
+  check(JSON.stringify(threeParam.map((row) => row.line)) === '[11]', 'each overload keeps its own bare call', JSON.stringify(threeParam.map((row) => row.line)))
+  check(fiveParam.every((row) => row.path === '/ws/Impl.java'), 'a bare call in another file is not a caller', JSON.stringify(fiveParam.map((row) => row.path)))
+
   const distinct = new Function([
     sourceFunction('ideChainSignature', '66-callchain.js'),
     sourceFunction('ideChainDistinct', '66-callchain.js'),

@@ -621,10 +621,16 @@ function ideTextualIsDeclaration(text, name) {
   if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
   const use = new RegExp(`\\b${ideRegexEscape(name)}\\s*\\(`)
   if (!use.test(text)) return false
+  // A declaration is `<type tokens> name(`. The tokens must be real words:
+  // letting `\s` be part of a token made `        helper(` look like
+  // `type helper(`, so every indented line counted as a declaration — and the
+  // caller sweep then dropped every real call row.
   const declaration = new RegExp(
-    `^\\s*(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\\s+)*[\\w$<>\\[\\],.?\\s]+\\s+${ideRegexEscape(name)}\\s*\\(`,
+    `^\\s*(?:(?:public|protected|private|static|final|abstract|synchronized|default|native)\\s+)*[\\w$<>\\[\\],.?]+(?:\\s+[\\w$<>\\[\\],.?]+)*\\s+${ideRegexEscape(name)}\\s*\\(`,
   )
-  return declaration.test(text)
+  if (!declaration.test(text)) return false
+  // `return helper(` / `new Helper(` have the same shape but are calls.
+  return !new RegExp(`\\b(?:return|throw|new|assert|else|case|yield|do|try)\\s+${ideRegexEscape(name)}\\s*\\(`).test(text)
 }
 
 /**
@@ -651,12 +657,93 @@ function ideTextualIsReceiverCall(text, name) {
 }
 
 /**
+ * Index of the `(` that opens `name(...)` on one line, or `-1`.
+ *
+ * `indexOf(name)` alone is not enough: the receiver may contain the name
+ * (`generateService.generate(`) and a name that is a prefix of another
+ * identifier would point at the wrong place.
+ */
+function ideParenIndex(text, name) {
+  const line = String(text ?? '')
+  let from = 0
+  while (from < line.length) {
+    const at = line.indexOf(name, from)
+    if (at < 0) return -1
+    const before = at === 0 ? '' : line[at - 1]
+    const rest = line.slice(at + name.length)
+    const indent = rest.length - rest.trimStart().length
+    if (!/[\w$]/.test(before) && rest[indent] === '(') return at + name.length + indent
+    from = at + name.length
+  }
+  return -1
+}
+
+/**
+ * How many arguments (or parameters) sit inside the `(...)` that starts at
+ * `line`/`column`.
+ *
+ * `-1` means "could not read it with confidence" — the list never closes inside
+ * a 200-line window, or it holds a comma whose nesting is ambiguous (`<>`,
+ * `{}`, a comment). Callers must treat that as unknown, never as zero: the
+ * count is what tells overloads apart, and a wrong number would drop a real
+ * call edge.
+ */
+function ideArityAt(lines, line, column) {
+  let depth = 0
+  let commas = 0
+  let content = false
+  let started = false
+  for (let index = Math.max(0, line); index < lines.length && index <= line + 200; index += 1) {
+    const text = String(lines[index] ?? '')
+    for (let at = index === line ? Math.max(0, column) : 0; at < text.length; at += 1) {
+      const char = text[at]
+      if (char === '"' || char === "'") {
+        const quote = char
+        at += 1
+        while (at < text.length && text[at] !== quote) {
+          if (text[at] === '\\') at += 1
+          at += 1
+        }
+        if (started && depth === 1) content = true
+        continue
+      }
+      if (char === '/' && (text[at + 1] === '/' || text[at + 1] === '*')) return -1
+      if (char === '<' || char === '>' || char === '{' || char === '}') {
+        if (started) return -1
+        continue
+      }
+      if (char === '(') {
+        depth += 1
+        started = true
+        continue
+      }
+      if (char === ')') {
+        if (depth === 0) return -1
+        depth -= 1
+        if (depth === 0 && started) return content ? commas + 1 : 0
+        continue
+      }
+      if (!started || depth !== 1) continue
+      if (char === ',') {
+        commas += 1
+        content = true
+        continue
+      }
+      if (char !== ' ' && char !== '\t') content = true
+    }
+  }
+  return -1
+}
+
+/**
  * Text fallback for symbols the engine reports no usages for.
  *
  * Two shapes matter:
  *  - a **method**: search its own name at call sites, and for a non-static one
  *    keep only receiver calls (`service.detail(...)`) — a bare `detail(...)` is
- *    usually a different local helper;
+ *    usually a different local helper. The exception is a bare call in the file
+ *    that declares the method: a private method cannot be reached from anywhere
+ *    else, so there the argument count decides between overloads;
  *  - a **field** (Lombok-style property): the field has no accessor in the
  *    sources and references on it answer only its declaration, so its
  *    `getX`/`setX`/`isX` call sites are the closest thing to usages.
@@ -698,6 +785,25 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
     // the owner, so the receiver is one.
     return /^[A-Z]/.test(receiver) && owners.includes(receiver)
   }
+  /**
+   * Whether a bare call in the declaring file has the declaration's arity.
+   *
+   * `advance(billId, from, to)` and `advance(billId, from, to, a, b)` are two
+   * methods behind one name; without this the callers of a private method would
+   * include the other overload's calls.
+   */
+  const arityAgrees = async (path, line, text, name) => {
+    const declarationLines = await linesOf(tabPath)
+    if (declarationLines === undefined) return true
+    const params = ideArityAt(declarationLines, position.line, position.character)
+    if (params < 0) return true
+    const callLines = await linesOf(path)
+    if (callLines === undefined) return true
+    const open = ideParenIndex(String(callLines[line - 1] ?? text), name)
+    if (open < 0) return true
+    const args = ideArityAt(callLines, line - 1, open)
+    return args < 0 || args === params
+  }
   const collect = async (pattern, names, requireReceiver) => {
     const found = await ideGrepQuery(root, pattern, { caseSensitive: true, extensions: IDE_CODE_EXTENSIONS })
     if (found.ok !== true) return []
@@ -709,8 +815,14 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
       const text = String(match.text ?? '')
       const name = names.find((candidate) => ideTextualIsCall(text, candidate))
       if (name === undefined) continue
-      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) continue
-      if (requireReceiver && !(await receiverBelongsTo(match.path, match.line - 1, text, name))) continue
+      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) {
+        // A bare call reaches this method only from the file that declares it;
+        // anywhere else the name means that class's own method.
+        if (match.path !== tabPath) continue
+        if (!(await arityAgrees(match.path, match.line, text, name))) continue
+      } else if (requireReceiver && !(await receiverBelongsTo(match.path, match.line - 1, text, name))) {
+        continue
+      }
       seen.add(key)
       rows.push({ path: match.path, line: match.line, snippet: match.text })
     }
