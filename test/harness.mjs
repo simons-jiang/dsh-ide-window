@@ -3225,7 +3225,25 @@ check(typeof mainInject.onEnter() === 'function', 'a repeated mount effect is a 
 mainInject.onEnter()()
 
 leave()
+// 还原是延后一拍的：切换面板时兄弟插件会在同一拍里认领中栏，先让出这一拍。
+await tick()
 check(mode.record.sidebarToggles === 2, 'leaving restores the navigation column', String(mode.record.sidebarToggles))
+
+// 换到另一个插件面板（数据窗口）时不能还原：它认领了中栏，导航栏继续收起。
+const leaveForSibling = mainInject.onEnter()
+check(mode.record.sidebarToggles === 3, 'entering again hides it', String(mode.record.sidebarToggles))
+// 面板跑在 vm 沙箱里，认领标记也落在沙箱的 globalThis 上。
+sandbox.__DSH_ACTIVE_PANEL__ = 'dsh-data-window:database'
+leaveForSibling()
+await tick()
+check(mode.record.sidebarToggles === 3, 'switching to another plugin panel keeps the column folded', String(mode.record.sidebarToggles))
+sandbox.__DSH_ACTIVE_PANEL__ = ''
+// 从兄弟面板回到本面板再回对话：栏一直收着（进场不再重复折叠），离开时才还原。
+const leaveBack = mainInject.onEnter()
+check(mode.record.sidebarToggles === 3, 'returning from a sibling panel does not fold twice', String(mode.record.sidebarToggles))
+leaveBack()
+await tick()
+check(mode.record.sidebarToggles === 4, 'leaving to the conversation restores it again', String(mode.record.sidebarToggles))
 
 
 
@@ -3357,6 +3375,29 @@ sandbox.innerWidth = 1440
   check(bundleText.includes('settingsFloatGroup') && bundleText.includes('settingsFloatFollow'),
     'the settings page ships the card group and the follow switch')
   check(bundleText.includes('floatPinnedHint'), 'the card menu explains why it is not following DSH')
+}
+
+console.log('\nsidebar handoff: 切到另一个插件面板时不要把导航栏还回去')
+{
+  const api = new Function(`
+    const IDE_PANEL_ID = 'dsh-ide-window:code'
+    const IDE_PANEL_OWNER_KEY = '__DSH_ACTIVE_PANEL__'
+    ${grabSource('ideClaimPanel', '90-apply.js')}
+    ${grabSource('ideReleasePanel', '90-apply.js')}
+    ${grabSource('idePanelTakenByOther', '90-apply.js')}
+    return { ideClaimPanel, ideReleasePanel, idePanelTakenByOther }
+  `)()
+  const saved = globalThis.__DSH_ACTIVE_PANEL__
+  api.ideClaimPanel()
+  check(!api.idePanelTakenByOther(), '自己认领时不算被接手', String(globalThis.__DSH_ACTIVE_PANEL__))
+  globalThis.__DSH_ACTIVE_PANEL__ = 'dsh-data-window:database'
+  check(api.idePanelTakenByOther(), '兄弟插件面板接手后算被接手', String(globalThis.__DSH_ACTIVE_PANEL__))
+  globalThis.__DSH_ACTIVE_PANEL__ = ''
+  check(!api.idePanelTakenByOther(), '没人认领时按「回对话」处理', String(globalThis.__DSH_ACTIVE_PANEL__))
+  api.ideClaimPanel()
+  api.ideReleasePanel()
+  check(globalThis.__DSH_ACTIVE_PANEL__ === '', '让出后标记清空')
+  globalThis.__DSH_ACTIVE_PANEL__ = saved
 }
 
 store.dispose()

@@ -41,6 +41,34 @@ function ideSidebarCollapsed() {
   }
 }
 
+/**
+ * 中栏面板家族「谁占着」的约定（和 dsh-data-window 共用，见 AGENTS.md）。
+ *
+ * 面板挂载时把自己的 id 写进 `globalThis.__DSH_ACTIVE_PANEL__`；卸载时**延后一拍**
+ * 再看这个值：被别的面板改掉，说明用户是换到了另一个插件面板，导航栏继续收起；
+ * 还是自己的 id，说明是回了对话，才把栏还原。
+ *
+ * 不这么做两个插件会互相打架——各写各的「进入收起 / 离开还原」，两边的收起与还原
+ * 时序不定，最后往往停在展开（用户实测：⌘2 再 ⌘3，左边栏又出来了）。
+ */
+const IDE_PANEL_OWNER_KEY = '__DSH_ACTIVE_PANEL__'
+
+/** 认领中栏：兄弟插件面板挂载时会覆盖它。 */
+function ideClaimPanel() {
+  globalThis[IDE_PANEL_OWNER_KEY] = IDE_PANEL_ID
+}
+
+/** 让出中栏：还原导航栏之前调用，别把过期的认领留给下一次。 */
+function ideReleasePanel() {
+  globalThis[IDE_PANEL_OWNER_KEY] = ''
+}
+
+/** 认领之后另一个面板接手了中栏（换插件，不是回对话）。 */
+function idePanelTakenByOther() {
+  const owner = globalThis[IDE_PANEL_OWNER_KEY]
+  return typeof owner === 'string' && owner !== '' && owner !== IDE_PANEL_ID
+}
+
 /** The always-available sidebar-foot control. */
 function IdeFooterAction({ wide, store, translate, openPanel, backToChat }) {
   const tr = typeof translate === 'function' ? translate : (key) => key
@@ -896,6 +924,8 @@ function apply(ctx) {
 
   /** Mount effect of the panel: fold the navigation column, nothing else. */
   function enter() {
+    // 先认领中栏：兄弟面板的延后判断靠这个值区分「换插件」和「回对话」。
+    ideClaimPanel()
     if (immersive) return () => {}
     immersive = true
     workspaceUsed = true
@@ -908,7 +938,12 @@ function apply(ctx) {
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)
-      restoreSidebar()
+      // 让出一拍再看中栏归谁：兄弟面板会在同一拍里认领，那就别把导航栏还回去。
+      setTimeout(() => {
+        if (idePanelTakenByOther()) return
+        ideReleasePanel()
+        restoreSidebar()
+      }, 0)
     }
   }
 
