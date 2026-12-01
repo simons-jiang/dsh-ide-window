@@ -680,16 +680,41 @@ function apply(ctx) {
    * workspace back in front a beat later (giving the navigation one frame to
    * settle) with the new Session already adopted, so the card rebinds at once.
    */
-  function adoptSession(rootPath, sessionId) {
+  function adoptSession(rootPath, sessionId, options) {
     if (typeof sessionId !== 'string' || sessionId === '') return
     if (typeof rootPath === 'string' && rootPath !== '') store.enterProject(rootPath, sessionId)
     else store.rememberSession(sessionId)
+    // 新建会话这条路上，用户本来在看对话就别把中栏抢回来（`panel: false`）。
+    if (options?.panel === false) return
     globalThis.setTimeout(() => selectPanel(IDE_PANEL_ID), 140)
   }
 
-  /** Return to the Conversation. */
-  function backToChat() {
+  /**
+   * 回到对话。
+   *
+   * 只切主栏是不够的：DSH 的对话可能正停在**另一条会话**上（面板记住的会话与
+   * 应用当前打开的会话可以不同，比如卡片不跟随时、或者用户在侧栏换过会话），
+   * 这时候用户点「去对话处理」看到的是别的对话，里面根本没有那张审批卡，观感
+   * 就是「点了没反应」。所以给了目标会话就先把它打开，再切回对话。
+   */
+  function backToChat(sessionId) {
+    const target = typeof sessionId === 'string' ? sessionId : ''
+    if (target !== '' && target !== store.getState().sessionId) {
+      const uiWorkspace = ctx.get('uiWorkspace')
+      try {
+        uiWorkspace?.openSession?.(target)
+      } catch (error) {
+        // 打开会话失败也要继续切回对话：至少让用户看到当前这条。
+        ideLogRecord('warn', 'nav', 'open session for chat failed', String(error?.message ?? error))
+      }
+    }
     selectPanel(null)
+    // 主栏没切过去（layout 还没就绪、或被选中节流拦住）就再试一次：用户点这一
+    // 下就是明确要看对话，静默失败比多切一次更糟。
+    if (lastSelect !== 'ok') {
+      ideLogRecord('warn', 'nav', 'back to chat retried', lastSelect)
+      globalThis.setTimeout(() => selectPanel(null), 80)
+    }
   }
 
   // Debug surface: the panel's own actions, callable from DevTools. Reading and
@@ -698,6 +723,7 @@ function apply(ctx) {
   try {
     globalThis.__dshIdeWindow = {
       selectPanel,
+      backToChat,
       openPanel,
       store,
       diagnostics: () => ideLogSnapshot(),
@@ -1357,8 +1383,9 @@ function apply(ctx) {
         }
       },
       // An open question can only be answered in the Conversation; the card's
-      // button sends the user there instead of faking an answer.
-      goToChat: () => backToChat(),
+      // button sends the user there instead of faking an answer. The Session the
+      // card shows goes with it: that is the conversation holding the card.
+      goToChat: (sessionId) => backToChat(sessionId),
       composeText: (text) => composeInChat(text),
       // The card's file chips open files exactly like the conversation's file
       // cards do: one workspace tab, one panel selection, no preview pane.
@@ -1390,35 +1417,80 @@ function apply(ctx) {
         }
         adoptSession(root, sessionId)
       },
-      startSession: () => {
+      startSession: (sessionId) => {
         const uiWorkspace = ctx.get('uiWorkspace')
         if (uiWorkspace === undefined) return
-        const list = ctx.get('sessions')?.list
+        const sessionsService = ctx.get('sessions')
+        const list = sessionsService?.list
+        // 新会话要落在**卡片当前会话所在的工作区**里——不是 DSH 正在看的那条会话
+        // 的工作区，也不是面板碰巧显示的那个根：卡片钉着别的会话时，这三者可以不同
+        // （用户实测：卡片在 dsh-ide-window，新会话却建到了 misc-workspace）。
+        const rows = list?.getSnapshot?.()?.byId ?? {}
+        const cardRow = typeof sessionId === 'string' ? rows[sessionId] : undefined
+        const cardCwd = typeof cardRow?.cwd === 'string' ? cardRow.cwd.replace(/\/+$/, '') : ''
+        const items = ctx.get('workspaces')?.list?.getSnapshot?.()?.items
+        const spaces = Array.isArray(items) ? items : []
+        const pathOf = (item) => (typeof item?.path === 'string' ? item.path.replace(/\/+$/, '') : '')
+        const owner = (typeof sessionId === 'string'
+          ? spaces.find((item) => Array.isArray(item?.sessionIds) && item.sessionIds.includes(sessionId))
+          : undefined)
+          ?? (cardCwd === '' ? undefined : spaces.find((item) => pathOf(item) === cardCwd))
+          ?? spaces.find((item) => pathOf(item) === store.getState().rootPath)
+        const root = owner?.path ?? cardCwd
+        if (owner === undefined) {
+          ideLogRecord('warn', 'float', 'new session workspace not found', String(sessionId ?? ''))
+        }
+        // 用户此刻看的是不是代码工作区：看完这次新建要不要把中栏还回来。
+        const wasWorkspace = typeof document !== 'undefined' && document.querySelector('.iw-root') !== null
+        const pinned = store.getState().floatFollow === false
+        const previous = store.getState().sessionId
         try {
-          uiWorkspace.startSession()
+          uiWorkspace.startSession(owner?.workspaceId)
         } catch (error) {
           store.setNotice(`${translate('floatSessionFailed')}: ${error?.message ?? error}`)
           return
         }
+        /**
+         * 工作区里那条空白会话，就是 DSH 的「新会话」。
+         *
+         * `connectBlank` 会**复用**它：面板记的会话 id 常常和它相同，靠「id 变了
+         * 才收养」永远等不到，卡片就停在原来那条对话上。所以给了几拍之后直接按
+         * 空白会话认，并且只认**卡片这个工作区**的那条。
+         */
+        const blankOfWorkspace = () => {
+          const ownerIds = Array.isArray(owner?.sessionIds) ? owner.sessionIds : []
+          const target = typeof root === 'string' ? root.replace(/\/+$/, '') : ''
+          return Object.values(rows).find((row) => row?.blank === true
+            && (ownerIds.includes(row.id) || (target !== '' && row.cwd === target)))
+        }
         // `startSession` reports no id, and the Host may reuse an existing blank
-        // Session instead of creating one — so the new blank is recognised by
-        // the tracker adopting it, not by diffing the list for a new id.
-        const previous = store.getState().sessionId
+        // Session instead of creating one — so the new blank is recognised either
+        // by the tracker adopting a new id, or by the blank this workspace owns.
         let tries = 0
         let reopened = 0
         const watch = () => {
           tries += 1
           const current = store.getState().sessionId
           if (typeof current === 'string' && current !== previous) {
+            // 会话可能落在别的工作区（比如 DSH 自己换了目标）：按它自己的 cwd 定根，
+            // 否则面板会带着旧工作区的根去读新会话的文件。
             const row = list?.getSnapshot?.()?.byId?.[current]
-            const root = typeof row?.cwd === 'string' && row.cwd !== '' ? row.cwd : store.getState().rootPath
-            adoptSession(root, current)
+            const nextRoot = typeof row?.cwd === 'string' && row.cwd !== '' ? row.cwd : root
+            adoptSession(nextRoot, current, { panel: wasWorkspace })
+            if (pinned) store.setFloatSessionId(current)
             return
           }
-          // A reused blank keeps its id, and the navigation still lands on the
-          // Conversation: take the column back for the workspace, which is where
-          // this card lives. Bounded, because the breaker counts selections.
-          if (tries >= 2 && reopened < 3 && globalThis.document?.querySelector('.iw-float') === null) {
+          // 给了 `connectBlank` 几拍去建/复用会话，再按空白会话收：先按 id 变化判，
+          // 免得抢在「新 id 还没到」的时候把卡片切到旧的空白上。
+          const blank = tries >= 3 ? blankOfWorkspace() : undefined
+          if (blank !== undefined) {
+            store.rememberSession(blank.id)
+            if (pinned) store.setFloatSessionId(blank.id)
+            if (wasWorkspace) selectPanel(IDE_PANEL_ID)
+            return
+          }
+          // 还是没有任何变化：用户本来在看代码工作区就把它还回来；在看对话就保持不动。
+          if (wasWorkspace && tries >= 2 && reopened < 3 && globalThis.document?.querySelector('.iw-float') === null) {
             reopened += 1
             selectPanel(IDE_PANEL_ID)
           }

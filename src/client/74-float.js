@@ -2950,7 +2950,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
           onClick: () => {
             setMenu('')
             pinnedAdoptRef.current = true
-            if (typeof startSession === 'function') startSession()
+            if (typeof startSession === 'function') startSession(sessionId)
           },
         }, `＋ ${tr('floatNewSession')}`),
         follow ? null : h('div', { key: 'pin', className: 'iw-float-menu-head' }, tr('floatPinnedHint')),
@@ -3927,7 +3927,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
           onClick: () => {
             setMenu('')
             pinnedAdoptRef.current = true
-            if (typeof startSession === 'function') startSession()
+            if (typeof startSession === 'function') startSession(sessionId)
           },
         }, '＋'),
         h('div', { key: 'actions', className: 'iw-float-actions' }, [
@@ -3995,7 +3995,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
         // One malformed event must not take the whole card down: a throw inside
         // this map unmounts the overlay, and the user just sees the card vanish.
         try {
-          return ideFloatRow(row, tr, { setViewing, store, pictures, goToChat, running, detail: state.floatEvents === true })
+          return ideFloatRow(row, tr, { setViewing, store, pictures, goToChat: () => goToChat(sessionId), running, detail: state.floatEvents === true })
         } catch (error) {
           ideLogRecord('warn', 'float', 'row render failed', { key: row.key, error: String(error) })
           return h('div', { key: row.key, className: 'iw-float-row iw-float-assistant' }, String(row.text ?? ''))
