@@ -1080,12 +1080,40 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     // Without an owner the declaration may be in this file; picking the first
     // same-named method in the workspace is how a click on an interface method
     // used to land in an unrelated class.
-    const pick = byOwner[0] ?? inThisFile[0] ?? undefined
+    const candidates = byOwner.length === 0 ? inThisFile : [...byOwner, ...inThisFile.filter((match) => !byOwner.includes(match))]
+    // 同名重载时按**实参个数**挑声明：`generate(a, b, c, d, e)` 必须落到 5 个形参
+    // 那条，而不是本文件里第一个同名方法（踩过：落到了外层的 4 参签名上）。
+    const open = ideParenIndex(lineText, name)
+    const callArity = open < 0 ? -1 : ideArityAt(lines, position.line, open)
+    const arityOf = (match) => {
+      const text = match.path === tab.path ? lines[match.line - 1] : undefined
+      if (typeof text !== 'string') return -1
+      const at = ideParenIndex(text, name)
+      // 形参列表可能跨行：`generate` 的参数写到下一行才收括号。从本文件的行里
+      // 往后数，别只看 grep 命中的那一行。注释里不能出现半角括号，grabSource 会数错。
+      return at < 0 ? -1 : ideArityAt(lines, match.line - 1, at)
+    }
+    const pick = idePickDeclaration(candidates, arityOf, callArity)
     if (pick === undefined) return false
     if (!store.openAt(pick.path, pick.line)) return false
     store.setNotice(`\u2192 ${ideBasename(pick.path)}:${pick.line}`)
     return true
   }
+
+/**
+ * 同名重载里挑一条声明。
+ *
+ * 参数个数读得出来就取对得上的那条；读不出来（`-1`）或没有对得上的，退回第一条
+ * ——和加入重载判定之前的行为一致，绝不让一次点击变成「什么都没找到」。
+ *
+ * @returns 选中的候选；候选为空时 `undefined`。
+ */
+function idePickDeclaration(candidates, arityOf, callArity) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return undefined
+  if (typeof arityOf !== 'function') return candidates[0]
+  if (!Number.isInteger(callArity) || callArity < 0) return candidates[0]
+  return candidates.find((candidate) => arityOf(candidate) === callArity) ?? candidates[0]
+}
 
   /**
    * The workspace file declaring `name`, with its lines, when there is one.

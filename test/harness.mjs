@@ -1324,6 +1324,10 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const accessorProperty = new Function(`${sourceFunction('ideAccessorProperty', '65-lsp.js')}\nreturn ideAccessorProperty`)()
   const receiverOfCall = new Function(`${sourceFunction('ideReceiverToken', '65-lsp.js')}\n${sourceFunction('ideReceiverOfCall', '65-lsp.js')}\nreturn ideReceiverOfCall`)()
   const receiverChain = new Function(`${sourceFunction('ideReceiverChain', '65-lsp.js')}\nreturn ideReceiverChain`)()
+  // 同名重载的取舍：先数实参，再挑形参个数对得上的声明。
+  const parenIndexOf = new Function(`${sourceFunction('ideParenIndex', '65-lsp.js')}\nreturn ideParenIndex`)()
+  const arityAt = new Function(`${sourceFunction('ideParenIndex', '65-lsp.js')}\n${sourceFunction('ideArityAt', '65-lsp.js')}\nreturn ideArityAt`)()
+  const pickOf = new Function(`${grabSource('idePickDeclaration', '30-code.js')}\nreturn idePickDeclaration`)()
   const fieldDeclaration = new Function(`${sourceFunction('ideRegexEscape', '65-lsp.js')}\n${sourceFunction('ideIsFieldDeclaration', '65-lsp.js')}\nreturn ideIsFieldDeclaration`)()
   const typeDeclaration = new Function(`${sourceFunction('ideRegexEscape', '65-lsp.js')}\n${sourceFunction('ideIsTypeDeclaration', '65-lsp.js')}\nreturn ideIsTypeDeclaration`)()
   const build = (navigate, opened, options = {}) => {
@@ -1336,6 +1340,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
       'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
@@ -1380,6 +1385,9 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       receiverOfCall,
       receiverChain,
       false,
+      parenIndexOf,
+      arityAt,
+      pickOf,
     )
     return { api, notices, popups }
   }
@@ -1397,6 +1405,30 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   await many.api.jump('periodTime', { line: 3, character: 4 }, { clientX: 10, clientY: 10 })
   check(many.popups.length === 1, 'several destinations open the popup instead', String(many.popups.length))
   check(many.popups[0]?.ms === 9, 'the popup carries the query time', String(many.popups[0]?.ms))
+
+  // 同名重载：按实参个数挑声明。踩过 —— 双击 `generate(a, b, c, d, e)` 落到了外层
+  // 4 参的签名上（本文件第一个同名声明），真正被调用的 5 参那条在 100 行以后。
+  const overloads = [{ line: 95 }, { line: 102 }]
+  const arityOfLine = (candidate) => (candidate.line === 95 ? 4 : 5)
+  check(pickOf(overloads, arityOfLine, 5)?.line === 102, 'an overload call picks the declaration with the same arity', String(pickOf(overloads, arityOfLine, 5)?.line))
+  check(pickOf(overloads, arityOfLine, 4)?.line === 95, 'the sibling overload keeps its own call', String(pickOf(overloads, arityOfLine, 4)?.line))
+  check(pickOf(overloads, arityOfLine, -1)?.line === 95, 'an unreadable arity keeps the first declaration', String(pickOf(overloads, arityOfLine, -1)?.line))
+  check(pickOf(overloads, () => 3, 7)?.line === 95, 'a call matching no overload falls back to the first', String(pickOf(overloads, () => 3, 7)?.line))
+  check(pickOf([], arityOfLine, 5) === undefined, 'no candidates is not a pick')
+
+  // 形参列表和实参列表都可能跨行：数的时候要从本文件的行往后数，别只看 grep 那一行。
+  const wrappedDeclaration = [
+    '    public List<ReconBillEntity> generate(String billType, Long objectId, String periodCode,',
+    '            String currency) {',
+  ]
+  const wrappedCall = [
+    '        return generate(billType, objectId, periodCode, currency,',
+    '                GenerateModeEnum.MANUAL.getCode());',
+  ]
+  check(arityAt(wrappedDeclaration, 0, parenIndexOf(wrappedDeclaration[0], 'generate')) === 4,
+    'a signature wrapped over two lines still has four parameters', String(arityAt(wrappedDeclaration, 0, parenIndexOf(wrappedDeclaration[0], 'generate'))))
+  check(arityAt(wrappedCall, 0, parenIndexOf(wrappedCall[0], 'generate')) === 5,
+    'a call wrapped over two lines still has five arguments', String(arityAt(wrappedCall, 0, parenIndexOf(wrappedCall[0], 'generate'))))
 
   const failing = build({ definition: async () => { throw Object.assign(new Error('boom'), { code: 'lsp-error' }) } }, true)
   await failing.api.jump('periodTime', { line: 3, character: 4 }, { clientX: 10, clientY: 10 })
@@ -1538,6 +1570,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
       'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}

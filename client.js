@@ -349,6 +349,7 @@ window.__ModuleLoader__.load({
     "floatPullOlder": "Keep pulling for earlier messages",
     "floatPullArmed": "Loading…",
     "floatStartReached": "Nothing left to load here — see the conversation for the full history",
+    "floatStartCapped": "The card keeps the newest {count} rows — see the conversation for earlier ones",
     "floatLoadOlder": "↑ Keep scrolling up for earlier messages",
     "floatLoadOlderHint": "Pull past the top, or click here",
     "floatNoSession": "No session bound yet",
@@ -486,6 +487,8 @@ window.__ModuleLoader__.load({
     "floatPinnedHint": "Not following DSH · pick a conversation below",
     "settingsFloatEvents": "Show full detail",
     "settingsFloatEventsHint": "List reasoning, context, Tool arguments and system events; off shows only the latest status line",
+    "settingsFloatRows": "Row limit",
+    "settingsFloatRowsHint": "How many rows the card may render (default 2000, 200–20000). A larger limit reaches further back and scrolls harder.",
     "floatWrap": "Wrap lines",
     "floatLiveAnalyze": "Analyzing the request",
     "chainRecursive": "recursive",
@@ -866,6 +869,7 @@ window.__ModuleLoader__.load({
     "floatPullOlder": "上滑加载更早",
     "floatPullArmed": "即将加载…",
     "floatStartReached": "没有可加载的消息了 · 更多细节请移步会话框查看",
+    "floatStartCapped": "卡片只保留最近 {count} 行，更早的请看会话框",
     "floatLoadOlder": "↑ 继续上滑加载更早",
     "floatLoadOlderHint": "滚到顶后继续上滑，或点这里",
     "floatNoSession": "还没有绑定会话",
@@ -1003,6 +1007,8 @@ window.__ModuleLoader__.load({
     "floatPinnedHint": "不跟随当前会话 · 在下面手动切换",
     "settingsFloatEvents": "显示详细过程",
     "settingsFloatEventsHint": "把思考、上下文注入、工具参数与系统事件全部列出来；关闭时只显示最新一条状态",
+    "settingsFloatRows": "行数上限",
+    "settingsFloatRowsHint": "悬浮卡最多画多少行（默认 2000，可设 200–20000）。值越大能往上翻得越远，滚动也会更吃力。",
     "floatWrap": "自动换行",
     "floatLiveAnalyze": "正在分析请求",
     "chainRecursive": "递归",
@@ -5142,6 +5148,17 @@ const IDE_PANEL_ID = 'dsh-ide-window:code'
 /** Preference key (panel geometry and view options). */
 const IDE_PREFS_KEY = 'dsh-ide-window:v1'
 
+/**
+ * 悬浮卡最多渲染多少行（设置里可改）。
+ *
+ * 早先是硬编码的：先 200、后来 1200、4000。行数大一点能看到更久的历史，但每一
+ * 行都要折 Markdown、挂图标，4000 行以上在长会话里开始掉帧，所以给个默认值 +
+ * 上下界，让人按自己的机器调。
+ */
+const IDE_FLOAT_ROW_LIMIT_DEFAULT = 2000
+const IDE_FLOAT_ROW_LIMIT_MIN = 200
+const IDE_FLOAT_ROW_LIMIT_MAX = 20000
+
 /** Lines kept in one editor tab before the file counts as too large. */
 const IDE_MAX_LINES = 6000
 
@@ -5985,6 +6002,8 @@ function ideCreateStore(refs) {
     floatDetached: prefs.floatDetached === true,
     // 跟随当前会话（默认）：关掉后，DSH 里切会话不再带动卡片，只能在卡片里手动切。
     floatFollow: prefs.floatFollow !== false,
+    // 卡片最多画多少行（设置里可改；越界值在读入时就夹回范围）。
+    floatRowLimit: ideClamp(Number(prefs.floatRowLimit) || IDE_FLOAT_ROW_LIMIT_DEFAULT, IDE_FLOAT_ROW_LIMIT_MIN, IDE_FLOAT_ROW_LIMIT_MAX),
     // 不跟随时卡片自己钉住的会话（只本次进程有效，重启回到当前会话）。
     floatSessionId: null,
     floatClosed: false,
@@ -6520,6 +6539,20 @@ function ideCreateStore(refs) {
     if (state.floatEvents === next) return
     ideWritePrefs({ floatEvents: next })
     patch({ floatEvents: next })
+  }
+
+  /**
+   * 悬浮卡的行数上限（持久化，默认 2000）。
+   *
+   * 不是数字就回默认值；超出上下界夹回边界，免得有人填 10 让卡片只剩几行、
+   * 或者填十万把页面拖死。
+   */
+  function setFloatRowLimit(floatRowLimit) {
+    const parsed = Number(floatRowLimit)
+    const next = ideClamp(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : IDE_FLOAT_ROW_LIMIT_DEFAULT, IDE_FLOAT_ROW_LIMIT_MIN, IDE_FLOAT_ROW_LIMIT_MAX)
+    if (state.floatRowLimit === next) return
+    ideWritePrefs({ floatRowLimit: next })
+    patch({ floatRowLimit: next })
   }
 
   function setFloatEnabled(floatEnabled) {
@@ -7231,6 +7264,7 @@ function ideCreateStore(refs) {
     setFloatFollow,
     setFloatSessionId,
     setFloatEvents,
+    setFloatRowLimit,
     setFloatDetached,
     setFloatClosed,
     setFloatInsert,
@@ -9415,12 +9449,40 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     // Without an owner the declaration may be in this file; picking the first
     // same-named method in the workspace is how a click on an interface method
     // used to land in an unrelated class.
-    const pick = byOwner[0] ?? inThisFile[0] ?? undefined
+    const candidates = byOwner.length === 0 ? inThisFile : [...byOwner, ...inThisFile.filter((match) => !byOwner.includes(match))]
+    // 同名重载时按**实参个数**挑声明：`generate(a, b, c, d, e)` 必须落到 5 个形参
+    // 那条，而不是本文件里第一个同名方法（踩过：落到了外层的 4 参签名上）。
+    const open = ideParenIndex(lineText, name)
+    const callArity = open < 0 ? -1 : ideArityAt(lines, position.line, open)
+    const arityOf = (match) => {
+      const text = match.path === tab.path ? lines[match.line - 1] : undefined
+      if (typeof text !== 'string') return -1
+      const at = ideParenIndex(text, name)
+      // 形参列表可能跨行：`generate` 的参数写到下一行才收括号。从本文件的行里
+      // 往后数，别只看 grep 命中的那一行。注释里不能出现半角括号，grabSource 会数错。
+      return at < 0 ? -1 : ideArityAt(lines, match.line - 1, at)
+    }
+    const pick = idePickDeclaration(candidates, arityOf, callArity)
     if (pick === undefined) return false
     if (!store.openAt(pick.path, pick.line)) return false
     store.setNotice(`\u2192 ${ideBasename(pick.path)}:${pick.line}`)
     return true
   }
+
+/**
+ * 同名重载里挑一条声明。
+ *
+ * 参数个数读得出来就取对得上的那条；读不出来（`-1`）或没有对得上的，退回第一条
+ * ——和加入重载判定之前的行为一致，绝不让一次点击变成「什么都没找到」。
+ *
+ * @returns 选中的候选；候选为空时 `undefined`。
+ */
+function idePickDeclaration(candidates, arityOf, callArity) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return undefined
+  if (typeof arityOf !== 'function') return candidates[0]
+  if (!Number.isInteger(callArity) || callArity < 0) return candidates[0]
+  return candidates.find((candidate) => arityOf(candidate) === callArity) ?? candidates[0]
+}
 
   /**
    * The workspace file declaring `name`, with its lines, when there is one.
@@ -11040,6 +11102,7 @@ function IdeWorkspaceSettingsSection(props) {
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
   const floatWidth = Number.isFinite(state.floatDefaultWidth) ? state.floatDefaultWidth : IDE_FLOAT_DEFAULT_WIDTH
   const floatHeight = Number.isFinite(state.floatDefaultHeight) ? state.floatDefaultHeight : IDE_FLOAT_DEFAULT_HEIGHT
+  const floatRows = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
   const floatSizeStepper = (key, label, value, min, max, fallback, set) => h('div', { key, className: 'iw-gesture-row' }, [
     h('span', { key: 'l', className: 'iw-gesture-label' }, label),
     h('span', { key: 's', className: 'iw-gesture-right' }, [
@@ -11203,6 +11266,32 @@ function IdeWorkspaceSettingsSection(props) {
             title: tr('settingsFloatEventsHint'),
             onClick: () => store.setFloatEvents(state.floatEvents !== true),
           }, state.floatEvents === true ? tr('settingsOn') : tr('settingsOff')),
+        ]),
+        // 行数上限：卡片最多画多少行。数字输入，回车或失焦生效（填的值会被夹回范围，
+        // 夹完把输入框改回真实生效值，免得显示和实际不一致）。
+        h('div', { key: 'floatrows', className: 'iw-settings-maven' }, [
+          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatRows')),
+            h('input', {
+              key: 'i',
+              className: 'iw-settings-input',
+              type: 'number',
+              min: IDE_FLOAT_ROW_LIMIT_MIN,
+              max: IDE_FLOAT_ROW_LIMIT_MAX,
+              step: 100,
+              defaultValue: String(floatRows),
+              title: tr('settingsFloatRowsHint'),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              },
+              onBlur: (event) => {
+                store.setFloatRowLimit(event.target.value)
+                const applied = store.getState().floatRowLimit
+                if (Number.isFinite(applied)) event.target.value = String(applied)
+              },
+            }),
+          ]),
+          h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsFloatRowsHint')),
         ]),
         h('div', { key: 'floatsize', className: 'iw-settings-item' }, [
           h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatSize')),
@@ -13697,6 +13786,15 @@ const IDE_PALETTE_SYMBOL = 60
 const IDE_PALETTE_TEXT = 60
 
 /**
+ * 组词刚结束多久内的回车仍算输入法的（毫秒）。
+ *
+ * 有些输入法（Windows 的搜狗、部分 macOS 输入法）先发 `compositionend`、再发
+ * 那次 `keydown`，此时 `isComposing` 已经是 false；不给一小段宽限期的话，用户
+ * 按回车把拼音上屏，弹窗就顺手打开了当前选中的结果。
+ */
+const IDE_PALETTE_IME_SETTLE_MS = 80
+
+/**
  * Source suffixes the class and symbol views search.
  *
  * Deliberately the languages this plugin highlights, minus data/document
@@ -14030,6 +14128,10 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [busy, setBusy] = useState(false)
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef(null)
+  // 输入法状态：组词期间的回车只属于输入法（用来提交拼音），不能当成「打开选中
+  // 结果」；否则用户一按中英切换，弹窗就被这条结果顶掉了。
+  const composingRef = useRef(false)
+  const composedAtRef = useRef(0)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -14185,7 +14287,17 @@ function IdePalette({ store, tr, actions, onClose }) {
           setQuery(event.target.value)
           setCursor(0)
         },
+        onCompositionStart: () => {
+          composingRef.current = true
+        },
+        onCompositionEnd: () => {
+          composingRef.current = false
+          composedAtRef.current = Date.now()
+        },
         onKeyDown: (event) => {
+          // 组词期间整个键盘都属于输入法：方向键在候选窗里挑字，回车把拼音上屏。
+          // 弹窗这边一个都不能抢，否则挑字时列表跟着动、上屏时直接跳走。
+          if (composingRef.current === true || event.nativeEvent?.isComposing === true || event.keyCode === 229) return
           if (event.key === 'Tab') {
             event.preventDefault()
             const index = IDE_PALETTE_CATEGORIES.indexOf(category)
@@ -14205,6 +14317,9 @@ function IdePalette({ store, tr, actions, onClose }) {
             return
           }
           if (event.key === 'Enter') {
+            // 组词刚结束的那一拍也可能是输入法在用回车（有的输入法先发
+            // compositionend 再发 keydown），别把它当成「打开这一条」。
+            if (Date.now() - composedAtRef.current < IDE_PALETTE_IME_SETTLE_MS) return
             event.preventDefault()
             const entry = entries[active]
             if (entry !== undefined) runEntry(entry)
@@ -15800,8 +15915,6 @@ function IdeDataWindowEnvPicker({ store, state, tr }) {
 // everything but the last few rows off a long turn; the card scrolls, so the
 // whole tail of the log is worth keeping.
 const IDE_FLOAT_MESSAGES = 200
-/** 往回翻历史时卡片最多渲染这么多行（再多就该去对话里看了）。 */
-const IDE_FLOAT_MESSAGES_MAX = 1200
 /** 上拉回弹：到阈值自动加载更早一页（像素）。 */
 const IDE_FLOAT_PULL_TRIGGER = 64
 /** 回弹最多拉这么高，再多也没有意义。 */
@@ -17151,6 +17264,20 @@ function ideFloatSuggestScroll(listBox, rowBox) {
   return 0
 }
 
+/**
+ * 卡片实际能画的行。
+ *
+ * 超过上限只留最近 `max` 行，并**说明这是被卡片自己截断的**：真到会话开头说
+ * 「没有更早的消息」，被自己截断说「只保留最近 N 行」——两句话不能混用，混了
+ * 就是「明明还有历史却说没有」。
+ *
+ * @returns `{ rows, capped }`；`capped` 为 true 时 `rows` 已经是尾部切片。
+ */
+function ideFloatTranscriptWindow(rows, max = IDE_FLOAT_ROW_LIMIT_DEFAULT) {
+  const capped = rows.length > max
+  return { rows: capped ? rows.slice(-max) : rows, capped }
+}
+
 /** Which step kind a Tool belongs to; drives the 「执行了命令」 wording. */
 function ideFloatStepKind(name) {
   const tool = String(name ?? '')
@@ -18180,6 +18307,8 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   const olderAvailableRef = useRef(false)
   // 当前窗口折出来的总行数（含被 rowLimit 截掉的部分）。
   const transcriptTotalRef = useRef(0)
+  // 窗口本身是否已经超过卡片上限（超过才说「只保留最近 N 行」）。
+  const transcriptCappedRef = useRef(false)
   // 回调 ref 挂上的手势清理函数（节点卸载或重新渲染时先解绑）。
   const gestureCleanupRef = useRef(null)
   const [olderBusy, setOlderBusy] = useState(false)
@@ -18390,7 +18519,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       // 上限截掉了更早的行：先把它放出来，绝不在这时候说「已经到开头」。
       olderRef.current.height = taller()
       olderRef.current.top = element === null || element === undefined ? 0 : element.scrollTop
-      setRowLimit(Math.min(transcriptTotalRef.current, IDE_FLOAT_MESSAGES_MAX))
+      setRowLimit(Math.min(transcriptTotalRef.current, rowCap))
       olderRef.current.pending = true
       return
     }
@@ -18404,7 +18533,11 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     }
     if (step === 'start' || step === 'none') {
       // 没得加载了就直说，并把人引到会话框——卡片不是阅读器，细节去对话看。
-      setStartHint(tr('floatStartReached'))
+      // 但要说清是「到会话开头了」还是「卡片自己的上限截断了」：后者更早的行
+      // 仍然在会话里，只是卡片不画。
+      setStartHint(transcriptCappedRef.current
+        ? tr('floatStartCapped', { count: rowCap })
+        : tr('floatStartReached'))
       globalThis.setTimeout(() => setStartHint(''), 2600)
       return
     }
@@ -18416,7 +18549,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     try {
       await session.loadOlder()
       // 窗口补进来了，但卡片只画最后 N 行；放宽上限，让补进来的行真的出现。
-      setRowLimit((current) => Math.min(current + IDE_FLOAT_MESSAGES, IDE_FLOAT_MESSAGES * 10))
+      setRowLimit((current) => Math.min(current + IDE_FLOAT_MESSAGES, rowCap))
       olderRef.current.pending = true
       olderRef.current.reveal = reveal
     } catch (error) {
@@ -18493,6 +18626,8 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   const follow = state.floatFollow !== false
   const open = state.floatOpen === true && state.floatEnabled !== false && state.floatClosed !== true
   const collapsed = state.floatCollapsed === true
+  // 行数上限来自设置（默认 2000，存储层已经夹过范围）。
+  const rowCap = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
 
   // Retain the Session on screen: the face owns the prompt call and the log
   // window, so nothing here needs the composer's DOM.
@@ -18534,15 +18669,20 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       const raw = snapshot?.entries
       // The transcript drops Tool calls; the progress line needs them.
       rawEntries.current = Array.isArray(raw) ? raw : []
-      // 一次折出全部行，再按上限截断：这样才能判断「截掉的那些是不是比窗口还早」。
-      const all = ideFloatTranscript(raw)
-      transcriptTotalRef.current = all.length
-      setEntries(all.length > rowLimit ? all.slice(-rowLimit) : all)
+      // 一次折出全部行，再按卡片上限截断。**总数必须是截断前的真实行数**：早先
+      // 这里用的 `ideFloatTranscript` 默认只给 200 行，总数跟着被写成 200，
+      // 「总数 > rowLimit」永远不成立——上拉到顶只会说「没有可加载的消息」，
+      // 其实卡片自己手里还有更早的行没画出来。
+      const all = ideFloatTranscript(raw, Number.MAX_SAFE_INTEGER)
+      const kept = ideFloatTranscriptWindow(all, rowCap)
+      transcriptCappedRef.current = kept.capped
+      transcriptTotalRef.current = kept.rows.length
+      setEntries(kept.rows.length > rowLimit ? kept.rows.slice(-rowLimit) : kept.rows)
       setOlderAvailable(snapshot?.hasMore === true)
     }
     read()
     return source.subscribe(read)
-  }, [binding, rowLimit])
+  }, [binding, rowLimit, rowCap])
 
   // The session directory, for the switcher in the header. The Workspace snapshot
   // carries the archive set, which is what keeps archived conversations out.
@@ -18708,7 +18848,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
           onClick: () => {
             setMenu('')
             pinnedAdoptRef.current = true
-            if (typeof startSession === 'function') startSession()
+            if (typeof startSession === 'function') startSession(sessionId)
           },
         }, `＋ ${tr('floatNewSession')}`),
         follow ? null : h('div', { key: 'pin', className: 'iw-float-menu-head' }, tr('floatPinnedHint')),
@@ -19685,7 +19825,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
           onClick: () => {
             setMenu('')
             pinnedAdoptRef.current = true
-            if (typeof startSession === 'function') startSession()
+            if (typeof startSession === 'function') startSession(sessionId)
           },
         }, '＋'),
         h('div', { key: 'actions', className: 'iw-float-actions' }, [
@@ -19753,7 +19893,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
         // One malformed event must not take the whole card down: a throw inside
         // this map unmounts the overlay, and the user just sees the card vanish.
         try {
-          return ideFloatRow(row, tr, { setViewing, store, pictures, goToChat, running, detail: state.floatEvents === true })
+          return ideFloatRow(row, tr, { setViewing, store, pictures, goToChat: () => goToChat(sessionId), running, detail: state.floatEvents === true })
         } catch (error) {
           ideLogRecord('warn', 'float', 'row render failed', { key: row.key, error: String(error) })
           return h('div', { key: row.key, className: 'iw-float-row iw-float-assistant' }, String(row.text ?? ''))
@@ -20723,16 +20863,41 @@ function apply(ctx) {
    * workspace back in front a beat later (giving the navigation one frame to
    * settle) with the new Session already adopted, so the card rebinds at once.
    */
-  function adoptSession(rootPath, sessionId) {
+  function adoptSession(rootPath, sessionId, options) {
     if (typeof sessionId !== 'string' || sessionId === '') return
     if (typeof rootPath === 'string' && rootPath !== '') store.enterProject(rootPath, sessionId)
     else store.rememberSession(sessionId)
+    // 新建会话这条路上，用户本来在看对话就别把中栏抢回来（`panel: false`）。
+    if (options?.panel === false) return
     globalThis.setTimeout(() => selectPanel(IDE_PANEL_ID), 140)
   }
 
-  /** Return to the Conversation. */
-  function backToChat() {
+  /**
+   * 回到对话。
+   *
+   * 只切主栏是不够的：DSH 的对话可能正停在**另一条会话**上（面板记住的会话与
+   * 应用当前打开的会话可以不同，比如卡片不跟随时、或者用户在侧栏换过会话），
+   * 这时候用户点「去对话处理」看到的是别的对话，里面根本没有那张审批卡，观感
+   * 就是「点了没反应」。所以给了目标会话就先把它打开，再切回对话。
+   */
+  function backToChat(sessionId) {
+    const target = typeof sessionId === 'string' ? sessionId : ''
+    if (target !== '' && target !== store.getState().sessionId) {
+      const uiWorkspace = ctx.get('uiWorkspace')
+      try {
+        uiWorkspace?.openSession?.(target)
+      } catch (error) {
+        // 打开会话失败也要继续切回对话：至少让用户看到当前这条。
+        ideLogRecord('warn', 'nav', 'open session for chat failed', String(error?.message ?? error))
+      }
+    }
     selectPanel(null)
+    // 主栏没切过去（layout 还没就绪、或被选中节流拦住）就再试一次：用户点这一
+    // 下就是明确要看对话，静默失败比多切一次更糟。
+    if (lastSelect !== 'ok') {
+      ideLogRecord('warn', 'nav', 'back to chat retried', lastSelect)
+      globalThis.setTimeout(() => selectPanel(null), 80)
+    }
   }
 
   // Debug surface: the panel's own actions, callable from DevTools. Reading and
@@ -20741,6 +20906,7 @@ function apply(ctx) {
   try {
     globalThis.__dshIdeWindow = {
       selectPanel,
+      backToChat,
       openPanel,
       store,
       diagnostics: () => ideLogSnapshot(),
@@ -21400,8 +21566,9 @@ function apply(ctx) {
         }
       },
       // An open question can only be answered in the Conversation; the card's
-      // button sends the user there instead of faking an answer.
-      goToChat: () => backToChat(),
+      // button sends the user there instead of faking an answer. The Session the
+      // card shows goes with it: that is the conversation holding the card.
+      goToChat: (sessionId) => backToChat(sessionId),
       composeText: (text) => composeInChat(text),
       // The card's file chips open files exactly like the conversation's file
       // cards do: one workspace tab, one panel selection, no preview pane.
@@ -21433,35 +21600,80 @@ function apply(ctx) {
         }
         adoptSession(root, sessionId)
       },
-      startSession: () => {
+      startSession: (sessionId) => {
         const uiWorkspace = ctx.get('uiWorkspace')
         if (uiWorkspace === undefined) return
-        const list = ctx.get('sessions')?.list
+        const sessionsService = ctx.get('sessions')
+        const list = sessionsService?.list
+        // 新会话要落在**卡片当前会话所在的工作区**里——不是 DSH 正在看的那条会话
+        // 的工作区，也不是面板碰巧显示的那个根：卡片钉着别的会话时，这三者可以不同
+        // （用户实测：卡片在 dsh-ide-window，新会话却建到了 misc-workspace）。
+        const rows = list?.getSnapshot?.()?.byId ?? {}
+        const cardRow = typeof sessionId === 'string' ? rows[sessionId] : undefined
+        const cardCwd = typeof cardRow?.cwd === 'string' ? cardRow.cwd.replace(/\/+$/, '') : ''
+        const items = ctx.get('workspaces')?.list?.getSnapshot?.()?.items
+        const spaces = Array.isArray(items) ? items : []
+        const pathOf = (item) => (typeof item?.path === 'string' ? item.path.replace(/\/+$/, '') : '')
+        const owner = (typeof sessionId === 'string'
+          ? spaces.find((item) => Array.isArray(item?.sessionIds) && item.sessionIds.includes(sessionId))
+          : undefined)
+          ?? (cardCwd === '' ? undefined : spaces.find((item) => pathOf(item) === cardCwd))
+          ?? spaces.find((item) => pathOf(item) === store.getState().rootPath)
+        const root = owner?.path ?? cardCwd
+        if (owner === undefined) {
+          ideLogRecord('warn', 'float', 'new session workspace not found', String(sessionId ?? ''))
+        }
+        // 用户此刻看的是不是代码工作区：看完这次新建要不要把中栏还回来。
+        const wasWorkspace = typeof document !== 'undefined' && document.querySelector('.iw-root') !== null
+        const pinned = store.getState().floatFollow === false
+        const previous = store.getState().sessionId
         try {
-          uiWorkspace.startSession()
+          uiWorkspace.startSession(owner?.workspaceId)
         } catch (error) {
           store.setNotice(`${translate('floatSessionFailed')}: ${error?.message ?? error}`)
           return
         }
+        /**
+         * 工作区里那条空白会话，就是 DSH 的「新会话」。
+         *
+         * `connectBlank` 会**复用**它：面板记的会话 id 常常和它相同，靠「id 变了
+         * 才收养」永远等不到，卡片就停在原来那条对话上。所以给了几拍之后直接按
+         * 空白会话认，并且只认**卡片这个工作区**的那条。
+         */
+        const blankOfWorkspace = () => {
+          const ownerIds = Array.isArray(owner?.sessionIds) ? owner.sessionIds : []
+          const target = typeof root === 'string' ? root.replace(/\/+$/, '') : ''
+          return Object.values(rows).find((row) => row?.blank === true
+            && (ownerIds.includes(row.id) || (target !== '' && row.cwd === target)))
+        }
         // `startSession` reports no id, and the Host may reuse an existing blank
-        // Session instead of creating one — so the new blank is recognised by
-        // the tracker adopting it, not by diffing the list for a new id.
-        const previous = store.getState().sessionId
+        // Session instead of creating one — so the new blank is recognised either
+        // by the tracker adopting a new id, or by the blank this workspace owns.
         let tries = 0
         let reopened = 0
         const watch = () => {
           tries += 1
           const current = store.getState().sessionId
           if (typeof current === 'string' && current !== previous) {
+            // 会话可能落在别的工作区（比如 DSH 自己换了目标）：按它自己的 cwd 定根，
+            // 否则面板会带着旧工作区的根去读新会话的文件。
             const row = list?.getSnapshot?.()?.byId?.[current]
-            const root = typeof row?.cwd === 'string' && row.cwd !== '' ? row.cwd : store.getState().rootPath
-            adoptSession(root, current)
+            const nextRoot = typeof row?.cwd === 'string' && row.cwd !== '' ? row.cwd : root
+            adoptSession(nextRoot, current, { panel: wasWorkspace })
+            if (pinned) store.setFloatSessionId(current)
             return
           }
-          // A reused blank keeps its id, and the navigation still lands on the
-          // Conversation: take the column back for the workspace, which is where
-          // this card lives. Bounded, because the breaker counts selections.
-          if (tries >= 2 && reopened < 3 && globalThis.document?.querySelector('.iw-float') === null) {
+          // 给了 `connectBlank` 几拍去建/复用会话，再按空白会话收：先按 id 变化判，
+          // 免得抢在「新 id 还没到」的时候把卡片切到旧的空白上。
+          const blank = tries >= 3 ? blankOfWorkspace() : undefined
+          if (blank !== undefined) {
+            store.rememberSession(blank.id)
+            if (pinned) store.setFloatSessionId(blank.id)
+            if (wasWorkspace) selectPanel(IDE_PANEL_ID)
+            return
+          }
+          // 还是没有任何变化：用户本来在看代码工作区就把它还回来；在看对话就保持不动。
+          if (wasWorkspace && tries >= 2 && reopened < 3 && globalThis.document?.querySelector('.iw-float') === null) {
             reopened += 1
             selectPanel(IDE_PANEL_ID)
           }
