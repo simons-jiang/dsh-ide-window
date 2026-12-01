@@ -320,6 +320,9 @@ function listSourcesJars(repository) {
   return jars.map((jar) => jar.path)
 }
 
+/** How many `-sources.jar` files one lookup may open before giving up. */
+const SOURCE_JAR_BUDGET = 4000
+
 /**
  * Find and read a class source out of the Maven `-sources.jar` files.
  *
@@ -347,7 +350,10 @@ function jarSource(payload) {
     jarLookups.delete(cacheKey)
   }
   const jars = listSourcesJars(repository)
-  const budget = Math.min(jars.length, 600)
+  // 预算曾经是 600：本机 1932 个 sources jar，扫完全部实测约 150ms，而真实依赖的
+  // 源码经常排在 600 之后（`BaseRepository` 在第 700 个），于是「该 jar 没有源码」
+  // 把能读的源码挡在外面。上限保留一个，只为挡住异常巨大的本地仓库。
+  const budget = Math.min(jars.length, SOURCE_JAR_BUDGET)
   for (let index = 0; index < budget; index += 1) {
     const file = jars[index]
     const entry = readZipIndex(file, entryPath)

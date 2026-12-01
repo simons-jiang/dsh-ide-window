@@ -1,5 +1,10 @@
 # intellij-server 使用与接口文档
 
+> **已弃用（2026-12）**：Java 导航现在默认接 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)
+> ——只读的 npm 包，不需要 JetBrains 授权。安装引导见 [guides/navigation.md](guides/navigation.md)；
+> 下面这份文档只作为**仍在使用 JetBrains IntelliJ Language Server 的机器**的参考（旧版安装、授权、
+> `-32802` 排错细节），插件里对应的 `/dsh-ide/license` 路由与 `-32802` 兜底也仅为这类机器保留。
+
 > **适用版本**：`ILS-271.2085.0`（产品版本 `2027.1`），即本机
 > `~/.dsh/lsp-bin/intellij-server-2027.1`。
 >

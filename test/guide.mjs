@@ -28,23 +28,29 @@ check(navigation.length > 2000 && install.length > 1000, 'both guides are substa
 // 引导是内联进 bundle 的（不走宿主路由）：宿主没重启也能复制，断网也能复制。
 check(bundle.includes('# 代码导航安装引导（给 AI 用）'), 'the bundle carries the navigation guide')
 check(bundle.includes('# 插件安装引导（给 AI 用）'), 'the bundle carries the install guide')
-check(bundle.includes('--eula=cd82e6cdaf2790f1'), 'the inlined navigation guide keeps the EULA flag')
+check(bundle.includes('dsh-lsp-java'), 'the inlined navigation guide names dsh-lsp-java')
+check(!bundle.includes('download.jetbrains.com'), 'the guide no longer downloads the JetBrains server')
+check(!bundle.includes('intellij-server-271'), 'the guide no longer names IntelliJ server archives')
+check(bundle.includes('--system-path='), 'the guide tells the AI to delete the old IntelliJ flags')
 
-// 导航引导：AI 要照着装的每一步都得在。
+// 导航引导：AI 要照着装的每一步都得在（服务器现在是 dsh-lsp-java 这个 npm 包）。
 for (const [needle, label] of [
   ['## 0.', 'starts by probing the machine'],
   ['CFBundleShortVersionString', 'reads the DSH version on macOS'],
   ['ProductVersion', 'reads the DSH version on Windows'],
+  ['npm install -g dsh-lsp-java', 'installs the language server from npm'],
+  ['--prefix "$HOME/.local/lib/dsh-lsp"', 'covers a per-user install when global npm fails'],
+  ['dsh-lsp-java.mjs', 'points the config at the server entry point'],
   ['@deepseek-ai/dsh-lsp', 'installs the pipeline packages'],
-  ['intellij-server-271.2085.0-aarch64.sit', 'names the Apple Silicon server archive'],
-  ['intellij-server-271.2085.0.win.zip', 'names the Windows x64 server archive'],
-  ['download.jetbrains.com', 'downloads from the signed host'],
+  ['dsh-lsp-stdio', 'mounts the stdio provider'],
   ['cordis.patch.yml', 'writes the patch file'],
-  ['--eula=cd82e6cdaf2790f1', 'keeps the EULA flag'],
-  ['--system-path=', 'points the server at its data dir'],
-  ['license login --browser', 'walks through signing in'],
+  ['initializationOptions', 'passes the server its initialisation options'],
+  ['indexDir', 'keeps the index outside the workspace'],
+  ['- --stdio', 'starts the server over stdio'],
   ['⌘Q', 'explains the full restart'],
-  ['-32802', 'maps the licence failure code'],
+  ['index.json.gz', 'verifies the index lands outside the workspace'],
+  ['LSP_FILE_OUTSIDE_WORKSPACE', 'maps the workspace-boundary failure'],
+  ['-32802', 'warns that stale IntelliJ config still fails'],
 ]) {
   check(navigation.includes(needle), `navigation guide: ${label}`)
 }
@@ -63,6 +69,8 @@ for (const [needle, label] of [
 }
 
 check(!navigation.includes('enable-navigation.sh'), 'navigation guide does not tell the AI to run the removed script')
+check(!navigation.includes('license login'), 'navigation guide no longer walks through JetBrains sign-in')
+check(!navigation.includes('intellij-server-271'), 'navigation guide no longer installs the IntelliJ server')
 check(!install.includes('install.sh'), 'install guide does not tell the AI to run the removed script')
 
 console.log(failures === 0 ? '\nall guide checks passed' : `\n${failures} guide check(s) failed`)

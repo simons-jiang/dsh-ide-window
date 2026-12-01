@@ -202,16 +202,15 @@ window.__ModuleLoader__.load({
     "gutterMenuAnnotate": "Annotate with Git blame",
     "gutterMenuUnannotate": "Close Git annotate",
     "setupTitle": "Code navigation is not ready",
-    "setupBody": "Browsing, search, Git and copy-reference work already; jumping, call chains and usage counts need the JetBrains language server. Three steps:",
+    "setupBody": "Browsing, search, Git and copy-reference work already; jumping, call chains and usage counts need a Java language server (dsh-lsp-java). Three steps:",
     "setupStepGuide": "Press “Copy the install guide (for an AI)” below and paste it into any AI assistant (DSH’s own conversation works). It probes this machine — OS, DSH version, profile — and installs the pipeline packages, the server and the config.",
-    "setupStepLicence": "When it asks you to sign in, use this link and make sure the account holds an IDEA Ultimate licence:",
+    "setupStepServer": "It installs dsh-lsp-java — a read-only npm package. No JetBrains account, and the index lives outside the workspace, so nothing is written into the repo. Package page:",
     "setupStepRestart": "Quit DSH completely (⌘Q / tray exit), reopen it, and press “Check again”.",
-    "setupLicence": "Licence:",
     "setupCopyGuide": "Copy the install guide (for an AI)",
     "setupGuideCopied": "Copied. Paste it into any AI assistant — it installs and verifies from there.",
     "setupGuideShow": "Didn’t paste? Show the full text",
     "setupGuideFailed": "Could not read the install guide; check the DSH startup log",
-    "setupGuidePrefix": "Following the guide below, install and verify DSH code navigation (the IntelliJ language server) on this machine.",
+    "setupGuidePrefix": "Following the guide below, install and verify DSH code navigation (dsh-lsp-java, a read-only Java language server) on this machine.",
     "setupRecheck": "Check again",
     "setupChecking": "Checking…",
     "setupClose": "Close",
@@ -722,16 +721,15 @@ window.__ModuleLoader__.load({
     "gutterMenuAnnotate": "使用 Git 追溯注解",
     "gutterMenuUnannotate": "关闭 Git 追溯注解",
     "setupTitle": "代码导航未就绪",
-    "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要 JetBrains 语言服务器。按下面三步走一遍即可。",
+    "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要一个 Java 语言服务器（dsh-lsp-java）。按下面三步走一遍即可。",
     "setupStepGuide": "点下面「复制安装引导（给 AI）」，把内容贴给任意 AI 助手（贴进 DSH 的对话也行）——它会探测这台机器的系统、DSH 版本和 profile，装好管道包、服务器和配置。",
-    "setupStepLicence": "它要授权时，从这个入口登录，并确认账号有 IDEA Ultimate 授权：",
+    "setupStepServer": "它装的是 dsh-lsp-java：一个只读的 npm 包，不需要 JetBrains 账号，索引放在工作区之外，不会在仓库里生成文件。包说明：",
     "setupStepRestart": "完全退出 DSH（⌘Q / 托盘退出）再打开，回来点「重新检测」确认。",
-    "setupLicence": "授权入口：",
     "setupCopyGuide": "复制安装引导（给 AI）",
     "setupGuideCopied": "已复制。粘贴给任意 AI 助手即可，它会照着装完并验证。",
     "setupGuideShow": "没粘上？显示全文",
     "setupGuideFailed": "取不到安装引导，请看 DSH 启动日志",
-    "setupGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装并验证 DSH 的代码导航（IntelliJ 语言服务器）。",
+    "setupGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装并验证 DSH 的代码导航（dsh-lsp-java，只读 Java 语言服务器）。",
     "setupRecheck": "重新检测",
     "setupChecking": "检测中…",
     "setupClose": "关闭",
@@ -1049,8 +1047,8 @@ window.__ModuleLoader__.load({
     "dataWindowEnvNoTable": "这个环境里没有这张表",
   }
   const IDE_GUIDES = {
-    "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——也就是 IntelliJ 语言服务器那套。\n> 用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、⌥+单击能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `ls ~/.dsh/lsp-bin` | 同上 |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名。\n\n## 1. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n\n## 2. 取语言服务器（约 390 MB，解开后约 1.2 GB）\n\n按架构选一个包，**只能用 `download.jetbrains.com`**（`download-cdn.jetbrains.com` 的同名路径会 404）：\n\n| 系统 | 包 |\n|---|---|\n| macOS Apple Silicon | `intellij-server-271.2085.0-aarch64.sit` |\n| macOS Intel | `intellij-server-271.2085.0.sit` |\n| Windows x64 | `intellij-server-271.2085.0.win.zip` |\n| Windows ARM64 | `intellij-server-271.2085.0-aarch64.win.zip` |\n\nBase URL：`https://download.jetbrains.com/language-server/intellij-server/271.2085.0/`\n\n```sh\n# macOS：下载并解压到 ~/.dsh/lsp-bin（归档是 zip 格式，用 unzip）\nmkdir -p ~/.dsh/lsp-bin ~/.dsh/lsp-data\ncurl -fL -o /tmp/ij-server.zip \"https://download.jetbrains.com/language-server/intellij-server/271.2085.0/intellij-server-271.2085.0-aarch64.sit\"\nunzip -q -o /tmp/ij-server.zip -d ~/.dsh/lsp-bin\nrm -f /tmp/ij-server.zip\nls ~/.dsh/lsp-bin/*/bin/intellij-server      # 必须能看到这个可执行文件\n```\n\n```powershell\n# Windows\nNew-Item -ItemType Directory -Force \"$env:USERPROFILE\\.dsh\\lsp-bin\",\"$env:USERPROFILE\\.dsh\\lsp-data\" | Out-Null\nInvoke-WebRequest -Uri \"https://download.jetbrains.com/language-server/intellij-server/271.2085.0/intellij-server-271.2085.0.win.zip\" -OutFile \"$env:TEMP\\ij-server.zip\"\nExpand-Archive -Path \"$env:TEMP\\ij-server.zip\" -DestinationPath \"$env:USERPROFILE\\.dsh\\lsp-bin\" -Force\nRemove-Item \"$env:TEMP\\ij-server.zip\"\ndir \"$env:USERPROFILE\\.dsh\\lsp-bin\\*\\bin\\intellij-server.exe\"\n```\n\n- 解出来的目录通常叫 `intellij-server-2027.1`，里面的 `bin/intellij-server`（Windows `.exe`）就是后面要写进配置的路径。\n- 下载中断就重试（服务器支持断点，`curl -C -`）；空间不够（< 2 GB）先告诉用户，别硬装。\n\n## 3. 写 `cordis.patch.yml` 的两行\n\n文件在 `~/.dsh/profiles/<profile>/cordis.patch.yml`，**它是一个顶层 YAML 数组**。把下面这段插到**最前面**\n（文件不存在就新建），把 `<服务器路径>` 换成第 2 步的真实绝对路径：\n\n```yaml\n# 代码导航：IntelliJ Language Server\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <服务器路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - --stdio\n              - --eula=cd82e6cdaf2790f1\n              - --system-path=<$DSH>/lsp-data/intellij-server\n              - --data-sharing=none\n              - --log-level=WARNING\n            maxDocumentBytes: 4000000\n```\n\n- macOS 路径形如 `/Users/<你>/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server`；\n  Windows 用正斜杠或双反斜杠，例如 `C:/Users/<你>/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server.exe`。\n- `--eula=cd82e6cdaf2790f1` 是 EULA 认可标记，**不能删**，删了服务器会拒绝启动。\n- 文件里**已经有 `id: lsp`** 时不要重复插入，改成校正里面的 `command:` 与 `--system-path=` 两行（路径可能来自别的机器）。\n- 改完用 `node -e \"require('js-yaml')\"` 之类校验不方便时，至少确认：缩进是 4 个空格一层、`- insert:` 前面没有别的列表项吃掉它。\n\n## 4. 授权（JetBrains 账号）\n\n服务器要授权才干活；没授权时所有查询都会返回 `-32802: no active JetBrains license`。\n\n```sh\n# macOS\n~/.dsh/lsp-bin/*/bin/intellij-server license status\n~/.dsh/lsp-bin/*/bin/intellij-server license login --browser   # 会在浏览器打开登录页\n```\n\n```powershell\n# Windows\n& \"$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe\" license status\n& \"$env:USERPROFILE\\.dsh\\lsp-bin\\intellij-server-2027.1\\bin\\intellij-server.exe\" license login --browser\n```\n\n- `license status` 输出里出现 `licensed` 才算成功。\n- 需要用户自己在浏览器里登录（有 JetBrains 账号、且账号下有 IDEA Ultimate 授权）。**这一步必须用户配合**，请明确告诉他点了什么。\n- 其它子命令：`login`（不给浏览器参数，命令行贴票据）、`activate`、`trial`、`reset`。\n\n## 5. 重启 DSH（必须完全退出）\n\n授权状态和管道包都在**进程启动时**读，普通关窗不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 6. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；`⌥+单击`（Windows `Alt+单击`）能弹出调用链。\n2. **文件层**（你自己确认）：\n   - `~/.dsh/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `~/.dsh/profiles/$P/cordis.patch.yml` 里有 `id: lsp` 与 `id: lsp-stdio`；\n   - `~/.dsh/lsp-bin/*/bin/intellij-server` 可执行。\n3. **日志**（仍然不对时看这里）：`~/.dsh/logs/dsh-ide-window.log`（插件侧）与 `~/.dsh/lsp-data/intellij-server/log`（服务器侧）。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `pnpm add` 报找不到包 / 403 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，并在报告里说明 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm，store 版本和 DSH 不一致 | 改用第 1 步给的 DSH 自带 pnpm |\n| 下载 404 | 用了 `download-cdn.jetbrains.com` 或架构包名不对 | 回到 `download.jetbrains.com` 并按架构选包 |\n| 解压后找不到 `bin/intellij-server` | `.sit` 其实也是 zip，但有些解压工具有前缀目录 | `ls ~/.dsh/lsp-bin` 看实际层级，路径按真实层级写 |\n| 重启后横幅还在，日志有 `-32601` | 服务器不支持该查询 | 正常降级：插件会改用文本匹配，告诉用户「当前语言服务不支持这项查询」 |\n| 日志有 `-32802` | 没授权 / 授权过期 | 回到第 4 步 `license status|login`，再重启 |\n| 日志有 `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对第 1、3 步用的就是用户正在用的那个 profile |\n| 服务器进程起不来 | `--eula` 丢了、`command:` 路径不对、Windows 上是 `.bat` 没被 shell 调用 | 用绝对路径、`.exe`；先手动跑一次 `intellij-server --version` 看能否启动 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-bin/`、`lsp-data/`、`logs/`，以及用户自己的工作区。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），也不要改用户业务仓库里的代码。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
-    "install": "# 插件安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你把\n> `dsh-ide-window`（DSH 的 IDEA 风格代码工作区插件）装进他的 DSH、或者把它升级/恢复到可用状态。\n> 命令由你执行，解释一句话就够；每一步失败就停下来报告卡在哪一步。\n\n## 0. 先看清这台机器\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| DSH 是否安装 | `ls \"/Applications/DeepSeek Harness.app\"` | `Test-Path \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"` |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 是否已装本插件 | `ls ~/.dsh/profiles/<profile>/node_modules/dsh-ide-window` | 同上 |\n| 已装版本 | `node -p \"require('$HOME/.dsh/profiles/<profile>/node_modules/dsh-ide-window/package.json').version\"`（Windows 换路径） | 同上 |\n\n把结果先一行报给用户，再动手。\n\n## 1. 装（从 npm，推荐）\n\nDSH 的插件装在 profile 里。命令有两种写法，**优先第一种**：\n\n```sh\n# 1a. dsh 命令在 PATH 上时\ndsh plugin --profile desktop add dsh-ide-window\n\n# 1b. 不在 PATH（桌面版通常如此）：用应用自带的 CLI\nELECTRON_RUN_AS_NODE=1 \"/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\" \\\n  \"/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js\" \\\n  plugin --profile desktop add dsh-ide-window\n```\n\n```powershell\n# Windows 对应写法（PowerShell）\n$app = \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"\n$cli = Join-Path (Split-Path $app) \"resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js\"\n$env:ELECTRON_RUN_AS_NODE = '1'\n& $app $cli plugin --profile desktop add dsh-ide-window\n```\n\n- 装完先别重启：先做第 2 步的核对。\n- 用户如果更愿意点界面：让他打开 DSH →「插件」→ 搜索 `dsh-ide-window` → 安装。装完同样走第 2 步。\n\n## 2. 确认它真的挂上了\n\n两处都要看：\n\n```sh\n# (a) profile 的 package.json 里登记了 bundle\nnode -p \"require('$HOME/.dsh/profiles/desktop/package.json').dsh.profile.bundles\"\n# 输出里应有 \"dsh-ide-window\"\n\n# (b) 包本身存在\nls ~/.dsh/profiles/desktop/node_modules/dsh-ide-window/package.json\n```\n\n缺 (a) 时补登记（JSON 数组加一项即可，注意逗号）：\n\n```sh\nnode -e '\nconst fs = require(\"fs\"), p = process.env.HOME + \"/.dsh/profiles/desktop/package.json\"\nconst data = JSON.parse(fs.readFileSync(p, \"utf8\"))\ndata.dsh ??= {}; data.dsh.profile ??= {}; data.dsh.profile.bundles ??= []\nif (!data.dsh.profile.bundles.includes(\"dsh-ide-window\")) data.dsh.profile.bundles.push(\"dsh-ide-window\")\nfs.writeFileSync(p, JSON.stringify(data, null, 2) + \"\\n\")\nconsole.log(data.dsh.profile.bundles)\n'\n```\n\n## 3. 重启并验证\n\n1. 完全退出 DSH（macOS `⌘Q`；Windows 托盘图标 → 退出），重新打开。\n2. 用户按 `⌘2`（Windows `Ctrl+2`）应进入代码工作区：左文件树 + 编辑区；`⌘1` 回对话。\n3. 没反应就对照第 6 节。\n\n## 4. 从仓库装（`link:` 开发版，用户明确要求时才用）\n\n```sh\ngit clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window\n# 然后用第 1 步的命令，把最后的 dsh-ide-window 换成：\n#   link:~/dev/dsh-ide-window        （macOS）\n#   link:C:\\Users\\<你>\\dev\\dsh-ide-window   （Windows）\n```\n\n`link:` 装法不参与版本检查：之后 `git pull` 即可更新，不用重装。\n\n## 5. 升级 / 卸载\n\n- **升级**：`dsh plugin --profile <p> add dsh-ide-window@latest`，或界面里「插件 → 版本 → 检查更新」。升级后重启。\n- **卸载**：`dsh plugin --profile <p> remove dsh-ide-window`，或界面上卸载。卸载不会删代码工作区里用户自己的文件。\n\n## 6. DSH 升级之后（插件突然没了 / 报错）\n\nDSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：\n\n1. 重跑第 1 步（装最新版插件）。\n2. 如果用户之前装过**代码导航（LSP）**：语言服务器本身还在 `~/.dsh/lsp-bin`，但管道包要按新版本重装，并核对 `cordis.patch.yml` 的 `id: lsp` 两行还在——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳。\n3. 重启，按第 3 步验证。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `dsh: command not found` | 桌面版不把 CLI 放进 PATH | 用第 1 步的 `ELECTRON_RUN_AS_NODE` 写法 |\n| `pnpm` 相关报错（`ERR_PNPM_*`） | 用了系统 pnpm，store 版本和 DSH 不一致 | 用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/` 下的 node + pnpm |\n| 装完重启后没有代码工作区入口 | profile 的 `bundles` 没登记 | 按第 2 步补登记 |\n| `⌘2` 进去是空白 / 报错 | 客户端 bundle 是旧缓存 | 应用内 `⌘⇧R` 强刷，或重启 |\n| 界面里「代码导航未就绪」横幅 | 与本插件无关 | 转到 `docs/guides/navigation.md` 那份引导 |\n| 提示 DSH 版本不满足 | 插件要求 DSH ≥ 0.2.2-rc.3 | 先升级 DSH，再重装插件 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh`（`profiles/`、`logs/` 等）与插件仓库目录。\n- **绝不修改 DSH 应用本体**，也不改用户业务仓库的代码；不 `git commit`、不 `npm publish`。\n- 装完用三句话交代：装了什么版本、现在什么状态、还差用户做什么（比如重启）。\n",
+    "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要 JetBrains 账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（例如以前接的是 IntelliJ）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n原来的 IntelliJ 参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）\n和 `command: …/intellij-server` **全部删掉**：留着它们服务器要么起不来，要么仍是 JetBrains\n那套、查询被拒（`-32802`）。旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `-32802` / `no active JetBrains license` | 旧 IntelliJ 配置还在被引用 | 回到情况 B，删掉 IntelliJ 参数与 `intellij-server` 命令，重启 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧机器上 `~/.dsh/lsp-bin/`（IntelliJ 服务器，解开约 1.2 GB）不再被引用，可以删——\n   **删之前先告诉用户**；想回到 IntelliJ 就恢复 `cordis.patch.yml.bak-*` 备份并重装服务器。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
+    "install": "# 插件安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你把\n> `dsh-ide-window`（DSH 的 IDEA 风格代码工作区插件）装进他的 DSH、或者把它升级/恢复到可用状态。\n> 命令由你执行，解释一句话就够；每一步失败就停下来报告卡在哪一步。\n\n## 0. 先看清这台机器\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| DSH 是否安装 | `ls \"/Applications/DeepSeek Harness.app\"` | `Test-Path \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"` |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 是否已装本插件 | `ls ~/.dsh/profiles/<profile>/node_modules/dsh-ide-window` | 同上 |\n| 已装版本 | `node -p \"require('$HOME/.dsh/profiles/<profile>/node_modules/dsh-ide-window/package.json').version\"`（Windows 换路径） | 同上 |\n\n把结果先一行报给用户，再动手。\n\n## 1. 装（从 npm，推荐）\n\nDSH 的插件装在 profile 里。命令有两种写法，**优先第一种**：\n\n```sh\n# 1a. dsh 命令在 PATH 上时\ndsh plugin --profile desktop add dsh-ide-window\n\n# 1b. 不在 PATH（桌面版通常如此）：用应用自带的 CLI\nELECTRON_RUN_AS_NODE=1 \"/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\" \\\n  \"/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js\" \\\n  plugin --profile desktop add dsh-ide-window\n```\n\n```powershell\n# Windows 对应写法（PowerShell）\n$app = \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"\n$cli = Join-Path (Split-Path $app) \"resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js\"\n$env:ELECTRON_RUN_AS_NODE = '1'\n& $app $cli plugin --profile desktop add dsh-ide-window\n```\n\n- 装完先别重启：先做第 2 步的核对。\n- 用户如果更愿意点界面：让他打开 DSH →「插件」→ 搜索 `dsh-ide-window` → 安装。装完同样走第 2 步。\n\n## 2. 确认它真的挂上了\n\n两处都要看：\n\n```sh\n# (a) profile 的 package.json 里登记了 bundle\nnode -p \"require('$HOME/.dsh/profiles/desktop/package.json').dsh.profile.bundles\"\n# 输出里应有 \"dsh-ide-window\"\n\n# (b) 包本身存在\nls ~/.dsh/profiles/desktop/node_modules/dsh-ide-window/package.json\n```\n\n缺 (a) 时补登记（JSON 数组加一项即可，注意逗号）：\n\n```sh\nnode -e '\nconst fs = require(\"fs\"), p = process.env.HOME + \"/.dsh/profiles/desktop/package.json\"\nconst data = JSON.parse(fs.readFileSync(p, \"utf8\"))\ndata.dsh ??= {}; data.dsh.profile ??= {}; data.dsh.profile.bundles ??= []\nif (!data.dsh.profile.bundles.includes(\"dsh-ide-window\")) data.dsh.profile.bundles.push(\"dsh-ide-window\")\nfs.writeFileSync(p, JSON.stringify(data, null, 2) + \"\\n\")\nconsole.log(data.dsh.profile.bundles)\n'\n```\n\n## 3. 重启并验证\n\n1. 完全退出 DSH（macOS `⌘Q`；Windows 托盘图标 → 退出），重新打开。\n2. 用户按 `⌘2`（Windows `Ctrl+2`）应进入代码工作区：左文件树 + 编辑区；`⌘1` 回对话。\n3. 没反应就对照第 6 节。\n\n## 4. 从仓库装（`link:` 开发版，用户明确要求时才用）\n\n```sh\ngit clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window\n# 然后用第 1 步的命令，把最后的 dsh-ide-window 换成：\n#   link:~/dev/dsh-ide-window        （macOS）\n#   link:C:\\Users\\<你>\\dev\\dsh-ide-window   （Windows）\n```\n\n`link:` 装法不参与版本检查：之后 `git pull` 即可更新，不用重装。\n\n## 5. 升级 / 卸载\n\n- **升级**：`dsh plugin --profile <p> add dsh-ide-window@latest`，或界面里「插件 → 版本 → 检查更新」。升级后重启。\n- **卸载**：`dsh plugin --profile <p> remove dsh-ide-window`，或界面上卸载。卸载不会删代码工作区里用户自己的文件。\n\n## 6. DSH 升级之后（插件突然没了 / 报错）\n\nDSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：\n\n1. 重跑第 1 步（装最新版插件）。\n2. 如果用户装了**代码导航（LSP）**：服务器 `dsh-lsp-java` 是独立的 npm 包（不受 DSH 升级影响），但管道包 `@deepseek-ai/dsh-lsp` / `dsh-lsp-stdio` 的版本要跟着新 DSH 重装——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳（索引在 `~/.dsh/lsp-data/dsh-lsp-java`，不用清理）。\n3. 重启，按第 3 步验证。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `dsh: command not found` | 桌面版不把 CLI 放进 PATH | 用第 1 步的 `ELECTRON_RUN_AS_NODE` 写法 |\n| `pnpm` 相关报错（`ERR_PNPM_*`） | 用了系统 pnpm，store 版本和 DSH 不一致 | 用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/` 下的 node + pnpm |\n| 装完重启后没有代码工作区入口 | profile 的 `bundles` 没登记 | 按第 2 步补登记 |\n| `⌘2` 进去是空白 / 报错 | 客户端 bundle 是旧缓存 | 应用内 `⌘⇧R` 强刷，或重启 |\n| 界面里「代码导航未就绪」横幅 | 与本插件无关 | 转到 `docs/guides/navigation.md` 那份引导 |\n| 提示 DSH 版本不满足 | 插件要求 DSH ≥ 0.2.2-rc.3 | 先升级 DSH，再重装插件 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh`（`profiles/`、`logs/` 等）与插件仓库目录。\n- **绝不修改 DSH 应用本体**，也不改用户业务仓库的代码；不 `git commit`、不 `npm publish`。\n- 装完用三句话交代：装了什么版本、现在什么状态、还差用户做什么（比如重启）。\n",
   }
 
 // ---- 00-css.js -----------------------------------------------------------
@@ -9358,29 +9356,6 @@ function IdeCodeView({ tab, tr, store, navigate }) {
   }
 
   /**
-   * Whether one line declares `name` as a method.
-   *
-   * The language server can answer nothing when its project model does not cover
-   * the module that declares the method; a text search for the declaration is
-   * then the only way to land on it, and it must not mistake a call for one.
-   */
-  function ideIsMethodDeclaration(text, name) {
-    if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
-    const trimmed = text.trim()
-    if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
-    const at = text.indexOf(name)
-    if (at < 0) return false
-    // A declaration states a return type right before the name. A bare call
-    // (`fillJobOperatorIfAbsent();`) has nothing but indentation there, and an
-    // assignment or a receiver ends with `=`/`.` instead of a type token.
-    const before = text.slice(0, at).trim()
-    if (before === '') return false
-    // `service.` / `page =` say a call or an assignment, not a return type.
-    if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
-    return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
-  }
-
-  /**
    * Last resort: find a method declaration by text in the workspace.
    *
    * @returns whether a tab was opened.
@@ -9446,10 +9421,9 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     const byOwner = owner === ''
       ? []
       : declarations.filter((match) => String(match?.path ?? '').split('/').pop() === `${owner}.java`)
-    // Without an owner the declaration may be in this file; picking the first
-    // same-named method in the workspace is how a click on an interface method
-    // used to land in an unrelated class.
-    const candidates = byOwner.length === 0 ? inThisFile : [...byOwner, ...inThisFile.filter((match) => !byOwner.includes(match))]
+    // 接收者的声明类型在工作区里没有对应文件（外部依赖）时，候选必须为空，
+    // 让后面的 jar 兜底接手；退回本文件的同名方法只会停在另一个类的方法上。
+    const candidates = ideDeclarationCandidates(owner, byOwner, inThisFile)
     // 同名重载时按**实参个数**挑声明：`generate(a, b, c, d, e)` 必须落到 5 个形参
     // 那条，而不是本文件里第一个同名方法（踩过：落到了外层的 4 参签名上）。
     const open = ideParenIndex(lineText, name)
@@ -9468,6 +9442,73 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     store.setNotice(`\u2192 ${ideBasename(pick.path)}:${pick.line}`)
     return true
   }
+
+/**
+ * Whether one line declares `name` as a method.
+ *
+ * The language server can answer nothing when its project model does not cover
+ * the module that declares the method; a text search for the declaration is
+ * then the only way to land on it, and it must not mistake a call for one.
+ */
+function ideIsMethodDeclaration(text, name) {
+  if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
+  const trimmed = text.trim()
+  if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
+  const at = text.indexOf(name)
+  if (at < 0) return false
+  // A declaration states a return type right before the name. A bare call
+  // (`fillJobOperatorIfAbsent();`) has nothing but indentation there, and an
+  // assignment or a receiver ends with `=`/`.` instead of a type token.
+  const before = text.slice(0, at).trim()
+  if (before === '') return false
+  // `service.` / `page =` say a call or an assignment, not a return type.
+  if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
+  return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
+}
+
+/**
+ * 同名声明里可用作跳转目标的候选。
+ *
+ * `byOwner` 是声明类型对得上的那些（通常就在 `<Owner>.java` 里）；接收者类型来自
+ * 外部依赖时它为空，此时**不能**退回本文件的同名方法——那是另一个类的方法
+ * （踩过：双击 `jstOrderClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，
+ * 于是永远进不了 jar）。只有读不出接收者类型（`owner` 为空）时，本文件才是唯一
+ * 可能的归属。
+ *
+ * @param owner - 接收者的声明类型；读不出来时是空串。
+ * @param byOwner - 按声明类型筛出来的候选。
+ * @param inThisFile - 本文件里的同名声明。
+ * @returns 候选列表，可信度从高到低。
+ */
+function ideDeclarationCandidates(owner, byOwner, inThisFile) {
+  const local = Array.isArray(inThisFile) ? inThisFile : []
+  const owned = Array.isArray(byOwner) ? byOwner : []
+  if (owned.length > 0) return [...owned, ...local.filter((match) => !owned.includes(match))]
+  return owner === '' ? local : []
+}
+
+/**
+ * jar 源码里 `name` 的声明行（0 基），找不到返回 -1。
+ *
+ * jar 里的源码是整份类文件，不能像工作区那样先 grep：先按声明形状认（名字前面有
+ * 返回类型），再要求名字后面紧跟括号，把 `service.upload(` / `upload(` 这类调用点
+ * 挡在外面——否则会停在类里第一个调用上，而不是方法本身。
+ *
+ * @param lines - 源码行。
+ * @param name - 方法名。
+ * @returns 0 基行号；找不到时 -1。
+ */
+function ideJarDeclarationLine(lines, name) {
+  if (!Array.isArray(lines) || typeof name !== 'string' || name === '') return -1
+  for (let index = 0; index < lines.length; index += 1) {
+    const text = typeof lines[index] === 'string' ? lines[index] : ''
+    if (!ideIsMethodDeclaration(text, name)) continue
+    const at = text.indexOf(name)
+    if (!text.slice(at + name.length).trimStart().startsWith('(')) continue
+    return index
+  }
+  return -1
+}
 
 /**
  * 同名重载里挑一条声明。
@@ -9657,6 +9698,8 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       const declared = ideDeclaredType(lines, receiver)
       if (declared !== '') owner = declared
     }
+    // `OrderClient.upload(…)`：接收者本身就是类名，说明是外部依赖的静态调用。
+    if (owner === '' && /^[A-Z]/.test(receiver)) owner = receiver
     if (owner === '' && receiver !== '') {
       // A generic container: the declaration `ArgumentCaptor<T> captor` answers
       // `captor.getValue()`, so look up the variable, not the method.
@@ -9693,9 +9736,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     }
     const fieldName = ideBeanFieldName(name)
     const jarLines = found.text.split('\n')
-    const target = fieldName === undefined ? 0 : jarLines.findIndex((text) => (
-      new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
-    ))
+    // getter 落到字段声明行；普通方法落到方法声明行（调用点不算），都没有就落在文件开头。
+    const target = fieldName === undefined
+      ? ideJarDeclarationLine(jarLines, name)
+      : jarLines.findIndex((text) => (
+        new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
+      ))
     store.openJarSource({
       className: fqn,
       jar: found.jar,
@@ -10461,15 +10507,16 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
           onFocus: (event) => event.target.select(),
         }) : null,
       ]),
-      // 授权链接同样贴着第 2 步，而不是挤在句子里。
+      // 服务器说明同样贴着第 2 步：以前这里是 JetBrains 授权入口，
+      // 现在服务器是一个只读 npm 包，链接给包说明页（用户能看到装的是什么）。
       h('li', { key: 's2' }, [
-        tr('setupStepLicence'),
+        tr('setupStepServer'),
         h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
           key: 'a',
-          href: 'https://account.jetbrains.com/licenses',
+          href: 'https://www.npmjs.com/package/dsh-lsp-java',
           target: '_blank',
           rel: 'noreferrer',
-        }, 'account.jetbrains.com')),
+        }, 'npmjs.com/package/dsh-lsp-java')),
       ]),
       h('li', { key: 's3' }, tr('setupStepRestart')),
     ]),

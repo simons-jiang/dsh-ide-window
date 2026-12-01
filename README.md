@@ -187,43 +187,43 @@ DeepSeek Harness（DSH）的 **IDEA 风格代码工作区**插件：把中央区
 
 DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作区会弹「代码导航未就绪」，浏览、搜索、Git、复制引用不受影响，只是跳转会走文本匹配。
 
-### 支持情况
-
-| 系统 | 服务器包 |
-|---|---|
-| macOS（Apple Silicon） | `intellij-server-271.2085.0-aarch64.sit`（387 MB） |
-| macOS（Intel） | `intellij-server-271.2085.0.sit` |
-| **Windows x64** | `intellij-server-271.2085.0.win.zip`（389 MB，含 `bin\intellij-server.exe`） |
-| **Windows ARM64** | `intellij-server-271.2085.0-aarch64.win.zip` |
-
-下载地址统一是 `https://download.jetbrains.com/language-server/intellij-server/271.2085.0/<包名>`：**必须走 `download.jetbrains.com`**，直接访问 `download-cdn.jetbrains.com` 的同名路径会 404（CDN 只接受签名链接）。
+Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要 JetBrains 账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
 
 ### 把引导交给 AI（推荐）
 
 「代码导航未就绪」页面上有一个按钮：**「复制安装引导（给 AI）」**。点一下，把复制到的内容贴给任意 AI 助手（贴进 DSH 自己的对话也行），它会按这台机器的实际情况做完这些事：
 
-1. 探测系统 / 架构 / DSH 版本 / profile；
-2. 装管道包 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`（版本跟当前 DSH 走）；
-3. 下载并解压语言服务器到 `~/.dsh/lsp-bin`；
-4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio` 两行；
-5. 走授权（`license login --browser`），然后让你完全退出 DSH 重开；
-6. 验证：横幅消失、双击跳转、`⌥+单击` 看调用链。
+1. 探测系统 / 架构 / DSH 版本 / profile / DSH 自带的 Node；
+2. `npm install -g dsh-lsp-java` 装服务器（全局装失败时改用户目录，不动 npm 缓存）；
+3. 装管道包 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`（版本跟当前 DSH 走），可选 `dsh-tool-lsp` 给 agent 的 `lsp` 工具；
+4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio`（已有 IntelliJ 配置就原地覆盖，把 `--eula` / `--system-path` 等旧参数删干净）；
+5. 让你完全退出 DSH 重开；
+6. 验证：横幅消失、双击跳转、`⌥+单击` 看调用链、索引文件落在工作区外。
 
-引导文件本身在 [`docs/guides/navigation.md`](docs/guides/navigation.md)（随 npm 包发布），也可以直接给 AI 一个链接：
+引导文件本身在 [`docs/guides/navigation.md`](docs/guides/navigation.md)（随 npm 包发布、内联进界面），也可以直接给 AI 一个链接：
 <https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/docs/guides/navigation.md>。
 
 ### 它需要什么
 
-- **JetBrains 账号 + IDEA Ultimate 授权**：服务器是 JetBrains 的授权版，没授权时所有查询返回 `-32802`；授权入口见 <https://account.jetbrains.com/licenses>。
-- **约 2 GB 磁盘**：安装包约 390 MB，解开约 1.2 GB；索引缓存在 macOS 是 `~/Library/Caches/JetBrains/IntelliJServer`。
-- **首次索引几分钟**：这段时间跳转可能返回空结果，属正常。
+- **Node.js ≥ 20**：DSH 自带 24.x，配置里用它的绝对路径，不依赖 GUI 的 PATH。
+- **一点磁盘**：索引约 0.8 MB / 1000 个 Java 文件；外部依赖跳转需要 Maven 本地仓库里的 `*-sources.jar`（没装 sources 的依赖查不到，不会反编译）。
+- **不需要授权**：没有 JetBrains 账号、没有 `-32802` 这一档问题。以前装的 IntelliJ 服务器（`~/.dsh/lsp-bin`，约 1.2 GB）可以删掉。
 
 ### 想手动来
 
 <details>
 <summary>展开：四步等价命令（AI 走的就是这些）</summary>
 
-1. **管道包**（版本必须与当前 DSH 一致）：
+1. **服务器**：
+
+   ```sh
+   npm install -g dsh-lsp-java@latest
+   SERVER="$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs"
+   NODE="$HOME/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
+   "$NODE" -v    # 需要 >= 20
+   ```
+
+2. **管道包**（版本必须与当前 DSH 一致）：
 
    ```sh
    cd ~/.dsh/profiles/desktop
@@ -232,17 +232,30 @@ DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作�
 
    pnpm 用 DSH 自带的那份（`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/`），否则会撞上 `ERR_PNPM_UNEXPECTED_STORE`。
 
-2. **服务器**：按上表下载，`unzip` 到 `~/.dsh/lsp-bin/`（Windows 用 `Expand-Archive`），确认 `bin/intellij-server`（Windows `.exe`）存在。
+3. **配置**：profile 里没有 `lsp-stdio` 就在 `cordis.patch.yml` 顶部插两行 `lsp` / `lsp-stdio`；已经有（例如以前接的 IntelliJ）就直接覆盖 `servers.java`：
 
-3. **配置**：在 profile 的 `cordis.patch.yml` 顶部插两行 `lsp` / `lsp-stdio`，`command:` 指向上面那个可执行文件，`args` 里保留 `--eula=cd82e6cdaf2790f1` 与 `--system-path=<…>/.dsh/lsp-data/intellij-server`。
+   ```yaml
+   - id: lsp-stdio
+     config:
+       servers:
+         java:
+           command: <NODE 绝对路径>
+           extensionToLanguage:
+             ".java": java
+           args:
+             - <SERVER 绝对路径>
+             - --stdio
+           initializationOptions:
+             indexDir: <$DSH>/lsp-data/dsh-lsp-java
+           maxDocumentBytes: 4000000
+   ```
 
-4. **授权并重启**：`…/bin/intellij-server license status` → `license login --browser`，然后完全退出 DSH 重开。
-
-想接别的语言：在 `servers` 下再加一项并配 `extensionToLanguage`，插件的点击逻辑与语言无关。
+4. **重启**：完全退出 DSH（`⌘Q` / 托盘退出）再打开。索引应在 `~/.dsh/lsp-data/dsh-lsp-java/`，工作区里不应多出任何文件。
 
 </details>
 
----
+想接别的语言：在 `servers` 下再加一项并配 `extensionToLanguage`，插件的点击逻辑与语言无关。
+
 
 ## 六、故障排查
 
@@ -261,7 +274,7 @@ JSONL 一行一条，含启动信息（平台 + Node 版本）、每条路由失
 |---|---|
 | 找不到「代码工作区」入口 | 完全退出 DSH 再打开；确认 `dsh plugin --profile desktop list` 里有 `dsh-ide-window` |
 | 进入后弹「代码导航未就绪」 | 没装 LSP，按第五节准备；浏览/搜索/Git 不受影响 |
-| 双击跳转提示「文本匹配」 | 同上：LSP 没挂载或未就绪（授权未生效需重启 DSH） |
+| 双击跳转提示「文本匹配」 | 同上：LSP 没挂载或未就绪（改了 profile 的 patch 要完全退出 DSH 才生效） |
 | 依赖 jar 打开提示「该 jar 没有源码」 | 本地仓库里没有 `-sources.jar`；确认 Maven 本地仓库路径（设置里可覆盖） |
 | 右键菜单贴边被裁掉 / 离鼠标很远 | 已修：菜单挂在指针处，放不下时底边贴着指针向上展开；若仍异常请附诊断日志 |
 | 「复制引用回对话」插成了纯文本 | 该文件不在当前会话工作区内，或同名文件无法唯一确认；纯文本引用仍可用 |
@@ -323,7 +336,7 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 ```
 ~/.dsh/profiles/<profile>/   profile 配置（bundles、cordis.patch.yml）
 ~/.dsh/sessions/             会话数据
-~/.dsh/lsp-bin/ ~/.dsh/lsp-data/   语言服务器与索引
+~/.dsh/lsp-data/dsh-lsp-java/      语言服务器索引（`~/.dsh/lsp-bin` 是旧 IntelliJ 服务器，已不再使用）
 ~/.dsh/logs/dsh-ide-window.log     诊断日志
 ```
 
@@ -344,7 +357,7 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 - 左侧导航行可能被折叠进「更多」菜单，此时用左下角按钮进入
 - 引用回对话依赖对话输入框的 DOM（Lexical 编辑器 + `@` 触发菜单）；DSH 升级若改结构会退化为纯文本引用，不会插错文件
 - Windows 未做完整实机回归（平台层、菜单定位、引用插入已按 Windows 规则实现并有单测）
-- **Windows 上的代码导航尚未实机验证**：导航引导里给了 Windows 的下载包、`Expand-Archive`、`.exe` 路径和 `license` 命令（包内容已核对：`bin\intellij-server.exe` + `lsp-router.exe` + JBR），但整套流程还没在 Windows 机器上跑过；失败时把 AI 那一步的输出发出来即可
+- **Windows 上的代码导航尚未实机验证**：服务器换成了跨平台的 Node 包（`dsh-lsp-java`），不存在 `.exe` / 解压 / 授权这些差异，Windows 上只需把 `command` 指向 DSH 的 `node.exe`、`args[0]` 指向 `dsh-lsp-java.mjs`；但整套流程还没在 Windows 机器上跑过，失败时把 AI 那一步的输出发出来即可
 
 ---
 

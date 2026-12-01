@@ -250,15 +250,16 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
           onFocus: (event) => event.target.select(),
         }) : null,
       ]),
-      // 授权链接同样贴着第 2 步，而不是挤在句子里。
+      // 服务器说明同样贴着第 2 步：以前这里是 JetBrains 授权入口，
+      // 现在服务器是一个只读 npm 包，链接给包说明页（用户能看到装的是什么）。
       h('li', { key: 's2' }, [
-        tr('setupStepLicence'),
+        tr('setupStepServer'),
         h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
           key: 'a',
-          href: 'https://account.jetbrains.com/licenses',
+          href: 'https://www.npmjs.com/package/dsh-lsp-java',
           target: '_blank',
           rel: 'noreferrer',
-        }, 'account.jetbrains.com')),
+        }, 'npmjs.com/package/dsh-lsp-java')),
       ]),
       h('li', { key: 's3' }, tr('setupStepRestart')),
     ]),

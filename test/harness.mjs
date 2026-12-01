@@ -1346,6 +1346,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
+      ${grabSource('ideDeclarationCandidates', '30-code.js')}
       ${fallback}
       ${mapperJump}
       ${accessor}
@@ -1415,6 +1416,37 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(pickOf(overloads, arityOfLine, -1)?.line === 95, 'an unreadable arity keeps the first declaration', String(pickOf(overloads, arityOfLine, -1)?.line))
   check(pickOf(overloads, () => 3, 7)?.line === 95, 'a call matching no overload falls back to the first', String(pickOf(overloads, () => 3, 7)?.line))
   check(pickOf([], arityOfLine, 5) === undefined, 'no candidates is not a pick')
+
+
+  // 接收者类型来自外部 jar 时，不能退回本文件的同名方法。踩过 —— 双击
+  // `jstOrderClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，永远进不了 jar。
+  const candidatesOf = new Function(`${grabSource('ideDeclarationCandidates', '30-code.js')}\nreturn ideDeclarationCandidates`)()
+  const ownUpload = { path: 'remote/JushuitanRemoteHelper.java', line: 39 }
+  const jarUpload = { path: 'client/OrderClient.java', line: 12 }
+  check(candidatesOf('OrderClient', [], [ownUpload]).length === 0,
+    'an external owner never falls back to the clicked file', JSON.stringify(candidatesOf('OrderClient', [], [ownUpload])))
+  check(candidatesOf('', [], [ownUpload])[0] === ownUpload,
+    'a bare call without an owner still answers from this file')
+  check(candidatesOf('OrderClient', [jarUpload], [ownUpload])[0] === jarUpload,
+    'the declared type file wins over the clicked file')
+  check(candidatesOf('', [ownUpload], [ownUpload]).length === 1, 'a candidate is never listed twice')
+
+  // jar 源码是整份类文件：落到方法声明行，而不是类里第一个调用点。
+  const jarLineOf = new Function(`${grabSource('ideIsMethodDeclaration', '30-code.js')}\n${grabSource('ideJarDeclarationLine', '30-code.js')}\nreturn ideJarDeclarationLine`)()
+  const jarInterface = [
+    'package com.yibuyun.jushuitan.client;',
+    '',
+    'public interface OrderClient {',
+    '    /** 上传平台订单. */',
+    '    ApiResponse upload(OrderUploadReq request);',
+    '}',
+  ]
+  check(jarLineOf(jarInterface, 'upload') === 4,
+    'the jar source lands on the method declaration', String(jarLineOf(jarInterface, 'upload')))
+  check(jarLineOf(['public class A {', '  void run() { upload(x); }', '  ApiResponse upload(Req r) { }', '}'], 'upload') === 2,
+    'a call inside another method is not the declaration line',
+    String(jarLineOf(['public class A {', '  void run() { upload(x); }', '  ApiResponse upload(Req r) { }', '}'], 'upload')))
+  check(jarLineOf(jarInterface, 'save') === -1, 'an absent method reports no line')
 
   // 形参列表和实参列表都可能跨行：数的时候要从本文件的行往后数，别只看 grep 那一行。
   const wrappedDeclaration = [
@@ -1576,6 +1608,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
+      ${grabSource('ideDeclarationCandidates', '30-code.js')}
       ${fallback}
       ${mapperJump}
       ${implementation}
@@ -3565,19 +3598,29 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(bundleText.includes('setupCopyGuide'), 'the dialog offers the copy-for-AI button')
   check(!bundleText.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
   check(!bundleText.includes('setupStepScript'), 'the old step-by-step command keys are gone')
+  check(bundleText.includes('setupStepServer'), 'the dialog explains the Java server it installs')
+  check(!bundleText.includes('setupStepLicence'), 'the JetBrains licence step is gone from the dialog')
 
   const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
   const en = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8'))
   const parity = Object.keys(zh).filter((key) => !(key in en)).concat(Object.keys(en).filter((key) => !(key in zh)))
   check(parity.length === 0, 'the two locales carry the same keys', parity.slice(0, 4).join(','))
-  for (const key of ['setupStepGuide', 'setupStepLicence', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix']) {
+  for (const key of ['setupStepGuide', 'setupStepServer', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix']) {
     check(typeof zh[key] === 'string' && zh[key] !== '' && typeof en[key] === 'string' && en[key] !== '', `locale key ${key} exists in both`)
   }
   // 序号交给 <ol>，文案里不要再写「第 1 步」，否则会 1. 第 1 步：重复。
-  check(!zh.setupStepGuide.startsWith('第') && !zh.setupStepLicence.startsWith('第') && !zh.setupStepRestart.startsWith('第'),
+  check(!zh.setupStepGuide.startsWith('第') && !zh.setupStepServer.startsWith('第') && !zh.setupStepRestart.startsWith('第'),
     'the list owns the numbering')
   check(zh.setupStepGuide.includes('复制安装引导') && zh.setupStepRestart.includes('退出 DSH'),
     'the steps name the copy button and the restart in order')
+  // 服务器换成 dsh-lsp-java 之后不再需要 JetBrains 账号：弹窗与文案都不能再提。
+  check(!('setupLicence' in zh) && !('setupLicence' in en), 'the old licence-entry key is gone')
+  check(!zh.setupBody.includes('JetBrains') && !en.setupBody.includes('JetBrains'),
+    'the dialog body no longer names JetBrains')
+  check(zh.setupStepServer.includes('dsh-lsp-java') && en.setupStepServer.includes('dsh-lsp-java'),
+    'the second step explains the server that gets installed')
+  check(!zh.setupGuidePrefix.includes('IntelliJ') && !en.setupGuidePrefix.includes('IntelliJ'),
+    'the copied prompt no longer asks for the IntelliJ server')
   for (const key of ['setupStepScript', 'setupCopyAll', 'setupCopying']) {
     check(!(key in zh), `locale key ${key} removed`)
   }

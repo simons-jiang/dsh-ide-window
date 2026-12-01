@@ -989,29 +989,6 @@ function IdeCodeView({ tab, tr, store, navigate }) {
   }
 
   /**
-   * Whether one line declares `name` as a method.
-   *
-   * The language server can answer nothing when its project model does not cover
-   * the module that declares the method; a text search for the declaration is
-   * then the only way to land on it, and it must not mistake a call for one.
-   */
-  function ideIsMethodDeclaration(text, name) {
-    if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
-    const trimmed = text.trim()
-    if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
-    const at = text.indexOf(name)
-    if (at < 0) return false
-    // A declaration states a return type right before the name. A bare call
-    // (`fillJobOperatorIfAbsent();`) has nothing but indentation there, and an
-    // assignment or a receiver ends with `=`/`.` instead of a type token.
-    const before = text.slice(0, at).trim()
-    if (before === '') return false
-    // `service.` / `page =` say a call or an assignment, not a return type.
-    if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
-    return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
-  }
-
-  /**
    * Last resort: find a method declaration by text in the workspace.
    *
    * @returns whether a tab was opened.
@@ -1077,10 +1054,9 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     const byOwner = owner === ''
       ? []
       : declarations.filter((match) => String(match?.path ?? '').split('/').pop() === `${owner}.java`)
-    // Without an owner the declaration may be in this file; picking the first
-    // same-named method in the workspace is how a click on an interface method
-    // used to land in an unrelated class.
-    const candidates = byOwner.length === 0 ? inThisFile : [...byOwner, ...inThisFile.filter((match) => !byOwner.includes(match))]
+    // 接收者的声明类型在工作区里没有对应文件（外部依赖）时，候选必须为空，
+    // 让后面的 jar 兜底接手；退回本文件的同名方法只会停在另一个类的方法上。
+    const candidates = ideDeclarationCandidates(owner, byOwner, inThisFile)
     // 同名重载时按**实参个数**挑声明：`generate(a, b, c, d, e)` 必须落到 5 个形参
     // 那条，而不是本文件里第一个同名方法（踩过：落到了外层的 4 参签名上）。
     const open = ideParenIndex(lineText, name)
@@ -1099,6 +1075,73 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     store.setNotice(`\u2192 ${ideBasename(pick.path)}:${pick.line}`)
     return true
   }
+
+/**
+ * Whether one line declares `name` as a method.
+ *
+ * The language server can answer nothing when its project model does not cover
+ * the module that declares the method; a text search for the declaration is
+ * then the only way to land on it, and it must not mistake a call for one.
+ */
+function ideIsMethodDeclaration(text, name) {
+  if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
+  const trimmed = text.trim()
+  if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
+  const at = text.indexOf(name)
+  if (at < 0) return false
+  // A declaration states a return type right before the name. A bare call
+  // (`fillJobOperatorIfAbsent();`) has nothing but indentation there, and an
+  // assignment or a receiver ends with `=`/`.` instead of a type token.
+  const before = text.slice(0, at).trim()
+  if (before === '') return false
+  // `service.` / `page =` say a call or an assignment, not a return type.
+  if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
+  return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
+}
+
+/**
+ * 同名声明里可用作跳转目标的候选。
+ *
+ * `byOwner` 是声明类型对得上的那些（通常就在 `<Owner>.java` 里）；接收者类型来自
+ * 外部依赖时它为空，此时**不能**退回本文件的同名方法——那是另一个类的方法
+ * （踩过：双击 `jstOrderClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，
+ * 于是永远进不了 jar）。只有读不出接收者类型（`owner` 为空）时，本文件才是唯一
+ * 可能的归属。
+ *
+ * @param owner - 接收者的声明类型；读不出来时是空串。
+ * @param byOwner - 按声明类型筛出来的候选。
+ * @param inThisFile - 本文件里的同名声明。
+ * @returns 候选列表，可信度从高到低。
+ */
+function ideDeclarationCandidates(owner, byOwner, inThisFile) {
+  const local = Array.isArray(inThisFile) ? inThisFile : []
+  const owned = Array.isArray(byOwner) ? byOwner : []
+  if (owned.length > 0) return [...owned, ...local.filter((match) => !owned.includes(match))]
+  return owner === '' ? local : []
+}
+
+/**
+ * jar 源码里 `name` 的声明行（0 基），找不到返回 -1。
+ *
+ * jar 里的源码是整份类文件，不能像工作区那样先 grep：先按声明形状认（名字前面有
+ * 返回类型），再要求名字后面紧跟括号，把 `service.upload(` / `upload(` 这类调用点
+ * 挡在外面——否则会停在类里第一个调用上，而不是方法本身。
+ *
+ * @param lines - 源码行。
+ * @param name - 方法名。
+ * @returns 0 基行号；找不到时 -1。
+ */
+function ideJarDeclarationLine(lines, name) {
+  if (!Array.isArray(lines) || typeof name !== 'string' || name === '') return -1
+  for (let index = 0; index < lines.length; index += 1) {
+    const text = typeof lines[index] === 'string' ? lines[index] : ''
+    if (!ideIsMethodDeclaration(text, name)) continue
+    const at = text.indexOf(name)
+    if (!text.slice(at + name.length).trimStart().startsWith('(')) continue
+    return index
+  }
+  return -1
+}
 
 /**
  * 同名重载里挑一条声明。
@@ -1288,6 +1331,8 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       const declared = ideDeclaredType(lines, receiver)
       if (declared !== '') owner = declared
     }
+    // `OrderClient.upload(…)`：接收者本身就是类名，说明是外部依赖的静态调用。
+    if (owner === '' && /^[A-Z]/.test(receiver)) owner = receiver
     if (owner === '' && receiver !== '') {
       // A generic container: the declaration `ArgumentCaptor<T> captor` answers
       // `captor.getValue()`, so look up the variable, not the method.
@@ -1324,9 +1369,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     }
     const fieldName = ideBeanFieldName(name)
     const jarLines = found.text.split('\n')
-    const target = fieldName === undefined ? 0 : jarLines.findIndex((text) => (
-      new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
-    ))
+    // getter 落到字段声明行；普通方法落到方法声明行（调用点不算），都没有就落在文件开头。
+    const target = fieldName === undefined
+      ? ideJarDeclarationLine(jarLines, name)
+      : jarLines.findIndex((text) => (
+        new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
+      ))
     store.openJarSource({
       className: fqn,
       jar: found.jar,

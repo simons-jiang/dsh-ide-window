@@ -94,7 +94,7 @@ git clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window
 DSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：
 
 1. 重跑第 1 步（装最新版插件）。
-2. 如果用户之前装过**代码导航（LSP）**：语言服务器本身还在 `~/.dsh/lsp-bin`，但管道包要按新版本重装，并核对 `cordis.patch.yml` 的 `id: lsp` 两行还在——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳。
+2. 如果用户装了**代码导航（LSP）**：服务器 `dsh-lsp-java` 是独立的 npm 包（不受 DSH 升级影响），但管道包 `@deepseek-ai/dsh-lsp` / `dsh-lsp-stdio` 的版本要跟着新 DSH 重装——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳（索引在 `~/.dsh/lsp-data/dsh-lsp-java`，不用清理）。
 3. 重启，按第 3 步验证。
 
 ## 7. 失败对照
