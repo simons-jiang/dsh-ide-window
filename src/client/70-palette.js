@@ -28,6 +28,15 @@ const IDE_PALETTE_SYMBOL = 60
 const IDE_PALETTE_TEXT = 60
 
 /**
+ * 组词刚结束多久内的回车仍算输入法的（毫秒）。
+ *
+ * 有些输入法（Windows 的搜狗、部分 macOS 输入法）先发 `compositionend`、再发
+ * 那次 `keydown`，此时 `isComposing` 已经是 false；不给一小段宽限期的话，用户
+ * 按回车把拼音上屏，弹窗就顺手打开了当前选中的结果。
+ */
+const IDE_PALETTE_IME_SETTLE_MS = 80
+
+/**
  * Source suffixes the class and symbol views search.
  *
  * Deliberately the languages this plugin highlights, minus data/document
@@ -361,6 +370,10 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [busy, setBusy] = useState(false)
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef(null)
+  // 输入法状态：组词期间的回车只属于输入法（用来提交拼音），不能当成「打开选中
+  // 结果」；否则用户一按中英切换，弹窗就被这条结果顶掉了。
+  const composingRef = useRef(false)
+  const composedAtRef = useRef(0)
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -516,7 +529,17 @@ function IdePalette({ store, tr, actions, onClose }) {
           setQuery(event.target.value)
           setCursor(0)
         },
+        onCompositionStart: () => {
+          composingRef.current = true
+        },
+        onCompositionEnd: () => {
+          composingRef.current = false
+          composedAtRef.current = Date.now()
+        },
         onKeyDown: (event) => {
+          // 组词期间整个键盘都属于输入法：方向键在候选窗里挑字，回车把拼音上屏。
+          // 弹窗这边一个都不能抢，否则挑字时列表跟着动、上屏时直接跳走。
+          if (composingRef.current === true || event.nativeEvent?.isComposing === true || event.keyCode === 229) return
           if (event.key === 'Tab') {
             event.preventDefault()
             const index = IDE_PALETTE_CATEGORIES.indexOf(category)
@@ -536,6 +559,9 @@ function IdePalette({ store, tr, actions, onClose }) {
             return
           }
           if (event.key === 'Enter') {
+            // 组词刚结束的那一拍也可能是输入法在用回车（有的输入法先发
+            // compositionend 再发 keydown），别把它当成「打开这一条」。
+            if (Date.now() - composedAtRef.current < IDE_PALETTE_IME_SETTLE_MS) return
             event.preventDefault()
             const entry = entries[active]
             if (entry !== undefined) runEntry(entry)
