@@ -25,6 +25,17 @@ const IDE_PANEL_ID = 'dsh-ide-window:code'
 /** Preference key (panel geometry and view options). */
 const IDE_PREFS_KEY = 'dsh-ide-window:v1'
 
+/**
+ * 悬浮卡最多渲染多少行（设置里可改）。
+ *
+ * 早先是硬编码的：先 200、后来 1200、4000。行数大一点能看到更久的历史，但每一
+ * 行都要折 Markdown、挂图标，4000 行以上在长会话里开始掉帧，所以给个默认值 +
+ * 上下界，让人按自己的机器调。
+ */
+const IDE_FLOAT_ROW_LIMIT_DEFAULT = 2000
+const IDE_FLOAT_ROW_LIMIT_MIN = 200
+const IDE_FLOAT_ROW_LIMIT_MAX = 20000
+
 /** Lines kept in one editor tab before the file counts as too large. */
 const IDE_MAX_LINES = 6000
 
@@ -868,6 +879,8 @@ function ideCreateStore(refs) {
     floatDetached: prefs.floatDetached === true,
     // 跟随当前会话（默认）：关掉后，DSH 里切会话不再带动卡片，只能在卡片里手动切。
     floatFollow: prefs.floatFollow !== false,
+    // 卡片最多画多少行（设置里可改；越界值在读入时就夹回范围）。
+    floatRowLimit: ideClamp(Number(prefs.floatRowLimit) || IDE_FLOAT_ROW_LIMIT_DEFAULT, IDE_FLOAT_ROW_LIMIT_MIN, IDE_FLOAT_ROW_LIMIT_MAX),
     // 不跟随时卡片自己钉住的会话（只本次进程有效，重启回到当前会话）。
     floatSessionId: null,
     floatClosed: false,
@@ -1403,6 +1416,20 @@ function ideCreateStore(refs) {
     if (state.floatEvents === next) return
     ideWritePrefs({ floatEvents: next })
     patch({ floatEvents: next })
+  }
+
+  /**
+   * 悬浮卡的行数上限（持久化，默认 2000）。
+   *
+   * 不是数字就回默认值；超出上下界夹回边界，免得有人填 10 让卡片只剩几行、
+   * 或者填十万把页面拖死。
+   */
+  function setFloatRowLimit(floatRowLimit) {
+    const parsed = Number(floatRowLimit)
+    const next = ideClamp(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : IDE_FLOAT_ROW_LIMIT_DEFAULT, IDE_FLOAT_ROW_LIMIT_MIN, IDE_FLOAT_ROW_LIMIT_MAX)
+    if (state.floatRowLimit === next) return
+    ideWritePrefs({ floatRowLimit: next })
+    patch({ floatRowLimit: next })
   }
 
   function setFloatEnabled(floatEnabled) {
@@ -2114,6 +2141,7 @@ function ideCreateStore(refs) {
     setFloatFollow,
     setFloatSessionId,
     setFloatEvents,
+    setFloatRowLimit,
     setFloatDetached,
     setFloatClosed,
     setFloatInsert,

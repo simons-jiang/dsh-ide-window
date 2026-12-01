@@ -17,8 +17,6 @@
 // everything but the last few rows off a long turn; the card scrolls, so the
 // whole tail of the log is worth keeping.
 const IDE_FLOAT_MESSAGES = 200
-/** 往回翻历史时卡片最多渲染这么多行（再多就该去对话里看了）。 */
-const IDE_FLOAT_MESSAGES_MAX = 1200
 /** 上拉回弹：到阈值自动加载更早一页（像素）。 */
 const IDE_FLOAT_PULL_TRIGGER = 64
 /** 回弹最多拉这么高，再多也没有意义。 */
@@ -1368,6 +1366,20 @@ function ideFloatSuggestScroll(listBox, rowBox) {
   return 0
 }
 
+/**
+ * 卡片实际能画的行。
+ *
+ * 超过上限只留最近 `max` 行，并**说明这是被卡片自己截断的**：真到会话开头说
+ * 「没有更早的消息」，被自己截断说「只保留最近 N 行」——两句话不能混用，混了
+ * 就是「明明还有历史却说没有」。
+ *
+ * @returns `{ rows, capped }`；`capped` 为 true 时 `rows` 已经是尾部切片。
+ */
+function ideFloatTranscriptWindow(rows, max = IDE_FLOAT_ROW_LIMIT_DEFAULT) {
+  const capped = rows.length > max
+  return { rows: capped ? rows.slice(-max) : rows, capped }
+}
+
 /** Which step kind a Tool belongs to; drives the 「执行了命令」 wording. */
 function ideFloatStepKind(name) {
   const tool = String(name ?? '')
@@ -2397,6 +2409,8 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   const olderAvailableRef = useRef(false)
   // 当前窗口折出来的总行数（含被 rowLimit 截掉的部分）。
   const transcriptTotalRef = useRef(0)
+  // 窗口本身是否已经超过卡片上限（超过才说「只保留最近 N 行」）。
+  const transcriptCappedRef = useRef(false)
   // 回调 ref 挂上的手势清理函数（节点卸载或重新渲染时先解绑）。
   const gestureCleanupRef = useRef(null)
   const [olderBusy, setOlderBusy] = useState(false)
@@ -2607,7 +2621,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       // 上限截掉了更早的行：先把它放出来，绝不在这时候说「已经到开头」。
       olderRef.current.height = taller()
       olderRef.current.top = element === null || element === undefined ? 0 : element.scrollTop
-      setRowLimit(Math.min(transcriptTotalRef.current, IDE_FLOAT_MESSAGES_MAX))
+      setRowLimit(Math.min(transcriptTotalRef.current, rowCap))
       olderRef.current.pending = true
       return
     }
@@ -2621,7 +2635,11 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     }
     if (step === 'start' || step === 'none') {
       // 没得加载了就直说，并把人引到会话框——卡片不是阅读器，细节去对话看。
-      setStartHint(tr('floatStartReached'))
+      // 但要说清是「到会话开头了」还是「卡片自己的上限截断了」：后者更早的行
+      // 仍然在会话里，只是卡片不画。
+      setStartHint(transcriptCappedRef.current
+        ? tr('floatStartCapped', { count: rowCap })
+        : tr('floatStartReached'))
       globalThis.setTimeout(() => setStartHint(''), 2600)
       return
     }
@@ -2633,7 +2651,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     try {
       await session.loadOlder()
       // 窗口补进来了，但卡片只画最后 N 行；放宽上限，让补进来的行真的出现。
-      setRowLimit((current) => Math.min(current + IDE_FLOAT_MESSAGES, IDE_FLOAT_MESSAGES * 10))
+      setRowLimit((current) => Math.min(current + IDE_FLOAT_MESSAGES, rowCap))
       olderRef.current.pending = true
       olderRef.current.reveal = reveal
     } catch (error) {
@@ -2710,6 +2728,8 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   const follow = state.floatFollow !== false
   const open = state.floatOpen === true && state.floatEnabled !== false && state.floatClosed !== true
   const collapsed = state.floatCollapsed === true
+  // 行数上限来自设置（默认 2000，存储层已经夹过范围）。
+  const rowCap = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
 
   // Retain the Session on screen: the face owns the prompt call and the log
   // window, so nothing here needs the composer's DOM.
@@ -2751,15 +2771,20 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       const raw = snapshot?.entries
       // The transcript drops Tool calls; the progress line needs them.
       rawEntries.current = Array.isArray(raw) ? raw : []
-      // 一次折出全部行，再按上限截断：这样才能判断「截掉的那些是不是比窗口还早」。
-      const all = ideFloatTranscript(raw)
-      transcriptTotalRef.current = all.length
-      setEntries(all.length > rowLimit ? all.slice(-rowLimit) : all)
+      // 一次折出全部行，再按卡片上限截断。**总数必须是截断前的真实行数**：早先
+      // 这里用的 `ideFloatTranscript` 默认只给 200 行，总数跟着被写成 200，
+      // 「总数 > rowLimit」永远不成立——上拉到顶只会说「没有可加载的消息」，
+      // 其实卡片自己手里还有更早的行没画出来。
+      const all = ideFloatTranscript(raw, Number.MAX_SAFE_INTEGER)
+      const kept = ideFloatTranscriptWindow(all, rowCap)
+      transcriptCappedRef.current = kept.capped
+      transcriptTotalRef.current = kept.rows.length
+      setEntries(kept.rows.length > rowLimit ? kept.rows.slice(-rowLimit) : kept.rows)
       setOlderAvailable(snapshot?.hasMore === true)
     }
     read()
     return source.subscribe(read)
-  }, [binding, rowLimit])
+  }, [binding, rowLimit, rowCap])
 
   // The session directory, for the switcher in the header. The Workspace snapshot
   // carries the archive set, which is what keeps archived conversations out.

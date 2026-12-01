@@ -2242,6 +2242,17 @@ function floatTranscriptSource() {
   check(suggestScroll(popupBox, { top: 60, bottom: 94 }) === -40, 'a row above the top scrolls back up', String(suggestScroll(popupBox, { top: 60, bottom: 94 })))
   check(suggestScroll(null, { top: 1, bottom: 2 }) === 0 && suggestScroll(popupBox, null) === 0, 'a missing node is not an error', String(suggestScroll(null, { top: 1, bottom: 2 })))
 
+  // 卡片自己的上限：正好到界不算截断，多一行才截断并留下最新那批。这句话决定
+  // 提示是「到会话开头了」还是「只保留最近 N 行」——混用就会「明明还有历史却说没有」。
+  const transcriptWindow = new Function(`${grabSource('IDE_FLOAT_ROW_LIMIT_DEFAULT', '10-core.js')}\n${grabSource('ideFloatTranscriptWindow', '74-float.js')}\nreturn ideFloatTranscriptWindow`)()
+  const atCap = Array.from({ length: 2000 }, (_, index) => ({ key: `r${index}` }))
+  const exact = transcriptWindow(atCap)
+  check(exact.capped === false && exact.rows.length === 2000, 'a transcript exactly at the default cap is not truncated', `${String(exact.rows.length)}:${String(exact.capped)}`)
+  const over = transcriptWindow([...atCap, { key: 'extra' }])
+  check(over.capped === true && over.rows.length === 2000 && over.rows[1999].key === 'extra', 'one row past the cap keeps the newest 2000 and reports the cut', `${String(over.rows.length)}:${over.rows[1999].key}`)
+  const raised = transcriptWindow([...atCap, { key: 'extra' }], 3000)
+  check(raised.capped === false && raised.rows.length === 2001, 'a raised limit keeps every row', `${String(raised.rows.length)}:${String(raised.capped)}`)
+
   // The progress line reads the current turn's Tool calls, not the whole log.
   const activityOf = new Function(`${grabSource('IDE_FLOAT_ACTIVITY', '74-float.js')}\n${grabSource('ideFloatCallDetail', '74-float.js')}\n${grabSource('ideFloatActivityOf', '74-float.js')}\nreturn ideFloatActivityOf`)()
   const turnLog = [
@@ -3452,9 +3463,22 @@ sandbox.innerWidth = 1440
   check(store.getState().floatFollow === true && store.getState().floatSessionId === null,
     'turning following back on clears the pin', JSON.stringify({ follow: store.getState().floatFollow, pinned: store.getState().floatSessionId }))
 
+  // 行数上限：设置项，默认 2000，越界夹回范围、非数字回默认。
+  check(store.getState().floatRowLimit === 2000, 'the row limit starts at 2000', String(store.getState().floatRowLimit))
+  store.setFloatRowLimit(500)
+  check(store.getState().floatRowLimit === 500, 'a typed limit is kept', String(store.getState().floatRowLimit))
+  store.setFloatRowLimit(10)
+  check(store.getState().floatRowLimit === 200, 'a limit below the floor is clamped up', String(store.getState().floatRowLimit))
+  store.setFloatRowLimit(999999)
+  check(store.getState().floatRowLimit === 20000, 'a limit above the ceiling is clamped down', String(store.getState().floatRowLimit))
+  store.setFloatRowLimit('abc')
+  check(store.getState().floatRowLimit === 2000, 'a non-numeric limit falls back to the default', String(store.getState().floatRowLimit))
+  store.setFloatRowLimit(2000)
+
   const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   check(bundleText.includes('settingsFloatGroup') && bundleText.includes('settingsFloatFollow'),
     'the settings page ships the card group and the follow switch')
+  check(bundleText.includes('settingsFloatRows'), 'the settings page ships the row limit field')
   check(bundleText.includes('floatPinnedHint'), 'the card menu explains why it is not following DSH')
 }
 

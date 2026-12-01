@@ -178,6 +178,7 @@ function IdeWorkspaceSettingsSection(props) {
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
   const floatWidth = Number.isFinite(state.floatDefaultWidth) ? state.floatDefaultWidth : IDE_FLOAT_DEFAULT_WIDTH
   const floatHeight = Number.isFinite(state.floatDefaultHeight) ? state.floatDefaultHeight : IDE_FLOAT_DEFAULT_HEIGHT
+  const floatRows = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
   const floatSizeStepper = (key, label, value, min, max, fallback, set) => h('div', { key, className: 'iw-gesture-row' }, [
     h('span', { key: 'l', className: 'iw-gesture-label' }, label),
     h('span', { key: 's', className: 'iw-gesture-right' }, [
@@ -341,6 +342,32 @@ function IdeWorkspaceSettingsSection(props) {
             title: tr('settingsFloatEventsHint'),
             onClick: () => store.setFloatEvents(state.floatEvents !== true),
           }, state.floatEvents === true ? tr('settingsOn') : tr('settingsOff')),
+        ]),
+        // 行数上限：卡片最多画多少行。数字输入，回车或失焦生效（填的值会被夹回范围，
+        // 夹完把输入框改回真实生效值，免得显示和实际不一致）。
+        h('div', { key: 'floatrows', className: 'iw-settings-maven' }, [
+          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatRows')),
+            h('input', {
+              key: 'i',
+              className: 'iw-settings-input',
+              type: 'number',
+              min: IDE_FLOAT_ROW_LIMIT_MIN,
+              max: IDE_FLOAT_ROW_LIMIT_MAX,
+              step: 100,
+              defaultValue: String(floatRows),
+              title: tr('settingsFloatRowsHint'),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              },
+              onBlur: (event) => {
+                store.setFloatRowLimit(event.target.value)
+                const applied = store.getState().floatRowLimit
+                if (Number.isFinite(applied)) event.target.value = String(applied)
+              },
+            }),
+          ]),
+          h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsFloatRowsHint')),
         ]),
         h('div', { key: 'floatsize', className: 'iw-settings-item' }, [
           h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatSize')),
