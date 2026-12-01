@@ -2233,6 +2233,15 @@ function floatTranscriptSource() {
   check(slashItems(slashCatalog, [], '压缩', trSlash).length === 1, 'filtering matches the localized label too', String(slashItems(slashCatalog, [], '压缩', trSlash).length))
   check(slashItems([], [], '', trSlash).map((item) => item.id).join(',') === 'file,model', 'a command missing from the catalog is not offered', JSON.stringify(slashItems([], [], '', trSlash).map((item) => item.id)))
 
+  // Arrow keys must drag the popup with them: a highlighted row that scrolled
+  // out of the box leaves the user unable to see what Enter would pick.
+  const suggestScroll = new Function(`${grabSource('ideFloatSuggestScroll', '74-float.js')}\nreturn ideFloatSuggestScroll`)()
+  const popupBox = { top: 100, bottom: 340 }
+  check(suggestScroll(popupBox, { top: 120, bottom: 154 }) === 0, 'a row inside the popup needs no scroll', String(suggestScroll(popupBox, { top: 120, bottom: 154 })))
+  check(suggestScroll(popupBox, { top: 320, bottom: 354 }) === 14, 'a row past the bottom scrolls by exactly the overshoot', String(suggestScroll(popupBox, { top: 320, bottom: 354 })))
+  check(suggestScroll(popupBox, { top: 60, bottom: 94 }) === -40, 'a row above the top scrolls back up', String(suggestScroll(popupBox, { top: 60, bottom: 94 })))
+  check(suggestScroll(null, { top: 1, bottom: 2 }) === 0 && suggestScroll(popupBox, null) === 0, 'a missing node is not an error', String(suggestScroll(null, { top: 1, bottom: 2 })))
+
   // The progress line reads the current turn's Tool calls, not the whole log.
   const activityOf = new Function(`${grabSource('IDE_FLOAT_ACTIVITY', '74-float.js')}\n${grabSource('ideFloatCallDetail', '74-float.js')}\n${grabSource('ideFloatActivityOf', '74-float.js')}\nreturn ideFloatActivityOf`)()
   const turnLog = [

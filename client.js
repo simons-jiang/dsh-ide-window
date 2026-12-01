@@ -17135,6 +17135,22 @@ function ideFloatSectionKey(section) {
   return ''
 }
 
+/**
+ * 键盘选中项要替列表滚动多少像素。
+ *
+ * `/` 和 `@` 的列表有 max-height 和 overflow，方向键把光标移到底部看不见的行
+ * 上时，选中高亮会一起滑出可视区——用户就看不到回车到底会执行哪一条。这里只
+ * 在真的越界时给位移，两边界内返回 0，免得每按一次键都把列表抖一下。
+ *
+ * @returns 正数向下滚、负数向上滚；不需要滚动时是 0。
+ */
+function ideFloatSuggestScroll(listBox, rowBox) {
+  if (listBox === null || listBox === undefined || rowBox === null || rowBox === undefined) return 0
+  if (rowBox.top < listBox.top) return rowBox.top - listBox.top
+  if (rowBox.bottom > listBox.bottom) return rowBox.bottom - listBox.bottom
+  return 0
+}
+
 /** Which step kind a Tool belongs to; drives the 「执行了命令」 wording. */
 function ideFloatStepKind(name) {
   const tool = String(name ?? '')
@@ -18233,6 +18249,10 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
   const composedAtRef = useRef(0)
   const dragRef = useRef(null)
   const menuRef = useRef(null)
+  // 弹出列表和「方向键现在停在哪一行」：列表自己会滚，没这两个引用就没法让
+  // 选中行跟着滚进可视区。
+  const suggestListRef = useRef(null)
+  const suggestRowRef = useRef(null)
 
   // Resolve every referenced image once; failures stay as a placeholder.
   useEffect(() => {
@@ -18624,6 +18644,22 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       maxHeight: Math.round(Math.min(320, Math.max(140, rect.top - 16))),
     })
   }, [suggest, menu])
+
+  // 方向键把选中项往下移时，列表得跟着滚：`@` / `/` 一长，高亮就滑出 max-height
+  // 之外，用户看不到「回车会执行哪一条」。只滚到刚好露出来，不居中也整屏跳。
+  useEffect(() => {
+    const list = suggestListRef.current
+    const row = suggestRowRef.current
+    if (list === null || row === null) return
+    // 回到第一项就是回到列表开头：顺手归零，否则上一轮滚过的距离会把首个分组
+    // 标题（文件 / 指令 / 技能）留在可视区外。
+    if (suggest !== null && suggest.index === 0) {
+      list.scrollTop = 0
+      return
+    }
+    const delta = ideFloatSuggestScroll(list.getBoundingClientRect(), row.getBoundingClientRect())
+    if (delta !== 0) list.scrollTop += delta
+  }, [suggest])
 
   // Menus are positioned from their trigger every time one opens: the card is
   // resizable and the chips sit at its bottom, so a static offset drifts.
@@ -19849,6 +19885,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
           key: 'suggest',
           className: 'iw-float-suggest',
           role: 'listbox',
+          ref: suggestListRef,
           style: suggestPos === null ? undefined : { position: 'fixed', left: `${suggestPos.left}px`, width: `${suggestPos.width}px`, bottom: `${suggestPos.bottom}px`, maxHeight: `${suggestPos.maxHeight}px` },
         },
           suggest.items.map((item, index) => {
@@ -19864,6 +19901,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
                 role: 'option',
                 'aria-selected': index === suggest.index,
                 className: `iw-float-suggest-item${index === suggest.index ? ' on' : ''}`,
+                ref: index === suggest.index ? suggestRowRef : null,
                 onMouseDown: (event) => { event.preventDefault(); pickSuggest(item) },
               }, [
                 h('span', { key: 'i', className: 'iw-float-suggest-icon' }, h(IdeMenuGlyph, { kind: item.icon ?? 'file', size: 14 })),
