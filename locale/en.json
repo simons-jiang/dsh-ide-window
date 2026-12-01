@@ -265,6 +265,8 @@
   "settingsMavenRepoManual": "from settings",
   "settingsMavenRepoDetecting": "Detecting the repository…",
   "settingsMavenRepoMissingDir": "directory not found",
+  "settingsJarBudget": "Jar source scan limit",
+  "settingsJarBudgetHint": "How many -sources.jar files one lookup may scan (default 3000, max 20000); raise it when a huge local repository keeps the sources of a dependency far down the list, at the cost of time",
   "treeLocate": "Locate the open file",
   "gestureAltWin": "Alt+Click",
   "paletteActionDiagnostics": "Copy diagnostics",

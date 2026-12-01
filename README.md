@@ -187,6 +187,8 @@ DeepSeek Harness（DSH）的 **IDEA 风格代码工作区**插件：把中央区
 
 DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作区会弹「代码导航未就绪」，浏览、搜索、Git、复制引用不受影响，只是跳转会走文本匹配。
 
+依赖源码（双击进 jar）读取的是本地 Maven 仓库里的 `-sources.jar`：设置 →「代码工作区」里有「Maven 本地仓库」和「jar 源码扫描上限」（默认 3000）两项，扫不完时调大上限即可。
+
 Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要 JetBrains 账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
 
 ### 把引导交给 AI（推荐）

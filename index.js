@@ -320,8 +320,23 @@ function listSourcesJars(repository) {
   return jars.map((jar) => jar.path)
 }
 
-/** How many `-sources.jar` files one lookup may open before giving up. */
-const SOURCE_JAR_BUDGET = 4000
+/** How many `-sources.jar` files one lookup may open when the browser sends none. */
+const SOURCE_JAR_BUDGET_DEFAULT = 3000
+/** Hard ceiling for the per-request budget (the setting is bounded too). */
+const SOURCE_JAR_BUDGET_MAX = 20000
+
+/**
+ * The scan budget a jar look-up should use.
+ *
+ * It is a plugin setting now (`jar 源码扫描上限`, default 3000): a machine with a
+ * huge local repository may raise it to reach older dependencies, at the cost
+ * of time. Anything unusable falls back to the default instead of failing.
+ */
+export function jarBudgetOf(payload) {
+  const raw = Number(payload?.budget)
+  if (!Number.isFinite(raw) || raw <= 0) return SOURCE_JAR_BUDGET_DEFAULT
+  return Math.min(Math.round(raw), SOURCE_JAR_BUDGET_MAX)
+}
 
 /**
  * Find and read a class source out of the Maven `-sources.jar` files.
@@ -350,10 +365,10 @@ function jarSource(payload) {
     jarLookups.delete(cacheKey)
   }
   const jars = listSourcesJars(repository)
-  // 预算曾经是 600：本机 1932 个 sources jar，扫完全部实测约 150ms，而真实依赖的
-  // 源码经常排在 600 之后（`BaseRepository` 在第 700 个），于是「该 jar 没有源码」
-  // 把能读的源码挡在外面。上限保留一个，只为挡住异常巨大的本地仓库。
-  const budget = Math.min(jars.length, SOURCE_JAR_BUDGET)
+  // 预算来自插件设置（默认 3000）：本机 1932 个 sources jar，扫完全部实测约 150ms。
+  // 早先写死 600，真实依赖的源码常排在更后面（`BaseRepository` 在第 700 个），于是
+  // 「该 jar 没有源码」把能读的源码挡在外面；调大上限，代价只是慢一点。
+  const budget = Math.min(jars.length, jarBudgetOf(payload))
   for (let index = 0; index < budget; index += 1) {
     const file = jars[index]
     const entry = readZipIndex(file, entryPath)

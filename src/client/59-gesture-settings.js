@@ -295,6 +295,31 @@ function IdeWorkspaceSettingsSection(props) {
           ]),
           mavenRowHint(tr, state),
         ]),
+        // 依赖源码扫描上限：数字输入，回车或失焦生效（值会被夹回范围再写回输入框）。
+        h('div', { key: 'jarbudget', className: 'iw-settings-maven' }, [
+          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsJarBudget')),
+            h('input', {
+              key: 'i',
+              className: 'iw-settings-input',
+              type: 'number',
+              min: IDE_JAR_BUDGET_MIN,
+              max: IDE_JAR_BUDGET_MAX,
+              step: 100,
+              defaultValue: String(state.jarBudget),
+              title: tr('settingsJarBudgetHint'),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              },
+              onBlur: (event) => {
+                store.setJarBudget(event.target.value)
+                const applied = store.getState().jarBudget
+                if (Number.isFinite(applied)) event.target.value = String(applied)
+              },
+            }),
+          ]),
+          h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsJarBudgetHint')),
+        ]),
         // 悬浮卡自己的那一组：启用、跟随、脱离、详细过程、默认大小，跟其它设置分开。
         h('div', { key: 'floatgroup', className: 'iw-settings-group' }, tr('settingsFloatGroup')),
         // The floating card is on by default; this is where it is turned off.

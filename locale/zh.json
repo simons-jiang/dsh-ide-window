@@ -265,6 +265,8 @@
   "settingsMavenRepoManual": "设置项",
   "settingsMavenRepoDetecting": "正在检测仓库位置…",
   "settingsMavenRepoMissingDir": "目录不存在",
+  "settingsJarBudget": "jar 源码扫描上限",
+  "settingsJarBudgetHint": "查依赖源码时最多扫多少个 -sources.jar（默认 3000，上限 20000）；本地仓库很大、依赖源码排得很靠后时可以调大，代价是查找慢一点",
   "treeLocate": "定位到当前文件",
   "gestureAltWin": "Alt+单击",
   "paletteActionDiagnostics": "复制诊断信息",

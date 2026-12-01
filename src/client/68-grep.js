@@ -232,6 +232,11 @@ function ideMavenRepoSetting() {
   return typeof ideMavenRepoOfState === 'function' ? ideMavenRepoOfState() : ''
 }
 
+/** The jar scan budget from settings, so the Host opens the same number of jars. */
+function ideJarBudgetSetting() {
+  return typeof ideJarBudgetOfState === 'function' ? ideJarBudgetOfState() : IDE_JAR_BUDGET_DEFAULT
+}
+
 /** The jar-source route, resolved against the page base. */
 function ideJarUrl() {
   const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
@@ -254,7 +259,7 @@ async function ideJarSourceQuery(className, signal) {
     response = await fetch(ideJarUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ className, mavenRepo: ideMavenRepoSetting() }),
+      body: JSON.stringify({ className, mavenRepo: ideMavenRepoSetting(), budget: ideJarBudgetSetting() }),
       signal,
     })
   } catch (error) {

@@ -36,6 +36,11 @@ const IDE_FLOAT_ROW_LIMIT_DEFAULT = 2000
 const IDE_FLOAT_ROW_LIMIT_MIN = 200
 const IDE_FLOAT_ROW_LIMIT_MAX = 20000
 
+/** How many dependency `-sources.jar` files one look-up may scan (a setting). */
+const IDE_JAR_BUDGET_DEFAULT = 3000
+const IDE_JAR_BUDGET_MIN = 100
+const IDE_JAR_BUDGET_MAX = 20000
+
 /** Lines kept in one editor tab before the file counts as too large. */
 const IDE_MAX_LINES = 6000
 
@@ -105,6 +110,19 @@ let ideMavenRepoPref = ''
 /** The repository the reader configured, or '' to let the Host resolve it. */
 function ideMavenRepoOfState() {
   return typeof ideMavenRepoPref === 'string' ? ideMavenRepoPref : ''
+}
+
+/**
+ * The jar scan budget, mirrored like the Maven repository.
+ *
+ * The jar request is a plain module function, so it reads this value instead of
+ * reaching into the store.
+ */
+let ideJarBudgetPref = IDE_JAR_BUDGET_DEFAULT
+
+/** How many `-sources.jar` files a lookup may open, clamped to the setting's range. */
+function ideJarBudgetOfState() {
+  return ideClamp(Number(ideJarBudgetPref) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX)
 }
 
 function ideWritePrefs(patch) {
@@ -927,6 +945,11 @@ function ideCreateStore(refs) {
      * which reads Maven's own settings and then `~/.m2/repository`.
      */
     mavenRepo: typeof prefs.mavenRepo === 'string' ? prefs.mavenRepo : '',
+    /**
+     * How many dependency sources jars one look-up may scan. 3000 keeps the
+     * common case fast; a machine with a huge local repository can raise it.
+     */
+    jarBudget: ideClamp(Number(prefs.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX),
     /** What the Host resolved on its own, shown as a hint in settings. */
     mavenRepoDetected: '',
     /** Whether the detected repository actually exists on disk. */
@@ -987,6 +1010,7 @@ function ideCreateStore(refs) {
   }
   // Mirror the persisted repository so the plain jar request can read it.
   ideMavenRepoPref = typeof state.mavenRepo === 'string' ? state.mavenRepo : ''
+  ideJarBudgetPref = ideClamp(Number(state.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX)
 
   const listeners = new Set()
   /** path → disposer of that directory's watch stream. */
@@ -2207,6 +2231,15 @@ function ideCreateStore(refs) {
       ideMavenRepoPref = mavenRepo
       ideWritePrefs({ mavenRepo })
       patch({ mavenRepo })
+    },
+    /** How many dependency sources jars one look-up may scan. */
+    setJarBudget: (jarBudget) => {
+      const parsed = Number(jarBudget)
+      const next = ideClamp(Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX)
+      if (state.jarBudget === next) return
+      ideJarBudgetPref = next
+      ideWritePrefs({ jarBudget: next })
+      patch({ jarBudget: next })
     },
     /** Remember the repository the Host detected (settings hint only). */
     setMavenRepoDetected: (mavenRepoDetected, mavenRepoDetectedExists = true) => {

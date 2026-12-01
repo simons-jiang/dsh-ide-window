@@ -10,7 +10,7 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf } from '../index.js'
 
 let failures = 0
 const ok = (name) => console.log(`  ✓ ${name}`)
@@ -163,6 +163,15 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
   }
   check(escaped === 'invalid-scope', 'a path outside the workspace is refused', String(escaped))
 }
+
+console.log('\njar 源码扫描上限：设置值决定预算，非法值回落默认')
+check(jarBudgetOf(undefined) === 3000, 'no budget falls back to the default', String(jarBudgetOf(undefined)))
+check(jarBudgetOf({}) === 3000, 'an empty payload falls back', String(jarBudgetOf({})))
+check(jarBudgetOf({ budget: '4200' }) === 4200, 'a numeric string is honoured', String(jarBudgetOf({ budget: '4200' })))
+check(jarBudgetOf({ budget: 0 }) === 3000, 'zero is not a budget', String(jarBudgetOf({ budget: 0 })))
+check(jarBudgetOf({ budget: -5 }) === 3000, 'a negative value falls back', String(jarBudgetOf({ budget: -5 })))
+check(jarBudgetOf({ budget: 1e9 }) === 20000, 'a huge value is capped at the ceiling', String(jarBudgetOf({ budget: 1e9 })))
+check(jarBudgetOf({ budget: 512.7 }) === 513, 'a fraction is rounded', String(jarBudgetOf({ budget: 512.7 })))
 
 console.log(failures === 0 ? '\nall status checks passed' : `\n${failures} status check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

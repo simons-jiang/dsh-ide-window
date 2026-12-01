@@ -177,7 +177,10 @@ profile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不�
    - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到
      `manifest.json` 与 `index.json.gz`；
    - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。
-3. **日志**（仍然不对时看这里）：
+3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，
+   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、
+   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。
+4. **日志**（仍然不对时看这里）：
    - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；
    - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、
      `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。
