@@ -335,6 +335,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **macOS 屏幕录制权限**：没授权时 `screencapture` 报 `could not create image from display`，宿主归类 `403 no-screen-permission`，编辑器位置的卡片给系统化指引 + 「打开系统设置」（`x-apple.systempreferences:…Privacy_ScreenCapture`），授权后必须**完全退出应用重开**。Windows 无此权限
 
 ### 4.3 搜索
+- **Windows 上搜索必须能用**：`resolveRipgrep` 按「Electron 解包目录（`resources/app.asar.unpacked/dsh|/node_modules`）→ asar 目录 → 单文件运行时旁挂 `<exe>-rg` → PATH 里的 `rg`」顺序找二进制并缓存；**找不到或起不来时不再报 503，而是走 `grepFallback`**（Node 自己扫工作区：跳过 `.git/node_modules/target/build/out/dist/.idea` 等，≤4000 文件、单文件 ≤1 MB、命中上限同 rg，实测 1900 文件的仓库 111ms）。rg 输出的路径统一 `platform.toPosix` 并去掉 `./`/`.\`（Windows 反斜杠曾让结果对不上），`relativize` 对相对路径也回 POSIX。搜索失败时弹窗空态显示错误码（`paletteSearchFailed`），不再只写「没有匹配项」。
+- **粘贴 IDEA 引用直接定位**：搜索框接受 `com.x.Y#member` / `com.x.Y#member(java.lang.String, java.lang.Long)` —— `idePaletteFileQueries` 把包名换成路径查询、`#` 后面拆出成员名和参数，`ideMemberLine` 读文件按声明挑重载（参数个数 + 简单类型名匹配），结果行带上成员行号，回车/点击直接跳到那个方法（类结果会显示 `com.x.Y#member`）；没带签名时落到第一个声明。
 - **Search Everywhere**：双击 Shift / 工具栏放大镜 / 快捷键打开，六分类（所有 / 类 / 符号 / 文件 / 文本 / 操作），**默认「所有」**——`类` = 文件即类（`ideFqnOf` 出全限定名）；`符号` = 声明形状的 ripgrep 前缀搜索（`ideSymbolPattern`：类/接口/枚举/record、字段、方法、常量、`function/const/def`），**是文本启发式不是符号索引**，局部变量可能混入；`所有` = 类 → 符号 → 文件（非源码）→ 文本（**含源码文件**，仅去掉与符号行完全相同的行）→ 操作；**结果按匹配度排序**（符号 `ideSymbolRank`、文件 `ideFileRank`、文本 `ideMatchRank`、命令 `ideActionRank`）
 - 样式用 DSH 菜单 token；`⌘P` 聚焦文件树筛选框
 

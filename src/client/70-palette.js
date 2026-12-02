@@ -287,10 +287,16 @@ function ideSymbolOfLine(line, query) {
  */
 function idePaletteFileQueries(raw) {
   const text = String(raw ?? '').trim()
-  if (text === '') return { queries: [], member: '' }
+  if (text === '') return { queries: [], member: '', params: [] }
   const cut = text.indexOf('#')
   const typePart = cut < 0 ? text : text.slice(0, cut)
-  const member = cut < 0 ? '' : text.slice(cut + 1).trim()
+  const memberPart = cut < 0 ? '' : text.slice(cut + 1).trim()
+  // IDEA 的引用可以带签名：`Class#method(java.lang.String, java.lang.Long)`。
+  // 成员名只取 `(` 之前，参数列表留着按个数/类型挑重载。
+  const open = memberPart.indexOf('(')
+  const close = memberPart.lastIndexOf(')')
+  const member = (open < 0 ? memberPart : memberPart.slice(0, open)).trim()
+  const params = open >= 0 && close > open ? ideReferenceParamNames(memberPart.slice(open + 1, close)) : []
   const queries = []
   if (typePart.includes('.')) {
     queries.push(typePart.replace(/\./g, '/'))
@@ -299,7 +305,26 @@ function idePaletteFileQueries(raw) {
   } else if (typePart !== '') {
     queries.push(typePart)
   }
-  return { queries: [...new Set(queries)], member }
+  return { queries: [...new Set(queries)], member, params }
+}
+
+/** 引用签名里的参数列表 → 类型文本数组（泛型里的逗号不拆）。 */
+function ideReferenceParamNames(text) {
+  const parts = []
+  let current = ''
+  let angle = 0
+  for (const char of String(text ?? '')) {
+    if (char === '<') angle += 1
+    else if (char === '>') angle = Math.max(0, angle - 1)
+    if (char === ',' && angle === 0) {
+      parts.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  if (current.trim() !== '') parts.push(current)
+  return parts.map((part) => part.trim()).filter((part) => part !== '')
 }
 
 /** Directory part of a workspace-relative path, or `''`. */
@@ -415,7 +440,8 @@ function idePaletteEntries({ category, classes, symbols, files, text, actions, q
   const entries = []
   if (merged || category === 'class') {
     for (const item of ideRankRows(classes, (row) => ideFileRank(row.path, needle))) {
-      entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path })
+      // `C#member` 已经在数据层解析出了成员行：不带上就只会打开文件顶部。
+      entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path, line: item.line })
     }
   }
   if (merged || category === 'symbol') {
@@ -493,7 +519,29 @@ function idePickDeclaration(rows) {
  *
  * @returns the 1-based line, or `undefined` when nothing matches.
  */
-async function ideMemberLine(root, filePath, member, isCancelled) {
+async function ideMemberLine(store, root, filePath, member, params, isCancelled) {
+  let lines = []
+  try {
+    lines = await store.readLines(filePath)
+  } catch (error) {
+    void error
+  }
+  if (isCancelled()) return undefined
+  if (Array.isArray(lines) && lines.length > 0) {
+    const declarations = ideDeclarations(lines, 0, lines.length).filter((entry) => entry.name === member)
+    if (declarations.length > 0) {
+      if (params.length === 0) return declarations[0].index + 1
+      const imports = ideImportMapOf(lines)
+      const simpleOf = (type) => String(type).split('.').pop().replace(/<.*$/, '').trim()
+      const wanted = params.map(simpleOf)
+      const match = declarations.find((entry) => {
+        const types = ideParameterTypesOf(ideParameterPartsOf(lines, entry.index, member), imports).map(simpleOf)
+        return types.length === wanted.length && types.every((type, index) => type === wanted[index])
+      })
+      if (match !== undefined) return match.index + 1
+    }
+  }
+  // 字段、或读不出声明时退回原来的 grep 选择。
   const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const patterns = [`\\b${escaped}\\s*\\(`, `\\b${escaped}\\s*[;=]`]
   for (const pattern of patterns) {
@@ -516,6 +564,9 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [classes, setClasses] = useState([])
   const [symbols, setSymbols] = useState([])
   const [text, setText] = useState([])
+  // 搜索失败要看得见：Windows 上曾经因为拿不到 ripgrep，弹窗只显示「没有匹配项」，
+  // 用户以为是没有结果，其实是一条查询都没跑成。
+  const [searchError, setSearchError] = useState('')
   const [busy, setBusy] = useState(false)
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef(null)
@@ -560,6 +611,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     setClasses([])
     setSymbols([])
     setText([])
+    setSearchError('')
     const timer = setTimeout(async () => {
       const root = store.getState().rootPath
       const wantsFiles = category === 'all' || category === 'files'
@@ -567,7 +619,7 @@ function IdePalette({ store, tr, actions, onClose }) {
       const wantsSymbols = category === 'all' || category === 'symbol'
       const wantsText = category === 'all' || category === 'text'
       if (wantsFiles || wantsClasses) {
-        const { queries, member } = idePaletteFileQueries(needle)
+        const { queries, member, params } = idePaletteFileQueries(needle)
         const seen = new Set()
         const matched = []
         for (const query of queries) {
@@ -587,10 +639,11 @@ function IdePalette({ store, tr, actions, onClose }) {
         // fully-qualified name can resolve to an interface and its implementation.
         if (member !== '' && root !== '') {
           for (const candidate of matched) {
-            const line = await ideMemberLine(root, candidate.path, member, () => cancelled)
+            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled)
             if (cancelled) return
             if (line !== undefined) {
               candidate.line = line
+              candidate.member = member
               break
             }
           }
@@ -598,12 +651,21 @@ function IdePalette({ store, tr, actions, onClose }) {
         setFiles(matched)
         setClasses(matched
           .filter((match) => ideIsCodePath(match.path))
-          .map((match) => ({ path: match.path, line: match.line, name: ideClassName(match.path), fqn: ideFqnOf(match.path) })))
+          .map((match) => ({
+            path: match.path,
+            line: match.line,
+            name: ideClassName(match.path),
+            fqn: match.member === undefined ? ideFqnOf(match.path) : `${ideFqnOf(match.path)}#${match.member}`,
+          })))
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
         const found = pattern === '' ? { ok: true, matches: [] } : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
         if (cancelled) return
+        if (found.ok !== true) {
+          ideLogRecord('warn', 'palette', 'symbol search failed', found.error)
+          setSearchError(found.error)
+        }
         const rows = found.ok === true ? found.matches : []
         const collected = []
         const seen = new Set()
@@ -628,6 +690,10 @@ function IdePalette({ store, tr, actions, onClose }) {
       if (wantsText && root !== '') {
         const found = await ideGrepQuery(root, needle)
         if (cancelled) return
+        if (found.ok !== true) {
+          ideLogRecord('warn', 'palette', 'text search failed', found.error)
+          setSearchError(found.error)
+        }
         const rows = found.ok === true ? found.matches : []
         setText(rows.slice(0, IDE_PALETTE_TEXT))
       }
@@ -729,7 +795,11 @@ function IdePalette({ store, tr, actions, onClose }) {
         }, tr(`paletteTab_${value}`)))),
       h('div', { key: 'list', className: 'iw-palette-list' },
         entries.length === 0
-          ? h('div', { key: 'empty', className: 'iw-hint' }, busy ? tr('paletteBusy') : tr('paletteEmpty'))
+          ? h('div', { key: 'empty', className: 'iw-hint' }, busy
+            ? tr('paletteBusy')
+            : searchError === ''
+              ? tr('paletteEmpty')
+              : `${tr('paletteSearchFailed')}: ${searchError}`)
           : entries.map((entry, index) => h('button', {
             key: entry.key,
             type: 'button',

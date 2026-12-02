@@ -561,6 +561,7 @@ window.__ModuleLoader__.load({
     "dataWindowEnvDatabases": "{n} databases",
     "dataWindowEnvLoading": "Reading the data window environments…",
     "dataWindowEnvNoTable": "That table is not in this environment",
+    "paletteSearchFailed": "Search is unavailable",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1115,6 +1116,7 @@ window.__ModuleLoader__.load({
     "dataWindowEnvDatabases": "{n} 个库",
     "dataWindowEnvLoading": "正在获取数据窗口的环境…",
     "dataWindowEnvNoTable": "这个环境里没有这张表",
+    "paletteSearchFailed": "搜索服务不可用",
   }
   const IDE_GUIDES = {
     "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要 JetBrains 账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（例如以前接的是 IntelliJ）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n原来的 IntelliJ 参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）\n和 `command: …/intellij-server` **全部删掉**：留着它们服务器要么起不来，要么仍是 JetBrains\n那套、查询被拒（`-32802`）。旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `-32802` / `no active JetBrains license` | 旧 IntelliJ 配置还在被引用 | 回到情况 B，删掉 IntelliJ 参数与 `intellij-server` 命令，重启 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧机器上 `~/.dsh/lsp-bin/`（IntelliJ 服务器，解开约 1.2 GB）不再被引用，可以删——\n   **删之前先告诉用户**；想回到 IntelliJ 就恢复 `cordis.patch.yml.bak-*` 备份并重装服务器。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
@@ -15453,10 +15455,16 @@ function ideSymbolOfLine(line, query) {
  */
 function idePaletteFileQueries(raw) {
   const text = String(raw ?? '').trim()
-  if (text === '') return { queries: [], member: '' }
+  if (text === '') return { queries: [], member: '', params: [] }
   const cut = text.indexOf('#')
   const typePart = cut < 0 ? text : text.slice(0, cut)
-  const member = cut < 0 ? '' : text.slice(cut + 1).trim()
+  const memberPart = cut < 0 ? '' : text.slice(cut + 1).trim()
+  // IDEA 的引用可以带签名：`Class#method(java.lang.String, java.lang.Long)`。
+  // 成员名只取 `(` 之前，参数列表留着按个数/类型挑重载。
+  const open = memberPart.indexOf('(')
+  const close = memberPart.lastIndexOf(')')
+  const member = (open < 0 ? memberPart : memberPart.slice(0, open)).trim()
+  const params = open >= 0 && close > open ? ideReferenceParamNames(memberPart.slice(open + 1, close)) : []
   const queries = []
   if (typePart.includes('.')) {
     queries.push(typePart.replace(/\./g, '/'))
@@ -15465,7 +15473,26 @@ function idePaletteFileQueries(raw) {
   } else if (typePart !== '') {
     queries.push(typePart)
   }
-  return { queries: [...new Set(queries)], member }
+  return { queries: [...new Set(queries)], member, params }
+}
+
+/** 引用签名里的参数列表 → 类型文本数组（泛型里的逗号不拆）。 */
+function ideReferenceParamNames(text) {
+  const parts = []
+  let current = ''
+  let angle = 0
+  for (const char of String(text ?? '')) {
+    if (char === '<') angle += 1
+    else if (char === '>') angle = Math.max(0, angle - 1)
+    if (char === ',' && angle === 0) {
+      parts.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  if (current.trim() !== '') parts.push(current)
+  return parts.map((part) => part.trim()).filter((part) => part !== '')
 }
 
 /** Directory part of a workspace-relative path, or `''`. */
@@ -15581,7 +15608,8 @@ function idePaletteEntries({ category, classes, symbols, files, text, actions, q
   const entries = []
   if (merged || category === 'class') {
     for (const item of ideRankRows(classes, (row) => ideFileRank(row.path, needle))) {
-      entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path })
+      // `C#member` 已经在数据层解析出了成员行：不带上就只会打开文件顶部。
+      entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path, line: item.line })
     }
   }
   if (merged || category === 'symbol') {
@@ -15659,7 +15687,29 @@ function idePickDeclaration(rows) {
  *
  * @returns the 1-based line, or `undefined` when nothing matches.
  */
-async function ideMemberLine(root, filePath, member, isCancelled) {
+async function ideMemberLine(store, root, filePath, member, params, isCancelled) {
+  let lines = []
+  try {
+    lines = await store.readLines(filePath)
+  } catch (error) {
+    void error
+  }
+  if (isCancelled()) return undefined
+  if (Array.isArray(lines) && lines.length > 0) {
+    const declarations = ideDeclarations(lines, 0, lines.length).filter((entry) => entry.name === member)
+    if (declarations.length > 0) {
+      if (params.length === 0) return declarations[0].index + 1
+      const imports = ideImportMapOf(lines)
+      const simpleOf = (type) => String(type).split('.').pop().replace(/<.*$/, '').trim()
+      const wanted = params.map(simpleOf)
+      const match = declarations.find((entry) => {
+        const types = ideParameterTypesOf(ideParameterPartsOf(lines, entry.index, member), imports).map(simpleOf)
+        return types.length === wanted.length && types.every((type, index) => type === wanted[index])
+      })
+      if (match !== undefined) return match.index + 1
+    }
+  }
+  // 字段、或读不出声明时退回原来的 grep 选择。
   const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const patterns = [`\\b${escaped}\\s*\\(`, `\\b${escaped}\\s*[;=]`]
   for (const pattern of patterns) {
@@ -15682,6 +15732,9 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [classes, setClasses] = useState([])
   const [symbols, setSymbols] = useState([])
   const [text, setText] = useState([])
+  // 搜索失败要看得见：Windows 上曾经因为拿不到 ripgrep，弹窗只显示「没有匹配项」，
+  // 用户以为是没有结果，其实是一条查询都没跑成。
+  const [searchError, setSearchError] = useState('')
   const [busy, setBusy] = useState(false)
   const [cursor, setCursor] = useState(0)
   const inputRef = useRef(null)
@@ -15726,6 +15779,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     setClasses([])
     setSymbols([])
     setText([])
+    setSearchError('')
     const timer = setTimeout(async () => {
       const root = store.getState().rootPath
       const wantsFiles = category === 'all' || category === 'files'
@@ -15733,7 +15787,7 @@ function IdePalette({ store, tr, actions, onClose }) {
       const wantsSymbols = category === 'all' || category === 'symbol'
       const wantsText = category === 'all' || category === 'text'
       if (wantsFiles || wantsClasses) {
-        const { queries, member } = idePaletteFileQueries(needle)
+        const { queries, member, params } = idePaletteFileQueries(needle)
         const seen = new Set()
         const matched = []
         for (const query of queries) {
@@ -15753,10 +15807,11 @@ function IdePalette({ store, tr, actions, onClose }) {
         // fully-qualified name can resolve to an interface and its implementation.
         if (member !== '' && root !== '') {
           for (const candidate of matched) {
-            const line = await ideMemberLine(root, candidate.path, member, () => cancelled)
+            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled)
             if (cancelled) return
             if (line !== undefined) {
               candidate.line = line
+              candidate.member = member
               break
             }
           }
@@ -15764,12 +15819,21 @@ function IdePalette({ store, tr, actions, onClose }) {
         setFiles(matched)
         setClasses(matched
           .filter((match) => ideIsCodePath(match.path))
-          .map((match) => ({ path: match.path, line: match.line, name: ideClassName(match.path), fqn: ideFqnOf(match.path) })))
+          .map((match) => ({
+            path: match.path,
+            line: match.line,
+            name: ideClassName(match.path),
+            fqn: match.member === undefined ? ideFqnOf(match.path) : `${ideFqnOf(match.path)}#${match.member}`,
+          })))
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
         const found = pattern === '' ? { ok: true, matches: [] } : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
         if (cancelled) return
+        if (found.ok !== true) {
+          ideLogRecord('warn', 'palette', 'symbol search failed', found.error)
+          setSearchError(found.error)
+        }
         const rows = found.ok === true ? found.matches : []
         const collected = []
         const seen = new Set()
@@ -15794,6 +15858,10 @@ function IdePalette({ store, tr, actions, onClose }) {
       if (wantsText && root !== '') {
         const found = await ideGrepQuery(root, needle)
         if (cancelled) return
+        if (found.ok !== true) {
+          ideLogRecord('warn', 'palette', 'text search failed', found.error)
+          setSearchError(found.error)
+        }
         const rows = found.ok === true ? found.matches : []
         setText(rows.slice(0, IDE_PALETTE_TEXT))
       }
@@ -15895,7 +15963,11 @@ function IdePalette({ store, tr, actions, onClose }) {
         }, tr(`paletteTab_${value}`)))),
       h('div', { key: 'list', className: 'iw-palette-list' },
         entries.length === 0
-          ? h('div', { key: 'empty', className: 'iw-hint' }, busy ? tr('paletteBusy') : tr('paletteEmpty'))
+          ? h('div', { key: 'empty', className: 'iw-hint' }, busy
+            ? tr('paletteBusy')
+            : searchError === ''
+              ? tr('paletteEmpty')
+              : `${tr('paletteSearchFailed')}: ${searchError}`)
           : entries.map((entry, index) => h('button', {
             key: entry.key,
             type: 'button',

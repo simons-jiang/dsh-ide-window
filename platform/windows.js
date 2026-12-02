@@ -28,6 +28,8 @@ export const windowsPlatform = {
   ripgrepSuffixes: [
     '@vscode/ripgrep-win32-x64/bin/rg.exe',
     '@vscode/ripgrep-win32-arm64/bin/rg.exe',
+    // 32 位 Windows 的 DSH 依赖里也有这个包，顺手列上；找不到还有 PATH/Node 兜底
+    '@vscode/ripgrep-win32-ia32/bin/rg.exe',
     '@vscode/ripgrep/bin/rg.exe',
   ],
   serverLauncherNames: ['intellij-server.bat', 'intellij-server.cmd', 'intellij-server.exe', 'intellij-server'],

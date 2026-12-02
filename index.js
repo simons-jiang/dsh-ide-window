@@ -20,7 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, openSync, fstatSync, readSync, c
 import { fileURLToPath } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
-import { join } from 'node:path'
+import { delimiter, join, parse } from 'node:path'
 import { open as openFile } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
@@ -149,20 +149,59 @@ const MAX_GREP_MATCHES = 200
  * existing one wins, which keeps this working across app updates that move the
  * package version inside the path.
  */
+let ripgrepResolved
+let ripgrepPath
+
+/**
+ * Locate the packaged ripgrep once per Host process.
+ *
+ * Electron unpacks the binary next to `app.asar`, but the exact shape varies by
+ * packaging (with or without the `dsh/` layer) and a Host that does not run
+ * inside Electron has no `resourcesPath` at all. The order is: the unpacked
+ * tree, the archive tree, the single-file sidecar (a CLI built with `pkg`
+ * ships `<exe>-rg`), and finally a `rg` the user installed on PATH.
+ */
 function resolveRipgrep() {
-  const resources = process.resourcesPath ?? ''
-  const bases = [
-    `${resources}/app.asar.unpacked/dsh/node_modules`,
-    `${resources}/app.asar/dsh/node_modules`,
-  ]
+  if (ripgrepResolved === true) return ripgrepPath
+  ripgrepResolved = true
+  ripgrepPath = locateRipgrep()
+  return ripgrepPath
+}
+
+function locateRipgrep() {
   // A platform lists the binaries it can execute; macOS keeps the Linux builds
   // as a last resort so a profile that moved still resolves.
   const suffixes = platform.name === 'mac'
     ? [...platform.ripgrepSuffixes, '@vscode/ripgrep-linux-arm64/bin/rg', '@vscode/ripgrep-linux-x64/bin/rg']
     : platform.ripgrepSuffixes
+  const resources = process.resourcesPath ?? ''
+  const bases = resources === ''
+    ? []
+    : [
+      `${resources}/app.asar.unpacked/dsh/node_modules`,
+      `${resources}/app.asar.unpacked/node_modules`,
+      `${resources}/node_modules`,
+      `${resources}/app.asar/dsh/node_modules`,
+      `${resources}/app.asar/node_modules`,
+    ]
   for (const base of bases) {
     for (const suffix of suffixes) {
       const candidate = `${base}/${suffix}`
+      if (existsSync(candidate)) return candidate
+    }
+  }
+  // `pkg`-style single-file runtimes keep the binary beside the executable.
+  const executable = parse(process.execPath)
+  const sidecar = process.platform === 'win32'
+    ? join(executable.dir, `${executable.name}-rg.exe`)
+    : `${process.execPath}-rg`
+  if (existsSync(sidecar)) return sidecar
+  // Last resort: a ripgrep the user installed themselves.
+  const names = process.platform === 'win32' ? ['rg.exe', 'rg'] : ['rg']
+  for (const dir of String(process.env.PATH ?? process.env.Path ?? '').split(delimiter)) {
+    if (dir === '') continue
+    for (const name of names) {
+      const candidate = join(dir, name)
       if (existsSync(candidate)) return candidate
     }
   }
@@ -174,10 +213,10 @@ function parseGrepLine(line, root) {
   const match = /^(.*?):(\d+):(\d+):(.*)$/.exec(line)
   if (match === null) return undefined
   const [, raw, lineText, , text] = match
-  // rg searches `.` from the workspace root, so every hit arrives as `./a/b`.
-  // Stripping that prefix is what makes the path usable by the editor, whose
-  // addresses are workspace-relative without a leading `./`.
-  const trimmed = raw.startsWith('./') ? raw.slice(2) : raw
+  // rg searches `.` from the workspace root, so every hit arrives as `./a/b`
+  // (or `.\a\b` on Windows). Normalising here is what keeps every later
+  // comparison on POSIX separators, the shape the editor speaks.
+  const trimmed = platform.toPosix(raw).replace(/^\.\//u, '')
   return {
     path: relativize(root, trimmed),
     line: Number(lineText),
@@ -709,10 +748,109 @@ export function grepExtensionGlobs(extensions) {
  * Bounded on three axes: the caller's query, a hard match cap that terminates
  * rg as soon as it is reached, and a byte cap on the collected output.
  */
+/**
+ * The no-ripgrep fallback: walk the workspace and match line by line in Node.
+ *
+ * Windows machines that run a Host without the packaged binary reported an empty
+ * Search Everywhere with no explanation. A bounded scan is slower than rg but it
+ * is still fast on a source tree, and it makes search work everywhere instead of
+ * failing silently.
+ */
+const GREP_FALLBACK_MAX_FILES = 4000
+const GREP_FALLBACK_MAX_BYTES = 1024 * 1024
+const GREP_SKIP_DIRS = new Set(['.git', 'node_modules', 'target', 'build', 'out', 'dist', '.idea', '.gradle', '.mvn'])
+
+export function grepFallback(payload) {
+  const query = typeof payload?.query === 'string' ? payload.query.trim() : ''
+  const root = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
+  if (query === '' || root === '') return { matches: [], truncated: false }
+  let pattern
+  try {
+    pattern = new RegExp(query, payload?.caseSensitive === true ? '' : 'i')
+  } catch (error) {
+    // An invalid pattern is the client's problem, not a failed scan.
+    void error
+    return { matches: [], truncated: false }
+  }
+  const wanted = Array.isArray(payload?.extensions) && payload.extensions.length > 0
+    ? new Set(payload.extensions.map((ext) => String(ext).replace(/^\./u, '').toLowerCase()))
+    : null
+  const relScope = safeRelativePath(payload?.path)
+  const start = relScope === '' ? root : `${root}/${relScope}`
+  const matches = []
+  const seen = new Set()
+  let files = 0
+  let truncated = false
+  const scanFile = (absolute) => {
+    let text
+    try {
+      if (statSync(absolute).size > GREP_FALLBACK_MAX_BYTES) return
+      text = readFileSync(absolute, 'utf8')
+    } catch (error) {
+      void error
+      return
+    }
+    const relative = relativize(root, platform.toPosix(absolute))
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index += 1) {
+      pattern.lastIndex = 0
+      if (!pattern.test(lines[index])) continue
+      const key = `${relative}:${index + 1}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      matches.push({ path: relative, line: index + 1, text: lines[index].trim().slice(0, 400) })
+      if (matches.length >= MAX_GREP_MATCHES) {
+        truncated = true
+        return
+      }
+    }
+  }
+  const walk = (directory, depth) => {
+    if (truncated || files >= GREP_FALLBACK_MAX_FILES || depth > 16) return
+    let entries = []
+    try {
+      entries = readdirSync(directory, { withFileTypes: true })
+    } catch (error) {
+      void error
+      return
+    }
+    for (const entry of entries) {
+      if (truncated) return
+      const absolute = `${directory}/${entry.name}`
+      if (entry.isDirectory()) {
+        if (entry.name.startsWith('.') || GREP_SKIP_DIRS.has(entry.name)) continue
+        walk(absolute, depth + 1)
+        continue
+      }
+      if (!entry.isFile()) continue
+      const dot = entry.name.lastIndexOf('.')
+      const extension = dot < 0 ? '' : entry.name.slice(dot + 1).toLowerCase()
+      if (wanted !== null && !wanted.has(extension)) continue
+      files += 1
+      scanFile(absolute)
+      if (files >= GREP_FALLBACK_MAX_FILES) {
+        truncated = true
+        return
+      }
+    }
+  }
+  let isDirectory = true
+  try {
+    isDirectory = statSync(start).isDirectory()
+  } catch (error) {
+    void error
+    return { matches: [], truncated: false }
+  }
+  if (isDirectory) walk(start, 0)
+  else scanFile(start)
+  return { matches, truncated }
+}
+
 function grepWorkspace(payload) {
   const binary = resolveRipgrep()
   if (binary === undefined) {
-    throw new RouteError(503, 'grep-unavailable', 'the bundled ripgrep could not be located')
+    logEvent('warn', 'grep', 'ripgrep not found; falling back to a Node scan')
+    return grepFallback(payload)
   }
   const query = typeof payload?.query === 'string' ? payload.query.trim() : ''
   if (query === '') throw new RouteError(400, 'query-required', 'query is required')
@@ -776,7 +914,12 @@ function grepWorkspace(payload) {
         index = buffer.indexOf('\n')
       }
     })
-    child.on('error', (error) => finish(new RouteError(500, 'grep-failed', error.message)))
+    // The binary resolved but could not start (permissions, a broken install).
+    // An empty result from the fallback beats an error the user cannot act on.
+    child.on('error', (error) => {
+      logEvent('warn', 'grep', `ripgrep failed to start: ${error.message}`, binary)
+      finish(undefined)
+    })
     // rg exits 1 when nothing matched; that is an empty result, not a failure.
     child.on('close', (code) => {
       if (code === 0 || code === 1) finish()
@@ -1099,7 +1242,9 @@ export function relativize(root, path, platformImpl = platform) {
   const lowerTarget = windows ? target.toLowerCase() : target
   if (lowerTarget === lowerBase) return ''
   if (lowerTarget.startsWith(`${lowerBase}/`)) return target.slice(base.length + 1)
-  return path
+  // A relative hit (`rg` prints them) must still come back with POSIX
+  // separators: on Windows `path` still carries backslashes.
+  return platformImpl.isAbsolutePath(target) ? path : target
 }
 
 /**
@@ -1664,10 +1809,13 @@ export function doctorReport(ctx) {
   } catch (error) {
     void error
   }
+  // Search is the one feature that depends on an external binary; reporting the
+  // path it resolved to is how a "搜不到东西" report becomes a one-line answer.
+  const ripgrep = resolveRipgrep() ?? ''
   try {
-    return { lsp: ctx.get('lsp') !== undefined, mavenRepo, mavenRepoExists }
+    return { lsp: ctx.get('lsp') !== undefined, mavenRepo, mavenRepoExists, ripgrep }
   } catch (error) {
-    return { lsp: false, mavenRepo, mavenRepoExists }
+    return { lsp: false, mavenRepo, mavenRepoExists, ripgrep }
   }
 }
 

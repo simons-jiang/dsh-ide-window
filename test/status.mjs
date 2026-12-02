@@ -10,8 +10,11 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, compareLspVersions, shellCommandLine } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, compareLspVersions, shellCommandLine } from '../index.js'
 import { macPlatform, windowsPlatform } from '../platform/index.js'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 let failures = 0
 const ok = (name) => console.log(`  ✓ ${name}`)
@@ -184,6 +187,34 @@ check(relativize('C:\\WS', 'c:\\ws\\src\\A.java', windowsPlatform) === 'src/A.ja
 check(relativize('/ws', '/ws/src/A.java', macPlatform) === 'src/A.java', 'macOS stays unchanged')
 check(relativize('/ws', '/other/A.java', macPlatform) === '/other/A.java', 'a path outside the root is handed back as is')
 check(relativize('/ws/', '/ws/src/A.java', macPlatform) === 'src/A.java', 'a trailing slash on the root is ignored')
+check(relativize('C:\\ws', 'src\\A.java', windowsPlatform) === 'src/A.java',
+  'a relative ripgrep hit is normalised to POSIX on Windows', relativize('C:\\ws', 'src\\A.java', windowsPlatform))
+check(relativize('C:\\ws', 'D:\\other\\A.java', windowsPlatform) === 'D:\\other\\A.java',
+  'an absolute path outside the root is handed back untouched')
+
+// ---- grep 兜底（没有 ripgrep 时）------------------------------------------
+{
+  const base = mkdtempSync(join(tmpdir(), 'dsh-ide-grep-'))
+  mkdirSync(join(base, 'src', 'pkg'), { recursive: true })
+  mkdirSync(join(base, 'node_modules', 'lib'), { recursive: true })
+  writeFileSync(join(base, 'src', 'pkg', 'A.java'), 'class A {\n  void findMe() {}\n}\n')
+  writeFileSync(join(base, 'src', 'notes.txt'), 'findMe is here too\n')
+  writeFileSync(join(base, 'src', 'pkg', 'B.java'), 'class B {}\n')
+  writeFileSync(join(base, 'node_modules', 'lib', 'dep.java'), 'void findMe() {}\n')
+  const all = grepFallback({ query: 'findMe', workspaceRoot: base })
+  check(all.matches.length === 2, 'the fallback finds every file but skips node_modules', JSON.stringify(all.matches.map((m) => m.path)))
+  check(all.matches.some((m) => m.path === 'src/pkg/A.java' && m.line === 2),
+    'the fallback reports the 1-based line in a POSIX path', JSON.stringify(all.matches))
+  const javaOnly = grepFallback({ query: 'findMe', workspaceRoot: base, extensions: ['java'] })
+  check(javaOnly.matches.length === 1 && javaOnly.matches[0].path === 'src/pkg/A.java',
+    'an extension filter narrows the fallback', JSON.stringify(javaOnly.matches))
+  const scoped = grepFallback({ query: 'findMe', workspaceRoot: base, path: 'src/notes.txt' })
+  check(scoped.matches.length === 1 && scoped.matches[0].line === 1, 'a file scope scans only that file', JSON.stringify(scoped.matches))
+  check(grepFallback({ query: 'findMe', workspaceRoot: base, caseSensitive: true }).matches.length === 2, 'case-sensitive mode is honoured')
+  check(grepFallback({ query: 'findme', workspaceRoot: base, caseSensitive: true }).matches.length === 0, 'a case mismatch finds nothing')
+  check(grepFallback({ query: '(', workspaceRoot: base }).matches.length === 0, 'an invalid pattern is an empty result, not a crash')
+  rmSync(base, { recursive: true, force: true })
+}
 
 console.log('\ndsh-lsp-java 版本比较：设置页的「有更新」靠它')
 check(compareLspVersions('0.0.1', '0.0.2') < 0, 'a smaller patch is older')

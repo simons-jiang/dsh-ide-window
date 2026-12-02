@@ -819,6 +819,43 @@ function sourceFunction(name, file = undefined) {
   const singleStore = { readLines: async () => ['public class S {', '    void run() {', '    }', '}'] }
   check(await refHelpers.ideSymbolReferenceOf(singleStore, 'm/src/main/java/com/x/S.java', 'run', 2) === 'com.x.S#run',
     'a method without overloads keeps the short form')
+
+  // 粘一个 IDEA 引用进搜索框：要落到那个重载上，而不是只到类。
+  const lookup = new Function([
+    'const idePlatform = { toPosix: (path) => String(path) }',
+    grabSource('IDE_JAVA_LANG_TYPES', '70-palette.js'),
+    'const ideGrepQuery = async () => ({ ok: false, matches: [] })',
+    sourceFunction('idePickDeclaration', '30-code.js'),
+    sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('idePaletteFileQueries', '70-palette.js'),
+    sourceFunction('ideReferenceParamNames', '70-palette.js'),
+    sourceFunction('ideImportMapOf', '70-palette.js'),
+    sourceFunction('ideParameterPartsOf', '70-palette.js'),
+    sourceFunction('ideParameterTypesOf', '70-palette.js'),
+    `async ${sourceFunction('ideMemberLine', '70-palette.js')}`,
+    'return { idePaletteFileQueries, ideMemberLine }',
+  ].join('\n'))()
+  const referenceQuery = lookup.idePaletteFileQueries('com.yibuyun.bluewhale.order.service.ReconBillService#confirm(java.lang.Long, java.lang.String)')
+  check(referenceQuery.member === 'confirm', 'the member name stops at the signature', referenceQuery.member)
+  check(referenceQuery.params.length === 2, 'the signature keeps its parameters', JSON.stringify(referenceQuery.params))
+  check(referenceQuery.queries.includes('com/yibuyun/bluewhale/order/service/ReconBillService'),
+    'the package is turned into a path query', JSON.stringify(referenceQuery.queries))
+  check(lookup.idePaletteFileQueries('ReconBillService#confirm').params.length === 0, 'a reference without a signature has no parameters')
+  const overloadFile = [
+    'public class ReconBillServiceImpl {',
+    '    public void confirm(Long id, String type) {',
+    '    }',
+    '    public void confirm(Long id) {',
+    '    }',
+    '}',
+  ]
+  const overloadStore = { readLines: async () => overloadFile }
+  check(await lookup.ideMemberLine(overloadStore, '/ws', 'a/Y.java', 'confirm', ['java.lang.Long', 'java.lang.String'], () => false) === 2,
+    'a two-parameter signature lands on the two-parameter overload')
+  check(await lookup.ideMemberLine(overloadStore, '/ws', 'a/Y.java', 'confirm', ['java.lang.Long'], () => false) === 4,
+    'a one-parameter signature lands on the other overload')
+  check(await lookup.ideMemberLine(overloadStore, '/ws', 'a/Y.java', 'confirm', [], () => false) === 2,
+    'no signature falls back to the first declaration')
   check(palette.ideClassName('src/main/java/com/x/OrderService.java') === 'OrderService', 'the class name is the file name', palette.ideClassName('src/main/java/com/x/OrderService.java'))
 
   // 符号：声明形状的 ripgrep 模式（JS 侧去掉内联 (?i) 后按 'i' 校验）

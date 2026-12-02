@@ -554,5 +554,6 @@
   "dataWindowEnvDefault": "默认",
   "dataWindowEnvDatabases": "{n} 个库",
   "dataWindowEnvLoading": "正在获取数据窗口的环境…",
-  "dataWindowEnvNoTable": "这个环境里没有这张表"
+  "dataWindowEnvNoTable": "这个环境里没有这张表",
+  "paletteSearchFailed": "搜索服务不可用"
 }

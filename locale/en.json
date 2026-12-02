@@ -554,5 +554,6 @@
   "dataWindowEnvDefault": "default",
   "dataWindowEnvDatabases": "{n} databases",
   "dataWindowEnvLoading": "Reading the data window environments…",
-  "dataWindowEnvNoTable": "That table is not in this environment"
+  "dataWindowEnvNoTable": "That table is not in this environment",
+  "paletteSearchFailed": "Search is unavailable"
 }
