@@ -10,9 +10,9 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, compareLspVersions, shellCommandLine } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine } from '../index.js'
 import { macPlatform, windowsPlatform } from '../platform/index.js'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -191,6 +191,26 @@ check(relativize('C:\\ws', 'src\\A.java', windowsPlatform) === 'src/A.java',
   'a relative ripgrep hit is normalised to POSIX on Windows', relativize('C:\\ws', 'src\\A.java', windowsPlatform))
 check(relativize('C:\\ws', 'D:\\other\\A.java', windowsPlatform) === 'D:\\other\\A.java',
   'an absolute path outside the root is handed back untouched')
+
+// ---- ripgrep 搜索（Windows 上固定路径可能不存在）--------------------------
+{
+  const base = mkdtempSync(join(tmpdir(), 'dsh-rg-'))
+  const bin = join(base, 'resources', 'app.asar.unpacked', 'dsh', 'node_modules', '@vscode', 'ripgrep-win32-x64', 'bin')
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'rg.exe'), '')
+  check(findRipgrepUnder(base) === join(bin, 'rg.exe'),
+    'a packaged ripgrep is found by walking the install tree')
+  check(findRipgrepUnder(join(base, 'nope')) === undefined, 'a missing root yields nothing')
+  // Windows 桌面版默认装到 %LOCALAPPDATA%\Programs\DeepSeek Harness\resources：
+  // 同一套 asar / asar.unpacked 相对路径要先能直接命中，不必每次都遍历。
+  const installRoot = join(base, 'resources')
+  const firstBase = ripgrepBases(installRoot)[0]
+  check(firstBase === join(installRoot, 'app.asar.unpacked', 'dsh', 'node_modules'),
+    'the unpacked DSH layout is the first candidate', firstBase)
+  check(existsSync(join(firstBase, '@vscode', 'ripgrep-win32-x64', 'bin', 'rg.exe')),
+    'the per-user install layout resolves without a tree walk')
+  rmSync(base, { recursive: true, force: true })
+}
 
 // ---- grep 兜底（没有 ripgrep 时）------------------------------------------
 {

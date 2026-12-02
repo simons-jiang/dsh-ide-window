@@ -20,7 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, openSync, fstatSync, readSync, c
 import { fileURLToPath } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
-import { delimiter, join, parse } from 'node:path'
+import { delimiter, dirname, join, parse } from 'node:path'
 import { open as openFile } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
@@ -167,6 +167,63 @@ function resolveRipgrep() {
   return ripgrepPath
 }
 
+/** 树里找 rg 的上限：DSH 的安装目录层级不深，但要挡住整盘扫描。 */
+const RIPGREP_TREE_MAX_DEPTH = 8
+const RIPGREP_TREE_MAX_ENTRIES = 20000
+
+/**
+ * Find a ripgrep binary anywhere under `root` (bounded).
+ *
+ * Windows builds disagree on where the packaged binary lands: the Electron
+ * installer unpacks it under `resources`, a `pkg`-built CLI keeps `dsh-rg.exe`
+ * beside the executable, and an npm-global install keeps it under
+ * `%APPDATA%\npm\node_modules\@vscode\ripgrep-win32-*`. When the fixed
+ * candidates miss, walking the likely roots finds it anyway.
+ */
+export function findRipgrepUnder(root, maxDepth = RIPGREP_TREE_MAX_DEPTH) {
+  if (typeof root !== 'string' || root === '' || !existsSync(root)) return undefined
+  const queue = [{ dir: root, depth: 0 }]
+  let visited = 0
+  while (queue.length > 0) {
+    const current = queue.shift()
+    if (current.depth > maxDepth) continue
+    let entries
+    try {
+      entries = readdirSync(current.dir, { withFileTypes: true })
+    } catch (error) {
+      void error
+      continue
+    }
+    for (const name of ['rg.exe', 'rg']) {
+      const candidate = join(current.dir, name)
+      try {
+        if (existsSync(candidate) && statSync(candidate).isFile()) return candidate
+      } catch (error) {
+        void error
+      }
+    }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      visited += 1
+      if (visited > RIPGREP_TREE_MAX_ENTRIES) return undefined
+      queue.push({ dir: join(current.dir, entry.name), depth: current.depth + 1 })
+    }
+  }
+  return undefined
+}
+
+/** Where a packaged DSH keeps its node_modules under one install root. */
+export function ripgrepBases(root) {
+  if (typeof root !== 'string' || root === '') return []
+  return [
+    `${root}/app.asar.unpacked/dsh/node_modules`,
+    `${root}/app.asar.unpacked/node_modules`,
+    `${root}/node_modules`,
+    `${root}/app.asar/dsh/node_modules`,
+    `${root}/app.asar/node_modules`,
+  ]
+}
+
 function locateRipgrep() {
   // A platform lists the binaries it can execute; macOS keeps the Linux builds
   // as a last resort so a profile that moved still resolves.
@@ -174,19 +231,27 @@ function locateRipgrep() {
     ? [...platform.ripgrepSuffixes, '@vscode/ripgrep-linux-arm64/bin/rg', '@vscode/ripgrep-linux-x64/bin/rg']
     : platform.ripgrepSuffixes
   const resources = process.resourcesPath ?? ''
-  const bases = resources === ''
-    ? []
-    : [
-      `${resources}/app.asar.unpacked/dsh/node_modules`,
-      `${resources}/app.asar.unpacked/node_modules`,
-      `${resources}/node_modules`,
-      `${resources}/app.asar/dsh/node_modules`,
-      `${resources}/app.asar/node_modules`,
-    ]
-  for (const base of bases) {
-    for (const suffix of suffixes) {
-      const candidate = `${base}/${suffix}`
-      if (existsSync(candidate)) return candidate
+  const roots = []
+  if (resources !== '') roots.push(resources)
+  // Windows installs land wherever the user chose: Desktop defaults to a
+  // per-user `%LOCALAPPDATA%\Programs\DeepSeek Harness`, an npm-global CLI
+  // keeps the packages under `%APPDATA%\npm`, and a machine-wide installer
+  // uses `%ProgramFiles%`. All three are checked with the same asar/asar-unpacked
+  // layout before any tree walk.
+  if (platform.name === 'windows') {
+    const appData = process.env.APPDATA ?? ''
+    const localAppData = process.env.LOCALAPPDATA ?? ''
+    const programFiles = process.env.ProgramFiles ?? process.env.PROGRAMFILES ?? ''
+    if (localAppData !== '') roots.push(join(localAppData, 'Programs', 'DeepSeek Harness', 'resources'))
+    if (programFiles !== '') roots.push(join(programFiles, 'DeepSeek Harness', 'resources'))
+    if (appData !== '') roots.push(join(appData, 'npm'))
+  }
+  for (const root of roots) {
+    for (const base of ripgrepBases(root)) {
+      for (const suffix of suffixes) {
+        const candidate = `${base}/${suffix}`
+        if (existsSync(candidate)) return candidate
+      }
     }
   }
   // `pkg`-style single-file runtimes keep the binary beside the executable.
@@ -195,6 +260,26 @@ function locateRipgrep() {
     ? join(executable.dir, `${executable.name}-rg.exe`)
     : `${process.execPath}-rg`
   if (existsSync(sidecar)) return sidecar
+  // Still missing? Walk the install directories for `rg.exe`/`rg`; Windows
+  // layouts differ (an updater copy, a custom folder), and this is the one
+  // branch that does not assume a layout at all.
+  if (platform.name === 'windows') {
+    const appData = process.env.APPDATA ?? ''
+    const localAppData = process.env.LOCALAPPDATA ?? ''
+    const walkRoots = [
+      resources,
+      resources === '' ? dirname(process.execPath) : dirname(resources),
+      localAppData === '' ? '' : join(localAppData, 'Programs'),
+      appData === '' ? '' : join(appData, 'npm'),
+    ].filter((root) => root !== '')
+    for (const root of walkRoots) {
+      const found = findRipgrepUnder(root)
+      if (found !== undefined) {
+        logEvent('warn', 'grep', 'ripgrep found by tree search', found)
+        return found
+      }
+    }
+  }
   // Last resort: a ripgrep the user installed themselves.
   const names = process.platform === 'win32' ? ['rg.exe', 'rg'] : ['rg']
   for (const dir of String(process.env.PATH ?? process.env.Path ?? '').split(delimiter)) {
