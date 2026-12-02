@@ -70,7 +70,7 @@ function ideFqnOf(path) {
 }
 
 /**
- * IDEA 的「复制引用」：`com.x.Y` 或 `com.x.Y#member`。
+ * 「复制引用」的格式：`com.x.Y` 或 `com.x.Y#member`。
  *
  * 只有 `src/main|test/java|kotlin|…` 下的源码才有这种引用；其他文件返回空串，
  * 调用方保留原来的 `@路径` 引用作为兜底。成员就是类本身时只给类名。
@@ -107,7 +107,7 @@ function idePackageOf(lines) {
   return ''
 }
 
-/** java.lang 里不带 import 就能用的类型；复制引用时 IDEA 同样补成 java.lang.X。 */
+/** java.lang 里不带 import 就能用的类型；复制引用时补成 java.lang.X。 */
 const IDE_JAVA_LANG_TYPES = new Set([
   'Boolean', 'Byte', 'Character', 'CharSequence', 'Class', 'Comparable', 'Double', 'Enum',
   'Error', 'Exception', 'Float', 'IllegalArgumentException', 'IllegalStateException',
@@ -166,7 +166,7 @@ function ideParameterPartsOf(lines, declarationIndex, name) {
 }
 
 /**
- * 参数列表 → 全限定类型列表（IDEA 复制引用的写法）。
+ * 参数列表 → 全限定类型列表（复制引用用的写法）。
  *
  * `String billType, Long objectId` → `java.lang.String, java.lang.Long`；
  * 泛型里的名字也按 import 补全；基本类型保持原样。
@@ -191,7 +191,7 @@ function ideParameterTypesOf(parts, imports) {
 }
 
 /**
- * 复制引用用的成员引用：重载时补上参数类型，和 IDEA 一致。
+ * 复制引用用的成员引用：重载时补上参数类型。
  *
  * 同一个类里只有这一个方法时给 `com.x.Y#generate`；有同名方法时给
  * `com.x.Y#generate(java.lang.String, java.lang.Long)`——否则读引用的人
@@ -278,7 +278,7 @@ function ideSymbolOfLine(line, query) {
 /**
  * Turn one typed expression into the file queries that can actually match.
  *
- * IDEA addresses code as `a.b.C#member`, which matches neither a file name nor
+ * A reference addresses code as `a.b.C#member`, which matches neither a file name nor
  * file content. Java's own layout is the bridge: `a.b.C` is `a/b/C.java`, so the
  * dots become a path query, and the simple name is kept as a second query for
  * classes that live somewhere else.
@@ -291,7 +291,7 @@ function idePaletteFileQueries(raw) {
   const cut = text.indexOf('#')
   const typePart = cut < 0 ? text : text.slice(0, cut)
   const memberPart = cut < 0 ? '' : text.slice(cut + 1).trim()
-  // IDEA 的引用可以带签名：`Class#method(java.lang.String, java.lang.Long)`。
+  // 引用可以带签名：`Class#method(java.lang.String, java.lang.Long)`。
   // 成员名只取 `(` 之前，参数列表留着按个数/类型挑重载。
   const open = memberPart.indexOf('(')
   const close = memberPart.lastIndexOf(')')
@@ -512,7 +512,7 @@ function idePickDeclaration(rows) {
 /**
  * Find the line of `member` inside one file.
  *
- * A bare word is not enough: `detail` also appears inside `ReconBillDetailResp`,
+ * A bare word is not enough: `detail` also appears inside `OrderDetailResp`,
  * so the search is case-sensitive, scoped to the file, and shaped like a
  * declaration (`name(` for methods, `name;`/`name =` for fields). Comments and
  * annotations are dropped before ranking.
@@ -557,7 +557,7 @@ async function ideMemberLine(store, root, filePath, member, params, isCancelled)
 
 /** The Search Everywhere dialog. */
 function IdePalette({ store, tr, actions, onClose }) {
-  // 「所有」 first, the way IDEA opens: classes, then symbols, then everything else.
+  // 「所有」 first, the way the editor opens: classes, then symbols, then everything else.
   const [category, setCategory] = useState('all')
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState([])

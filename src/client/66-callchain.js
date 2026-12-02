@@ -55,7 +55,7 @@ async function ideInterfacePathsOf(root, name) {
 /**
  * Call sites that reach a method through its contract.
  *
- * A caller holding the interface type (`ReconBillGenerateService service;`)
+ * A caller holding the interface type (`OrderGenerateService service;`)
  * resolves to the interface declaration; the implementation's own references
  * never mention it. Reading the `implements` clause, finding the same method in
  * the interface and asking *there* is what reunites the two halves.
@@ -375,7 +375,7 @@ async function ideCallChain(store, root, options = {}) {
   return tree
 }
 
-/** `ReconBillQueryServiceImpl:339` — the file without its directory or extension. */
+/** `OrderQueryServiceImpl:339` — the file without its directory or extension. */
 function ideChainFileOf(path) {
   const name = ideBasename(path)
   return name.endsWith('.java') ? name.slice(0, -'.java'.length) : name
@@ -502,8 +502,7 @@ function IdeChainPopup({ popup, tr, onPick, onClose }) {
     : `${count}${typeof popup.ms === 'number' ? ` · ${popup.ms}ms` : ''}`
   const notes = []
   if (root !== undefined) {
-    if (typeof root.failed === 'string' && root.failed.startsWith('license:')) notes.push(tr('lspLicense'))
-    else if (root.textual === true || root.failed) notes.push(tr('chainTextual'))
+    if (root.textual === true || root.failed) notes.push(tr('chainTextual'))
     if (root.truncated === true) notes.push(tr('chainTruncated'))
   }
   const note = notes.join(' · ')

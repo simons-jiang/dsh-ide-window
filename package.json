@@ -1,7 +1,7 @@
 {
   "name": "dsh-ide-window",
   "version": "0.5.3",
-  "description": "IDEA-style code workspace for DeepSeek Harness: a centre panel with a workspace file tree, editor tabs and live-updating source, while the left navigation column hides.",
+  "description": "Code workspace for DeepSeek Harness: a centre panel with a workspace file tree, editor tabs and live-updating source; the left navigation column hides while it is open.",
   "type": "module",
   "icon": "icon.svg",
   "exports": {

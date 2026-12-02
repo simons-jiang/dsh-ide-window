@@ -7,7 +7,7 @@
 
 ## 一、一句话说清项目
 
-给 **DeepSeek Harness（DSH）** 写的一个客户端插件：把中央区域做成 **IDEA 风格的代码工作区**——
+给 **DeepSeek Harness（DSH）** 写的一个客户端插件：把中央区域做成**代码工作区**——
 左侧文件树 + 编辑标签页 + 实时源码，进入时自动收起 DSH 自己的左侧导航栏，
 对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区）。
 
@@ -127,11 +127,11 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | 文件 | 职责 |
 |---|---|
 | `platform/contract.js` | 接口文档 + `PLATFORM_METHODS`（测试用它断言实现完整） |
-| `platform/macos.js` | `toPosix` 恒等、`open` 打开浏览器、`.../rg`、`intellij-server`（旧授权路由用） |
-| `platform/windows.js` | `\` ↔ `/` 互转、`cmd /c start` 打开 URL、`rg.exe`、`intellij-server.bat`（旧授权路由用）、`.bat/.cmd` 需要 shell |
+| `platform/macos.js` | `toPosix` 恒等、`open` 打开浏览器、`.../rg` |
+| `platform/windows.js` | `\` ↔ `/` 互转、`cmd /c start` 打开 URL、`rg.exe`、`.bat/.cmd` 需要 shell |
 | `platform/index.js` | `createPlatform(os)`：**只有 macOS（`darwin`/`macos`/`mac`）用 macOS 实现，其他一律 Windows** |
 
-接口：`name`、`toPosix()`、`toNative()`、`isAbsolutePath()`、`expandUserPath()`、`ripgrepSuffixes`、`serverLauncherNames`、`needsShell()`、`openUrlCommand()`、`screenshotCommand()`、`clipboardImageCommand()`。
+接口：`name`、`toPosix()`、`toNative()`、`isAbsolutePath()`、`expandUserPath()`、`ripgrepSuffixes`、`needsShell()`、`openUrlCommand()`、`screenshotCommand()`、`clipboardImageCommand()`。
 
 根路径不是平台差异：需要时用 `node:path` 的 `parse(path).root`。
 
@@ -142,7 +142,7 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 **新增功能兼容清单（每次加功能/修 bug 都要过一遍）**
 
 1. **碰路径 → 归一化**：任何来自 DSH、Git、LSP、用户输入的路径，先 `toPosix`（宿主 `platform.toPosix` / 客户端 `idePlatform.toPosix`）再比较或拼接；展示/复制给用户时用 `toNative`。不要在代码里写死 `/` 或 `\\` 拼接（源文件里就是反斜杠本身）。
-2. **碰外部命令/二进制/系统目录 → 走平台层**：`spawn` 的命令名、`-sources.jar` 的扫描根、IntelliJ 启动器、ripgrep 二进制、默认浏览器命令，都必须从 `platform.*` 取；发现缺口就在 `contract.js` 加成员，然后 `macos.js` 与 `windows.js` 各实现一份（`test/platform.mjs` 会自动断言实现完整）。**Windows 上 `.bat`/`.cmd` 必须带 `shell: true`**（Node CVE-2024-27980 之后直接抛 EINVAL，被 `stderr: 'spawn-failed'` 吞掉就成了「点了没反应」）——统一用 `platform.needsShell(path)` 判断。
+2. **碰外部命令/二进制/系统目录 → 走平台层**：`spawn` 的命令名、`-sources.jar` 的扫描根、ripgrep 二进制、默认浏览器命令，都必须从 `platform.*` 取；发现缺口就在 `contract.js` 加成员，然后 `macos.js` 与 `windows.js` 各实现一份（`test/platform.mjs` 会自动断言实现完整）。**Windows 上 `.bat`/`.cmd` 必须带 `shell: true`**（Node CVE-2024-27980 之后直接抛 EINVAL，被 `stderr: 'spawn-failed'` 吞掉就成了「点了没反应」）——统一用 `platform.needsShell(path)` 判断。
 3. **碰快捷键/手势/菜单文案 → 区分平台**：`⌘`/`⌥` 只属于 macOS，Windows 用 `Ctrl`/`Alt`；客户端统一走 `idePlatformOf(...).gestureLabelKey / gestureChoices / bindingGlyphs`，不要再写 `platform === 'macos' ? ... : ...`。
 4. **碰「在系统里打开」类能力 → 先确认两端都有**：Windows 没有 Finder/终端那种统一入口，拿不准就别做成功能（本次「在 Finder 中显示 / 在终端中打开」就是因此删除的）。
 5. **测试**：`npm test` 必须绿（含 `test/platform.mjs`）；涉及路径解析的功能，在 `test/harness.mjs` 里补一条注入 Windows 平台的用例（`withPlatform`）。客户端与宿主各自实现了一份路径规则（浏览器不能 import 宿主代码），`harness` 里的采样对比（`toPosix`/`isAbsolutePath` 六个样例）就是防漂移的锁，改规则必须两边一起改。
@@ -171,7 +171,6 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | `/dsh-ide/screenshot` | 截屏 | `{}` 抓屏（2560 长边 JPEG）返回 `{path, bytes, quality, dataUrl}`；`{copyOf:path}` 把已有文件写进剪贴板；`{copyDataUrl}` 把编辑器导出图（≤8 MB 请求体）写盘后进剪贴板。失败时 `403 no-screen-permission`（macOS 未授权）或 `500 capture-failed` |
 | `/dsh-ide/screen-permission` | 打开授权面板 | 只 macOS 有效：`open x-apple.systempreferences:…Privacy_ScreenCapture`；其他系统回 `{opened:false}` |
 | `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
-| `/dsh-ide/license` | JetBrains 授权（仅旧 IntelliJ 路径；默认服务器 dsh-lsp-java 不需要授权） | `{action:'status'}` 跑 `intellij-server license status`；`{action:'open'}` 后台跑 `license login --browser` 并回传授权 URL（6 秒内没出现 URL 就回传工具输出）。给这两个 JVM 动词加 `-Didea.log.path=<tmp>`，避免受限环境下写 `~/Library/Logs` 失败 |
 
 ### 3.3.1 跨插件主题约定（和 dsh-git-window）
 
@@ -232,7 +231,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 ## 四、功能清单（都已实现并自测）
 
 ### 4.1 工作区与代码视图
-- 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；IDEA 序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
+- 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；编辑器习惯的排序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
 - 文件树 VCS 着色：**有改动**的文件名蓝绿色（`#2fa79a`）、**新增/未跟踪**棕红色（`#b35f3d`）；数据来自 `/dsh-ide/status`（`state.vcs`，`path → 两位 porcelain 码`），在根目录确定、工作区变更帧（250ms 合并）、窗口聚焦、手动刷新时更新
 - 文件图标：文件夹 20px；`.java` 按声明类型显示 `C`/`I`/`E`/`@`/`R` 徽标（`/dsh-ide/kinds`）；其他文件是文档轮廓 + 语言色首字母
 - 文件树工具栏：定位当前文件 / 展开全部（逐层，≤200 目录）/ 收起全部
@@ -252,9 +251,9 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 ### 4.2 语义导航（LSP：dsh-lsp-java）
 
-> 默认语言服务器是 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：只读的 npm 包，tree-sitter 建索引、索引在工作区外，只实现定义/引用/实现/悬停四个操作，**不需要 JetBrains 账号**。下面 `-32802` / JetBrains 授权那一段只在**仍接 IntelliJ** 的机器上才会触发，保留但不引导（安装引导已改为走 `dsh-lsp-java`）。
+> 默认语言服务器是 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：只读的 npm 包，tree-sitter 建索引、索引在工作区外，只实现定义/引用/实现/悬停四个操作，**不需要账号、不需要授权**。
 - **双击**判定「是不是声明」的关键**不是**看有没有 `(`，而是看名字前面是不是一个**返回类型**：`private void foo(` / `Resp detail(` 算声明；本类里的裸调用 `        foo();`（前面只有缩进）、`page = service.foo(`、`service.foo(` 都不算——之前的正则在裸调用上误判为声明，导致双击本类方法只提示「当前位置就是定义」而不跳转
-- **双击**三义：① 访问器 → 跳字段（Lombok 无源码 getter）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开 IDEA 风格的用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
+- **双击**三义：① 访问器 → 跳字段（Lombok 无源码 getter）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
 - 跳转成功后横幅显示 `→ 文件:行 · 查询 xms · 载入 yms`
 - **Mapper 方法 → XML 语句**：MyBatis 接口方法在 Java 里没有方法体，声明点击原先只会说「当前位置就是定义」。现在双击（或声明跳转）`@Mapper` / `*Mapper.java` 接口里的方法时，会去工作区找对应 mapper XML——**先按 `namespace="<包名.类名>"` 精确匹配**，找不到再按同名 `XMapper.xml`——然后跳到 `id="方法名"` 那一行（`<select>`/`<update>`/`<insert>`/`<delete>`/`<sql>` 都算）。找不到语句才退回原来的提示，绝不会跳到别的方法。判定是纯函数 `ideMapperLooksLikeMapper`（要求 `interface` 且带 `@Mapper` 或以 `Mapper` 结尾），正则由 `ideMapperStatementPattern` 生成，两者在 `test/harness.mjs` 里有用例
 - **用法树的分组信息**：`ideWithSnippets` 给每行补 `module/package/className/method/methodLine`（`ideUsageFileParts` + `ideEnclosingDeclaration` + `ideMethodSignatureOf`，签名跨行也能拼全参数类型；import/package/字段分别归到 `(导入)` / `(包声明)` / `(字段或静态块)`），`ideGroupUsageRows` 只分组不递归，计数按出现次数，和标题「引用 (23)」同一口径
@@ -263,19 +262,18 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **类型位置不会被当成「方法声明」**：`extends ServiceImpl<…>` 这种行在 `ideIsMethodDeclaration` 眼里长得像「返回类型 + 名字」，于是双击类名会走「跳实现」分支——而对一个类来说 `goToImplementation` 返回的是**所有子类**（踩过：弹出「声明 (50)」一屏 Repository）。所以跳转前先过 `ideTypePositionAt`（`extends`/`implements`/`class`/`interface`/`enum`/`record` 之后、泛型参数位置、`new X` 之后都算类型位置），类型位置直接跳过实现兜底，走「类型 → 工作区文件 → jar 源码」那条链
   - 语言服务层的兜底也加了开关：`ideLspDefinition(..., { implementationFallback })`，只有**方法声明**才允许 `goToDefinition` 为空时退到 `goToImplementation`
 - 定义在依赖 jar 内时 → 自动去 sources jar 找源码（含「跳过 javadoc 里的 `{@link #x()}`」判定）
-- 兜底链：LSP → 注解属性 → **工作区内文本声明**（声明形状 `类型 名字(` 的 grep，避免常见名撞上 200 条上限）→ import FQN → jar 源码 → 文本提示。工作区那一步按「接收者声明类型」锁定同名文件（`ideDeclaredType` 容忍 `private final` 修饰符），再按 `ideIsMethodDeclaration` 排除调用行；接收者由 `ideReceiverChain` 解析——返回**点号链的最左段**（`PurchaseOrderStatusEnum.TO_PURCHASE.matches(...)` → 取 `PurchaseOrderStatusEnum`；`field.method(...)` → 取声明类型）；**链式调用换行时（上一行是接收者、本行以 `.` 开头）会往上找 16 行**，这是 `.listByPaymentTradeNos(...)` 这类写法能找到声明的前提；没有接收者时只认本文件里的声明，绝不取工作区里第一个同名方法。它排在 jar 之前，因为工作区文件才是真正的源码
+- 兜底链：LSP → 注解属性 → **工作区内文本声明**（声明形状 `类型 名字(` 的 grep，避免常见名撞上 200 条上限）→ import FQN → jar 源码 → 文本提示。工作区那一步按「接收者声明类型」锁定同名文件（`ideDeclaredType` 容忍 `private final` 修饰符），再按 `ideIsMethodDeclaration` 排除调用行；接收者由 `ideReceiverChain` 解析——返回**点号链的最左段**（`OrderStatusEnum.TO_PURCHASE.matches(...)` → 取 `OrderStatusEnum`；`field.method(...)` → 取声明类型）；**链式调用换行时（上一行是接收者、本行以 `.` 开头）会往上找 16 行**，这是 `.listByPaymentTradeNos(...)` 这类写法能找到声明的前提；没有接收者时只认本文件里的声明，绝不取工作区里第一个同名方法。它排在 jar 之前，因为工作区文件才是真正的源码
 - **jar 源码扫描上限**：设置项（默认 3000，范围 100–20000），随 `/dsh-ide/jar` 请求以 `budget` 传给宿主，宿主再用 `jarBudgetOf()` 夹一次（非法值回落默认，超过上限截断）；安装引导第 5 步让用户装完顺手确认一次。
 - **Maven 仓库位置**：发版给别人用的时候**不假设** `~/.m2/repository`——`/dsh-ide/jar` 每次请求按「插件设置 `mavenRepo` → `~/.m2/settings.xml` 的 `<localRepository>`（先剥掉 `<!-- -->` 注释，否则会读到模板里的 `/path/to/local/repo`，且要求路径真实存在）→ `~/.m2/repository`」解析，查找缓存按 `仓库|类路径` 记录；仓库不存在时返回 `{found:false, reason:'missing-repository'}`，界面提示「Maven 本地仓库不存在: <路径>」。设置项在插件设置里，留空=自动检测；**下面一行直接显示实际在用的路径**（来自 `/dsh-ide/doctor`），目录不存在时变黄标「目录不存在」——placeholder 太淡，不能当检测结果
 - **Git 追溯注解**：代码左侧（git 变化条 / 行号）右键 →「使用 Git 追溯注解」，逐行显示 `日期 作者`，相邻提交交替底色；同一项可关闭。宿主路由 `/dsh-ide/blame` 一次解析整份文件；缓存按 `root|path|version` 且有 30 秒 TTL，注解开启时在「打开注解」与「窗口聚焦」时强制重读，**不跑定时器**（提交不改内容，不能靠 change 事件）；未提交行（零提交）显示「未提交」。注解开启时隐藏行尾 Code Vision。状态在 store 的 `annotate`（`path → true`）与 `codeMenu`
-- **JetBrains 授权（-32802，仅当仍接 IntelliJ）**：IntelliJ 语言服务器需要**有效的服务器授权**，没授权时所有查询都会被拒（`-32802: Request refused: no active JetBrains license`）。处理办法在服务器自己的 CLI 里：`~/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server license status|login|activate|trial|reset`（也可用 `INTELLIJ_SERVER_LICENSE`/`INTELLIJ_SERVER_LICENSE_FILE`/`JETBRAINS_LICENSE_SERVER` 注入），登录后**必须重启 DSH**（授权状态在服务器进程里缓存）。插件侧：识别到授权拒绝后**自动用系统浏览器打开授权页**——宿主跑 `license login --browser`（这个子命令自己会开浏览器并给 URL，宿主不再重复开）；已登录但无授权时命令只打印提示、不给 URL，此时宿主直接 `open https://account.jetbrains.com/licenses`（macOS `open` / Windows `cmd /c start ""`），不依赖 webview 的 `window.open`（Electron 里常被拒）。同时在本次页面生命周期内不再请求 LSP（调用链/定义/调用方都直接走文本兜底），横幅只给一条授权提示，不给用户刷「未找到定义」
 - **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，横幅/提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
-- **用法计数口径（对齐 IDEA）**：服务器按「出现次数」返回（`X x = new X()` 一行两处），弹层列表按行合并（`ideLocationKey` = `path:line`），标题和弹层头部显示的是**出现次数**（`引用 (23)`），行尾对同一行多处标 `×2`。`ideUsageRows()` 负责合并与计数，`ideWithSnippets()` 必须把 `uses` 带过去；声明行本身不计入用法（被点的那一行跳过）。类型/字段场景标题用「引用」（`tabUsages`），方法场景仍是「调用方」（`tabCallers`）。
+- **用法计数口径**：服务器按「出现次数」返回（`X x = new X()` 一行两处），弹层列表按行合并（`ideLocationKey` = `path:line`），标题和弹层头部显示的是**出现次数**（`引用 (23)`），行尾对同一行多处标 `×2`。`ideUsageRows()` 负责合并与计数，`ideWithSnippets()` 必须把 `uses` 带过去；声明行本身不计入用法（被点的那一行跳过）。类型/字段场景标题用「引用」（`tabUsages`），方法场景仍是「调用方」（`tabCallers`）。
 - **用法弹层可缩放、可 Esc、片段高亮**：右下角拖拽调整大小（默认 500×340，范围 360–1200 × 180–900），松手存偏好 `usageWidth`/`usageHeight`，下次打开沿用；Esc 关闭（弹层 `onKeyDown` + window 捕获双保险，`stopPropagation` 防止下层再处理）；行内代码片段走 `ideUsageSnippet()` 按 `ideLangOf(path)` 分词渲染 `.iw-*` 颜色类——不要再直接渲染纯文本，否则关键字没有高亮。
 - **调用方列表里不能出现声明行**：`findReferences` 会把声明一起返回（接口自己的签名行、另一个类的 override 签名行），契约合并（点实现方法时顺带问接口）会把它们混进 references；生成调用方前用 `ideReferenceIsDeclaration` 按行判断并剔除（形状同 `类型 名字(`），否则弹出层会出现「接口 selectPage 是实现的调用方」这种明显错误的行
-- **用量兜底（LSP 无结果时）**：调用方只认同名**调用**（排除声明行）、非静态方法只认 `接收者.名字(` 且接收者的**声明类型**必须是本类/本接口（大写类名当接收者的静态/工具类调用 `ReconBillConverter.toDifferenceResp(…)` 也算本类）（`ideContractNames` 把实现类与其接口都算作 owner，所以实现方法也能找到持有接口的调用方），Java 文件限定；实现方按 `implements 接口` 找类，再在类里找该方法的声明。分节标题都带「（文本匹配）」，不冒充语义结果；三条查询全部失败时提示 `lspFailed`，不再谎报「没有已知调用点」
+- **用量兜底（LSP 无结果时）**：调用方只认同名**调用**（排除声明行）、非静态方法只认 `接收者.名字(` 且接收者的**声明类型**必须是本类/本接口（大写类名当接收者的静态/工具类调用 `OrderConverter.toDifferenceResp(…)` 也算本类）（`ideContractNames` 把实现类与其接口都算作 owner，所以实现方法也能找到持有接口的调用方），Java 文件限定；实现方按 `implements 接口` 找类，再在类里找该方法的声明。分节标题都带「（文本匹配）」，不冒充语义结果；三条查询全部失败时提示 `lspFailed`，不再谎报「没有已知调用点」
   - **同文件的裸调用也算**（`advance(id)` 这种）：私有方法只有本文件能调，别处同名裸调用是本类自己的方法；重载靠**实参个数 vs 形参个数**区分（`ideParenIndex` / `ideArityAt`），读不准就保留。语义查询偶尔回空（项目模型未就绪）时，这条兜底能直接把调用方补出来
   - **`ideTextualIsDeclaration` 的类型段不能含 `\s`**：`[\w$<>\[\],.?\s]+\s+名字\(` 会把缩进 + 裸调用（`        advance(`）当成「类型 + 名字(`」，于是每个调用行都被判成声明、被调用方列表整行丢弃（踩过：⌘+单击 报「没有已知调用点」而调用链里明明有 5 个调用方）。类型必须是**用空格隔开的非空 token**，并排除 `return` / `new` / `throw` 这类语句前缀
-- **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。页面**不再给命令**，而是给一份**交给 AI 的安装引导**，三步：①点按钮复制引导（按钮就在第 1 步下面）②第 2 步说明装的是 `dsh-lsp-java`（只读 npm 包、不需要授权，链接到 npm 包页）③第 3 步完全退出 DSH 再开、点「重新检测」。引导正文写的是 `npm install -g dsh-lsp-java` + `dsh-lsp-stdio` 的 `servers.java`，旧机器的 IntelliJ 参数按「情况 B」原地删掉。
+- **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。页面**不再给命令**，而是给一份**交给 AI 的安装引导**，三步：①点按钮复制引导（按钮就在第 1 步下面）②第 2 步说明装的是 `dsh-lsp-java`（只读 npm 包、不需要授权，链接到 npm 包页）③第 3 步完全退出 DSH 再开、点「重新检测」。引导正文写的是 `npm install -g dsh-lsp-java` + `dsh-lsp-stdio` 的 `servers.java`，旧服务器的参数按「情况 B」原地删掉。
   - **引导内联进 bundle**（`build.mjs` 把 `docs/guides/*.md` 读成 `const IDE_GUIDES = {…}`）：曾经由宿主路由 `/dsh-ide/guide` 按请求读文件，但宿主模块要重启 DSH 才重新加载——用户刷新页面拿到带按钮的新客户端、宿主还是旧的，点下去就是 404，而失败提示又在对话框背后的横幅上，表现成「点了没反应」（用户实测）。现在没有网络也没有版本耦合，`ideGuideText('navigation')` 直接取全文。
   - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
   - 引导文件随包发布（`package.json` 的 `files` 里），`test/guide.mjs` 校验文件本身与「bundle 里确实带了两份引导」。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
@@ -286,9 +284,9 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
   - **Java 服务器单独一行**：显示 `dsh-lsp-java` 的已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成「<node 绝对路径>」「<npm 全局前缀>」。
-- **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`simon · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
+- **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`dev · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
-- **引用格式对齐 IDEA**：`com.x.Y` / `com.x.Y#member`（`ideCodeReferenceOf`，只对 `src/main|test/java|kotlin|…` 下的源码有效，其他文件退回 `@路径#L行 名字`）；**同名方法（重载）要带全限定参数类型**（`ideSymbolReferenceOf` 读文件后判断：`#generate(java.lang.String, java.lang.Long)`，`java.lang.*` 与 import 进来的类型都补全，泛型参数也补），没有重载时保持短格式；符号菜单、文件树、⌘⇧C 都走它。
+- **引用格式**：`com.x.Y` / `com.x.Y#member`（`ideCodeReferenceOf`，只对 `src/main|test/java|kotlin|…` 下的源码有效，其他文件退回 `@路径#L行 名字`）；**同名方法（重载）要带全限定参数类型**（`ideSymbolReferenceOf` 读文件后判断：`#generate(java.lang.String, java.lang.Long)`，`java.lang.*` 与 import 进来的类型都补全，泛型参数也补），没有重载时保持短格式；符号菜单、文件树、⌘⇧C 都走它。
 - **符号右键菜单**：复制名称 / 复制引用 / 复制引用回对话。引用 = `@相对路径` + `#L{n} 名字`（来自 span 的 `data-iw-line`/`data-iw-sym`）；只给路径是信息缺失。chip 要保持是 chip，行号另打字补上；jar 标签页只有「复制名称」
 - **左边栏的归属（面板家族约定，两个全局标记）**：
   - `globalThis.__DSH_ACTIVE_PANEL__`：面板挂载时写自己的 id，卸载时**延后一拍**再看——被别的面板改掉说明换到了兄弟面板，导航栏继续收着；还是自己的 id 才是回对话。
@@ -336,16 +334,16 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 ### 4.3 搜索
 - **Windows 上搜索必须能用**：`resolveRipgrep` 按「Electron 解包目录（`resources/app.asar.unpacked/dsh|/node_modules`）→ asar 目录 → 单文件运行时旁挂 `<exe>-rg` → PATH 里的 `rg`」顺序找二进制并缓存；**找不到或起不来时不再报 503，而是走 `grepFallback`**（Node 自己扫工作区：跳过 `.git/node_modules/target/build/out/dist/.idea` 等，≤4000 文件、单文件 ≤1 MB、命中上限同 rg，实测 1900 文件的仓库 111ms）。rg 输出的路径统一 `platform.toPosix` 并去掉 `./`/`.\`（Windows 反斜杠曾让结果对不上），`relativize` 对相对路径也回 POSIX。搜索失败时弹窗空态显示错误码（`paletteSearchFailed`），不再只写「没有匹配项」。
-- **粘贴 IDEA 引用直接定位**：搜索框接受 `com.x.Y#member` / `com.x.Y#member(java.lang.String, java.lang.Long)` —— `idePaletteFileQueries` 把包名换成路径查询、`#` 后面拆出成员名和参数，`ideMemberLine` 读文件按声明挑重载（参数个数 + 简单类型名匹配），结果行带上成员行号，回车/点击直接跳到那个方法（类结果会显示 `com.x.Y#member`）；没带签名时落到第一个声明。
+- **粘贴引用直接定位**：搜索框接受 `com.x.Y#member` / `com.x.Y#member(java.lang.String, java.lang.Long)` —— `idePaletteFileQueries` 把包名换成路径查询、`#` 后面拆出成员名和参数，`ideMemberLine` 读文件按声明挑重载（参数个数 + 简单类型名匹配），结果行带上成员行号，回车/点击直接跳到那个方法（类结果会显示 `com.x.Y#member`）；没带签名时落到第一个声明。
 - **Search Everywhere**：双击 Shift / 工具栏放大镜 / 快捷键打开，六分类（所有 / 类 / 符号 / 文件 / 文本 / 操作），**默认「所有」**——`类` = 文件即类（`ideFqnOf` 出全限定名）；`符号` = 声明形状的 ripgrep 前缀搜索（`ideSymbolPattern`：类/接口/枚举/record、字段、方法、常量、`function/const/def`），**是文本启发式不是符号索引**，局部变量可能混入；`所有` = 类 → 符号 → 文件（非源码）→ 文本（**含源码文件**，仅去掉与符号行完全相同的行）→ 操作；**结果按匹配度排序**（符号 `ideSymbolRank`、文件 `ideFileRank`、文本 `ideMatchRank`、命令 `ideActionRank`）
 - 样式用 DSH 菜单 token；`⌘P` 聚焦文件树筛选框
 
-### 4.3.1 文件内查找（IDEA 的 Find in File）
+### 4.3.1 文件内查找
 
 `⌘F` / `Ctrl+F` 在代码视图右上角浮出查找条（`.iw-find-bar`，绝对定位，不占代码行）：
 
 - 输入即搜；`.*` 正则、`Aa` 区分大小写、`W` 整词三个开关；右侧 `1/N` 命中计数（无结果是「无结果」，正则写错是「正则无效」+ 输入框红边）
-- 回车下一个、Shift+回车上一个、`↑`/`↓` 按钮同样；命中环绕（末尾回到第一个，和 IDEA 一致）；当前命中自动 `scrollIntoView({block:'center'})`
+- 回车下一个、Shift+回车上一个、`↑`/`↓` 按钮同样；命中环绕（末尾回到第一个）；当前命中自动 `scrollIntoView({block:'center'})`
 - Esc 关闭并清空查询
 - 命中用**深色底**：`.iw-find-hit`（半透明品牌色压黑），`.current` 更重并带一圈描边；底图用 `color-mix` 派生，不给 10 套主题各加变量
 - **命中不破坏语法色**：`ideFindSegments(runs, hits)` 只按命中边界切段、`cls` 保持原样，命中信息另放 `find` 字段；`ideSymbolOfRun` 仍能认出标识符，⌘+单击/双击照常
@@ -550,7 +548,6 @@ dsh plugin --profile desktop add link:~/dev/dsh-ide-window
 | `cannot get property "shortcuts" without inject` | 插件导出没声明该服务 | `build.mjs` 里 `inject: ['slots','locale','shortcuts']` |
 | 快捷键注册整条失败 | 声明了 `web:linux` 默认值（该 profile 只允许 Slash/Comma/Period） | **不要**声明 `web:linux` |
 | `plugins/...client.js?jsrev=… 404` | 重建了 bundle，已开窗口拿的是旧 rev | 让用户 `⌘R` 或重启；批量 URL 里一个过期整批 404 |
-| Windows 上点授权「没反应」 | `spawn` 直接跑 `.bat`/`.cmd`，Node 拒执行抛 EINVAL，被 `child.on('error')` 吞成 `spawn-failed` | `platform.needsShell(path)` + 两个 `spawn` 都传 `shell`（`index.js` 的 `runLicenseCommand`/`openLicenseLogin`） |
 | 客户端与宿主路径规则悄悄分叉 | 两份实现各自演化、没有测试 | harness 的采样对比（6 个样例）锁住 `toPosix`/`isAbsolutePath` |
 | 插引用后出现「点了没反应」或拼出一半路径 | `@` 触发只在词首生效；菜单用 Escape 关闭后焦点已不在输入框 | 先用空格把 mention 与前面的文字分开；每次改插入位置前重新 `caretToEnd(editor)` 聚焦，并在关菜单后等一帧再补尾部字符 |
 | 右键菜单被截断/被覆盖 | `.iw-root` 是 `overflow: hidden`，外壳还有 transform，`position: fixed` 菜单被限制在面板内 | 菜单定位统一走 `useMenuPlacement()`（四个菜单共用，别各写一套 `Math.min`） |

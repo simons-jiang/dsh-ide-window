@@ -250,8 +250,8 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
           onFocus: (event) => event.target.select(),
         }) : null,
       ]),
-      // 服务器说明同样贴着第 2 步：以前这里是 JetBrains 授权入口，
-      // 现在服务器是一个只读 npm 包，链接给包说明页（用户能看到装的是什么）。
+      // 服务器说明贴着第 2 步：服务器是一个只读 npm 包，链接给包说明页，
+      // 用户能看到装的是什么。
       h('li', { key: 's2' }, [
         tr('setupStepServer'),
         h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
@@ -292,7 +292,7 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
   const tr = typeof translate === 'function' ? translate : (key) => key
   const actions = paletteActions ?? []
 
-  // IDEA's gesture: two Shift presses in quick succession open Search Everywhere.
+  // The editor gesture: two Shift presses in quick succession open Search Everywhere.
   // The key and the window come from the shortcut registry, not from here.
   const sequence = IDE_SHORTCUTS.find((entry) => entry.action === 'palette')?.sequence
     ?? { key: 'Shift', repeat: 2, windowMs: 400 }

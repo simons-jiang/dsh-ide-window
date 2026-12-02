@@ -12,7 +12,7 @@
 
 - **调用链和 IDEA 对不上**：⌥+单击（旧版）弹出的链把不同类、不同方法混在一棵树上，层级也乱。现在改成 IDEA 的用法树：模块 → 包 → 类 → 方法（带参数类型）→ 每个调用点，分组可折叠，计数按出现次数（`引用 (17)`）；每个调用点都挂在它真正所在的方法下面，不再出现「不是一个方法却连在一起」。
 - **调用链里列了一堆 import**：import 不是调用点，树里过滤掉；⌘+单击的引用列表照旧保留 import（那确实是对它的引用），所以两边的次数会不一样（23 → 17）。
-- **复制引用只能给 `@路径#L45 名字`**：现在和 IDEA 一致，给 `com.yibuyun.bluewhale.order.repository.DropshipOrderRepository#findByOrderUniqueId`；**同名方法会带上参数类型**（`#generate(java.lang.String, java.lang.Long)`），`java.lang.*` 和 import 进来的类型都补成全限定名，泛型参数也补。
+- **复制引用只能给 `@路径#L45 名字`**：现在和 IDEA 一致，给 `com.example.order.repository.OrderRepository#findByOrderUniqueId`；**同名方法会带上参数类型**（`#generate(java.lang.String, java.lang.Long)`），`java.lang.*` 和 import 进来的类型都补成全限定名，泛型参数也补。
 - **粘一个 IDEA 引用进搜索框只匹配到类**：现在 `com.x.Y#confirm(java.lang.Long, java.lang.String)` 会按签名挑中那个重载，回车直接跳到方法声明那一行；不带参数时落到第一个声明。
 
 ### 修复
@@ -62,7 +62,7 @@
 
 ### 修复
 
-- **双击依赖 jar 里的方法没反应，反而跳回本文件的同名方法**：定义在工作区外时，插件把「打不开」误当成「本文件就是定义」（`jstOrderClient.upload(…)` 会落到 `JushuitanRemoteHelper` 自己的 `upload`）。现在会打开依赖源码的 jar 标签，并停在该方法的声明行；`OrderClient.upload(…)` 这类静态调用也一并支持。
+- **双击依赖 jar 里的方法没反应，反而跳回本文件的同名方法**：定义在工作区外时，插件把「打不开」误当成「本文件就是定义」（`erpClient.upload(…)` 会落到 `ErpRemoteHelper` 自己的 `upload`）。现在会打开依赖源码的 jar 标签，并停在该方法的声明行；`OrderClient.upload(…)` 这类静态调用也一并支持。
 - **`BaseRepository` 这类框架类提示「该 jar 没有源码」**：jar 源码扫描只覆盖前 600 个 `-sources.jar`，而它排在第 700 个。上限提到 4000（实测扫完全部 1932 个约 150ms）。
 
 ## [0.4.8] — 2026-12-01

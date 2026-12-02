@@ -169,31 +169,6 @@ function apply(ctx) {
    * Only commands this panel actually owns: a searchable list of things that do
    * nothing would be worse than a short one that always works.
    */
-  /**
-   * Switch the language server's licence account: sign the machine out of the
-   * current JetBrains account, then open a fresh sign-in. Only a licence verb
-   * can provision the server, which is why a browser sign-in alone does nothing.
-   */
-  const reloginLicense = async () => {
-    store.setNotice(tr('lspReloginRunning'))
-    try {
-      const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
-        ? document.baseURI
-        : 'http://dsh.internal/'
-      const response = await fetch(new URL('dsh-ide/license', base).href, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ action: 'relogin' }),
-      })
-      const answer = await response.json()
-      store.setNotice(answer?.value?.opened === true
-        ? tr('lspReloginOpened')
-        : `${tr('lspFailed')}: ${answer?.error?.code ?? 'license-relogin'}`)
-    } catch (error) {
-      store.setNotice(`${tr('lspFailed')}: ${error?.message ?? 'network'}`)
-    }
-  }
-
   // ---- references handed to the conversation -----------------------------
 
   /** Poll `probe` until it answers, or give up (the UI is not there yet). */
@@ -448,7 +423,7 @@ function apply(ctx) {
   }
 
   async function referenceToChat(path, isDir, suffix = '', reference = '') {
-    // IDEA 格式的引用（com.x.Y#member）本身就是一段可读文本，不插 @路径 芯片。
+    // 引用格式（com.x.Y#member）本身就是一段可读文本，不插 @路径 芯片。
     if (reference !== '') {
       const current = store.getState()
       const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true
@@ -620,7 +595,6 @@ function apply(ctx) {
     // Kept in the list on every runtime: in a browser the entry explains why the
     // feature needs the desktop app instead of silently doing nothing.
     { id: 'screenshot', labelKey: 'paletteActionScreenshot', run: () => { void startScreenshot() } },
-    { id: 'licenseRelogin', labelKey: 'paletteActionLicenseRelogin', run: () => { void reloginLicense() } },
     { id: 'diagnostics', labelKey: 'paletteActionDiagnostics', run: () => { void exportDiagnostics() } },
   ]
 

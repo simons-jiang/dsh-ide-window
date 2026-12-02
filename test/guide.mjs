@@ -31,9 +31,9 @@ check(navigation.length > 2000 && install.length > 1000, 'both guides are substa
 check(bundle.includes('# 代码导航安装引导（给 AI 用）'), 'the bundle carries the navigation guide')
 check(bundle.includes('# 插件安装引导（给 AI 用）'), 'the bundle carries the install guide')
 check(bundle.includes('dsh-lsp-java'), 'the inlined navigation guide names dsh-lsp-java')
-check(!bundle.includes('download.jetbrains.com'), 'the guide no longer downloads the JetBrains server')
-check(!bundle.includes('intellij-server-271'), 'the guide no longer names IntelliJ server archives')
-check(bundle.includes('--system-path='), 'the guide tells the AI to delete the old IntelliJ flags')
+check(navigation.includes('dsh-lsp-java') && !navigation.includes('license login'),
+  'the navigation guide installs the new server without a sign-in step')
+check(navigation.includes('--system-path='), 'the guide tells the AI to delete stale server flags')
 
 // 语言服务的安装/卸载引导：模板随包发出，运行时按条目替换占位符。
 check(lspInstall.length > 1000 && lspRemove.length > 600, 'both language-server guides are substantial',
@@ -69,7 +69,6 @@ for (const [needle, label] of [
   ['⌘Q', 'explains the full restart'],
   ['index.json.gz', 'verifies the index lands outside the workspace'],
   ['LSP_FILE_OUTSIDE_WORKSPACE', 'maps the workspace-boundary failure'],
-  ['-32802', 'warns that stale IntelliJ config still fails'],
 ]) {
   check(navigation.includes(needle), `navigation guide: ${label}`)
 }
@@ -88,8 +87,6 @@ for (const [needle, label] of [
 }
 
 check(!navigation.includes('enable-navigation.sh'), 'navigation guide does not tell the AI to run the removed script')
-check(!navigation.includes('license login'), 'navigation guide no longer walks through JetBrains sign-in')
-check(!navigation.includes('intellij-server-271'), 'navigation guide no longer installs the IntelliJ server')
 check(!install.includes('install.sh'), 'install guide does not tell the AI to run the removed script')
 
 console.log(failures === 0 ? '\nall guide checks passed' : `\n${failures} guide check(s) failed`)

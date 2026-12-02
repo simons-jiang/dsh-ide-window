@@ -78,13 +78,19 @@ function ideMakeTranslator(ctx, boundT) {
     return typeof navigator !== 'undefined' && typeof navigator.language === 'string' ? navigator.language : ''
   }
   const dictionary = () => (/^zh/i.test(localeId()) ? IDE_TEXT_ZH : IDE_TEXT_EN)
-  const translate = (key) => {
+  // 文案里的 `{count}` / `{n}` 由调用方传参数填：少了这一步，界面上会原样
+  // 显示 `{count}`（卡片顶部的「只保留最近 {count} 行」就踩过）。
+  const fill = (text, params) => {
+    if (params === undefined || params === null) return text
+    return String(text).replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match))
+  }
+  const translate = (key, params) => {
     if (typeof boundT === 'function') {
       const value = boundT(key)
-      if (typeof value === 'string' && value !== '' && value !== key) return value
+      if (typeof value === 'string' && value !== '' && value !== key) return fill(value, params)
     }
     const table = dictionary()
-    return table[key] ?? IDE_TEXT_EN[key] ?? key
+    return fill(table[key] ?? IDE_TEXT_EN[key] ?? key, params)
   }
   return translate
 }

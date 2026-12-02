@@ -14,7 +14,7 @@ const IDE_INDENT = 14
 /**
  * Java declaration kinds learned from the Host, keyed by `${root}|${path}`.
  *
- * The tree is file-based, but IDEA's Java badge says what the file declares;
+ * The tree is file-based, but the Java badge says what the file declares;
  * the Host reads the first few KB of each file, and this cache keeps a redraw
  * from asking twice. `''` means "asked, no declaration found".
  */

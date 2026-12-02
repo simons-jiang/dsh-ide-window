@@ -424,7 +424,7 @@ function IdeWorkspaceSettingsSection(props) {
 }
 
 /**
- * Place a context menu the way IDEA does: at the pointer, growing upwards.
+ * Place a context menu the way editors do: at the pointer, growing upwards.
  *
  * The panel clips its content (`overflow: hidden`) and the shell confines fixed
  * popups to the panel wrapper, so the menu must stay inside `.iw-root`. The
@@ -493,7 +493,7 @@ function useMenuPlacement(x, y, width) {
 }
 
 /**
- * The tab context menu, mirroring IDEA's.
+ * The tab context menu, mirroring the editor's.
  *
  * Items that need data this plugin does not own — DSH keeps no draft API for
  * 「添加到智能体上下文」 — copy an `@`-reference instead and say so, rather than
@@ -580,7 +580,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
   const anchor = menu.line > 0 ? `#L${menu.line}` : ''
   const symbolName = String(menu.symbol ?? '').trim()
   const lineSuffix = `${anchor}${symbolName === '' ? '' : ` ${symbolName}`}`
-  // IDEA 的引用格式：com.x.Y#member；同名方法要带参数类型（异步读文件才能判断）。
+  // 引用格式：com.x.Y#member；同名方法要带参数类型（异步读文件才能判断）。
   // 拿不到（非源码）时退回 @路径#L 行 名字。
   const fallbackReference = `${mention}${lineSuffix}`
   const withReference = (action) => run(() => {

@@ -24,7 +24,6 @@ export const macPlatform = {
     '@vscode/ripgrep-darwin-arm64/bin/rg',
     '@vscode/ripgrep-darwin-x64/bin/rg',
   ],
-  serverLauncherNames: ['intellij-server'],
   needsShell: () => false,
   packageManagerCommand: 'npm',
   openUrlCommand: (url) => ({ command: 'open', args: [url] }),

@@ -142,7 +142,7 @@ function IdeFileIcon({ lang, size = 14 }) {
   ])
 }
 
-/** The letter IDEA paints on a Java type badge. */
+/** The letter a Java type badge carries. */
 function ideJavaLetter(kind) {
   if (kind === 'interface') return 'I'
   if (kind === 'enum') return 'E'
@@ -161,7 +161,7 @@ function ideJavaTint(kind) {
   return '#8b95a5'
 }
 
-/** Java type badge: a 1.5px ring carrying IDEA's type letter. */
+/** Java type badge: a 1.5px ring carrying the type letter. */
 function IdeJavaIcon({ kind, size = 16 }) {
   const tint = ideJavaTint(kind)
   const letter = ideJavaLetter(kind)

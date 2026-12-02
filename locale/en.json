@@ -63,7 +63,7 @@
   "shortcutFloatToggle": "Toggle the assistant card",
   "meta": {
     "title": "Code Workspace",
-    "description": "Turns the centre area into an IDEA-style workspace: a workspace file tree, editor tabs and a live-updating source view, with the left navigation column hidden."
+    "description": "Turns the centre area into a code workspace: a workspace file tree, editor tabs and a live-updating source view, with the left navigation column hidden."
   },
   "title": "Code Workspace",
   "subtitle": "Workspace",
@@ -200,7 +200,7 @@
   "setupTitle": "Code navigation is not ready",
   "setupBody": "Browsing, search, Git and copy-reference work already; jumping, call chains and usage counts need a Java language server (dsh-lsp-java). Three steps:",
   "setupStepGuide": "Press “Copy the install guide (for an AI)” below and paste it into any AI assistant (DSH’s own conversation works). It probes this machine — OS, DSH version, profile — and installs the pipeline packages, the server and the config.",
-  "setupStepServer": "It installs dsh-lsp-java — a read-only npm package. No JetBrains account, and the index lives outside the workspace, so nothing is written into the repo. Package page:",
+  "setupStepServer": "It installs dsh-lsp-java: a read-only npm package whose index lives outside the workspace, so nothing is written into the repository. Package page:",
   "setupStepRestart": "Quit DSH completely (⌘Q / tray exit), reopen it, and press “Check again”.",
   "setupCopyGuide": "Copy the install guide (for an AI)",
   "setupGuideCopied": "Copied. Paste it into any AI assistant — it installs and verifies from there.",
@@ -256,10 +256,6 @@
   "implementationLabel": "implementation",
   "alreadyAtDefinition": "Already at the definition",
   "lspUnsupported": "The language server does not support this query; results are text matches",
-  "lspLicense": "Opened the JetBrains licence page in your browser; restart DSH after signing in",
-  "paletteActionLicenseRelogin": "JetBrains licence: sign out and sign in again",
-  "lspReloginRunning": "Signing out of the current JetBrains account and opening the sign-in page…",
-  "lspReloginOpened": "Opened the JetBrains sign-in page; restart DSH after signing in",
   "settingsMavenRepo": "Maven repository",
   "settingsMavenRepoHint": "Dependency sources (-sources.jar) are read from here; leave empty to use Maven settings.xml and ~/.m2/repository",
   "settingsMavenRepoAuto": "Detected automatically",
@@ -328,7 +324,7 @@
   "theme_github_light": "GitHub Light",
   "theme_atom_one_light": "Atom One Light",
   "theme_solarized_light": "Solarized Light",
-  "theme_intellij_light": "IntelliJ Light",
+  "theme_intellij_light": "Classic Light",
   "shortcutScreenshot": "Screenshot (can jump to chat)",
   "shotBusy": "Capturing…",
   "shotRetry": "Retry",

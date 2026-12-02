@@ -3,7 +3,7 @@
 > **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上
 > 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是
 > [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包
-> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要 JetBrains 账号、
+> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、
 > 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。
 >
 > 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，
@@ -121,7 +121,7 @@ pnpm add "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VE
             maxDocumentBytes: 4000000
 ```
 
-### 情况 B：profile 里已经挂着 `lsp-stdio`（例如以前接的是 IntelliJ）
+### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）
 
 **不要重复 `insert`**，直接用 id 覆盖 `servers.java`：
 
@@ -141,9 +141,9 @@ pnpm add "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VE
         maxDocumentBytes: 4000000
 ```
 
-原来的 IntelliJ 参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）
-和 `command: …/intellij-server` **全部删掉**：留着它们服务器要么起不来，要么仍是 JetBrains
-那套、查询被拒（`-32802`）。旧配置里如果还有 `servers` 下的别的语言项，保留不动。
+旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）
+和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。
+旧配置里如果还有 `servers` 下的别的语言项，保留不动。
 
 ### 路径要点
 
@@ -194,7 +194,6 @@ profile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不�
 | 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |
 | 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |
 | `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |
-| `-32802` / `no active JetBrains license` | 旧 IntelliJ 配置还在被引用 | 回到情况 B，删掉 IntelliJ 参数与 `intellij-server` 命令，重启 |
 | `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |
 | `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |
 | `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |
@@ -208,8 +207,8 @@ profile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不�
 2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf "$HOME/.local/lib/dsh-lsp"`）；
 3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；
 4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；
-5. 旧机器上 `~/.dsh/lsp-bin/`（IntelliJ 服务器，解开约 1.2 GB）不再被引用，可以删——
-   **删之前先告诉用户**；想回到 IntelliJ 就恢复 `cordis.patch.yml.bak-*` 备份并重装服务器。
+5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；
+   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。
 
 ## 8. 边界（务必遵守）
 

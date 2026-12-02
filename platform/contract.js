@@ -26,7 +26,6 @@
  * @property {(path: string) => boolean} isAbsolutePath
  * @property {(path: string) => string} expandUserPath  `${user.home}`, `~` → home.
  * @property {string[]} ripgrepSuffixes     Binary paths inside the bundled packages.
- * @property {string[]} serverLauncherNames Launcher file names, in try order.
  * @property {(path: string) => boolean} needsShell  `spawn` needs `shell: true`
  * @property {string} packageManagerCommand  The npm launcher (`npm` / `npm.cmd`).
  * @property {(path: string) => {command: string, args: string[]}} screenshotCommand
@@ -49,7 +48,6 @@ export const PLATFORM_METHODS = [
   'isAbsolutePath',
   'expandUserPath',
   'ripgrepSuffixes',
-  'serverLauncherNames',
   'needsShell',
   'packageManagerCommand',
   'openUrlCommand',

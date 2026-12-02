@@ -347,7 +347,7 @@ const IDE_CSS = `
   tab-size: 4;
 }
 .iw-code-view { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-/* 文件内查找条：浮在代码右上角（IDEA 的 Find in File），不占代码行。 */
+/* 文件内查找条：浮在代码右上角，不占代码行。 */
 .iw-find-bar {
   position: absolute;
   top: 6px;

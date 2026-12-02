@@ -32,7 +32,6 @@ export const windowsPlatform = {
     '@vscode/ripgrep-win32-ia32/bin/rg.exe',
     '@vscode/ripgrep/bin/rg.exe',
   ],
-  serverLauncherNames: ['intellij-server.bat', 'intellij-server.cmd', 'intellij-server.exe', 'intellij-server'],
   // Node (CVE-2024-27980) refuses to spawn a .bat/.cmd without a shell. The
   // licence verbs take no arguments that contain spaces, so a shell is safe.
   needsShell: (path) => /\.(bat|cmd)$/i.test(String(path ?? '')),

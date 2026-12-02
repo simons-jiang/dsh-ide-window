@@ -129,7 +129,7 @@ const IDE_SHORTCUTS = [
     kind: 'key',
     labelKey: 'shortcutCopyReference',
     aliases: ['reference', 'copy', 'chat', '引用', '复制引用', '对话'],
-    // ⌘⇧C is IDEA's "copy reference"; on the Web runtime Ctrl+Shift+C belongs to
+    // ⌘⇧C copies a reference; on the Web runtime Ctrl+Shift+C belongs to
     // the browser's inspector, so that one uses ⌥ instead of ⇧.
     defaults: {
       desktop: { code: 'KeyC', modifiers: ['primary', 'shift'] },

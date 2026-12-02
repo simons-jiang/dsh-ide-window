@@ -69,7 +69,7 @@ function IdeFileTab({ tab, kind, active, store, tr }) {
     onAuxClick: (event) => {
       if (event.button === 1) store.closeTab(tab.path)
     },
-    // Right click opens the same menu IDEA puts on an editor tab.
+    // Right click opens the same menu an editor tab has.
     onContextMenu: (event) => {
       event.preventDefault()
       const box = event.currentTarget.getBoundingClientRect()
@@ -473,7 +473,7 @@ function ideChangeKinds(changes, lineCount) {
 
 // ---- Code Vision ----------------------------------------------------------
 //
-// IDEA puts a line's facts next to the declaration: how many places use it,
+// A line's facts sit next to the declaration: how many places use it,
 // how many classes implement it, and who last touched the line. The counts come
 // from the LSP seam (two queries per declaration), the author from `git blame`;
 // both are cached per file version and fetched only for declarations that are
@@ -868,7 +868,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     })
   }, [lines, findOpen, findQuery, findRegex, findCase, findWhole])
 
-  // 改查询或开关就回到第一个命中，和 IDEA 一致。
+  // 改查询或开关就回到第一个命中。
   useEffect(() => {
     setFindIndex(0)
   }, [findQuery, findRegex, findCase, findWhole])
@@ -1106,9 +1106,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         store.setLspPrompt({ id: setupHint.id })
         return
       }
-      // With no licence the engine refused every query, so "not found" is not
-      // the reader's problem to chase — the missing sign-in is.
-      store.setNotice(ideLspLicenseMissing ? tr('lspLicense') : `${tr('noDefinition')}: ${name}`)
+      store.setNotice(`${tr('noDefinition')}: ${name}`)
     } catch (error) {
       store.setNotice(`${tr('lspFailed')}: ${error?.code ?? error?.message ?? 'unknown'}`)
     }
@@ -1178,7 +1176,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     const root = store.getState().rootPath
     if (root === '' || typeof name !== 'string' || name === '') return false
     const lineText = lines[position.line] ?? ''
-    // `PurchaseOrderStatusEnum.TO_PURCHASE.matches(...)` names its owner in the
+    // `OrderStatusEnum.TO_PURCHASE.matches(...)` names its owner in the
     // leftmost segment; `field.matches(...)` states a variable whose type is
     // declared in this file.
     const chain = ideReceiverChain(lines, position.line, position.character)
@@ -1245,7 +1243,7 @@ function ideIsMethodDeclaration(text, name) {
  *
  * `byOwner` 是声明类型对得上的那些（通常就在 `<Owner>.java` 里）；接收者类型来自
  * 外部依赖时它为空，此时**不能**退回本文件的同名方法——那是另一个类的方法
- * （踩过：双击 `jstOrderClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，
+ * （踩过：双击 `erpClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，
  * 于是永远进不了 jar）。只有读不出接收者类型（`owner` 为空）时，本文件才是唯一
  * 可能的归属。
  *
@@ -1546,12 +1544,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   }
 
   /**
-   * Alt+click shows the same IDEA-style usage tree (direct callers).
+   * Alt+click shows the usage tree (direct callers).
    *
    * It used to recurse: who calls the callers, and so on, until an entry point.
    * That produced a tree as deep as the call graph, with the same methods
    * repeated on every route — reading it needed the call graph, not the method.
-   * The usage tree answers the same question in the shape IDEA shows, and a
+   * The usage tree answers a different question, and a
    * caller that itself matters is one more Alt+click away.
    */
   const showChain = (name, position, event) => showUsages(name, position, event, { tree: true })
@@ -1568,10 +1566,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const anchor = popupAt(event, 620)
     const started = ideNow()
     const root = { name, path: tab.path, line: position.line + 1, position }
-    // A licence refusal is not "this method has no callers"; say what to do.
-    const emptyText = (tree) => (typeof tree?.failed === 'string' && tree.failed.startsWith('license:')
-      ? tr('lspLicense')
-      : tr('chainNone'))
+    const emptyText = () => tr('chainNone')
     const paint = (tree, state, ms) => setPopup({
       kind: 'chain',
       name,
@@ -1609,7 +1604,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           sections.push({ key: 'implText', title: `${tr('tabImplementsText')} (${grouped.implementationsText.length})`, rows: grouped.implementationsText })
         }
         if ((grouped.callers ?? []).length > 0) {
-          // IDEA 的口径是「出现次数」；列表按行合并，所以标题用次数、行尾标 ×N。
+          // 口径是「出现次数」；列表按行合并，所以标题用次数、行尾标 ×N。
           const label = grouped.isMethod === false ? tr('tabUsages') : tr('tabCallers')
           // 调用链只关心「谁调用了它」：import 不是调用点，树上不列；
           // 引用列表照旧保留 import（那确实是引用）。
@@ -1620,7 +1615,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
             const count = options.tree === true
               ? chain.reduce((sum, row) => sum + (Number(row.uses) || 1), 0)
               : (typeof grouped.callerUses === 'number' ? grouped.callerUses : chain.length)
-            // 引用列表保持平铺（IDEA 的用法树只在调用链那一侧用）。
+            // 引用列表保持平铺（用法树只在调用链那一侧用）。
             sections.push({
               key: 'callers',
               title: `${label} (${count})`,
@@ -1655,9 +1650,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         // A failed server is not an answer: say so instead of implying the
         // symbol has no usages. An operation the server does not implement is
         // not an outage either — it just means this answer is text-only.
-        if (typeof grouped.failed === 'string' && grouped.failed.startsWith('license:')) {
-          store.setNotice(tr('lspLicense'))
-        } else if (typeof grouped.failed === 'string' && grouped.failed.startsWith('lsp-unsupported')) {
+        if (typeof grouped.failed === 'string' && grouped.failed.startsWith('lsp-unsupported')) {
           store.setNotice(`${tr('lspUnsupported')}: ${name}`)
         } else {
           store.setNotice(grouped.failed
@@ -1779,7 +1772,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     tabIndex: 0,
     onClick: (event) => {
       // A licence page parked after an LSP refusal opens on the next gesture.
-      ideFlushLicenseUrl()
       // A plain click deliberately does nothing unless the user assigns it one.
       // Selecting and copying source is a more frequent gesture than navigating,
       // and a drag that ends on an identifier must not be mistaken for a request.
@@ -1829,7 +1821,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
             return
           }
         }
-        // A symbol under the pointer gets IDEA's editor menu: name, reference,
+        // A symbol under the pointer gets the editor menu: name, reference,
         // and the reference handed to the conversation.
         const symbol = target.closest('[data-iw-sym]')
         if (symbol !== null) {
@@ -1952,7 +1944,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
 }
 
 /**
- * 文件内查找条（IDEA 的 Find in File）：查询框 + `.*` / `Aa` / `W` 开关 + 命中计数
+ * 文件内查找条：查询框 + `.*` / `Aa` / `W` 开关 + 命中计数
  * + 上下跳转 + 关闭。回车下一个、Shift+回车上一个、Esc 关闭。
  */
 function IdeFindBar(props) {

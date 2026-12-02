@@ -83,16 +83,16 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
 {
   const fixture = [
     '77240de99c9d8c2c3dee7fa4e1bf1d68319879ce 1 1 3',
-    'author simon',
-    'author-mail <simon@example.com>',
+    'author dev',
+    'author-mail <dev@example.com>',
     'author-time 1794792855',
     'author-tz +0800',
-    'committer simon',
+    'committer dev',
     'summary feat: init',
     'filename index.js',
     '\t/**',
     '77240de99c9d8c2c3dee7fa4e1bf1d68319879ce 2 2',
-    'author simon',
+    'author dev',
     'author-time 1794792855',
     '\t * text',
     'aa11bb22cc33dd44ee55ff6677889900aabbccdd 3 3',
@@ -106,8 +106,8 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
   ].join('\n')
   const rows = parseBlame(fixture)
   check(rows.length === 4, 'four blamed lines', JSON.stringify(rows))
-  check(rows[0]?.line === 1 && rows[0]?.author === 'simon', 'the first line keeps its author', JSON.stringify(rows[0]))
-  check(rows[1]?.line === 2 && rows[1]?.author === 'simon', 'a short header (no count) still parses', JSON.stringify(rows[1]))
+  check(rows[0]?.line === 1 && rows[0]?.author === 'dev', 'the first line keeps its author', JSON.stringify(rows[0]))
+  check(rows[1]?.line === 2 && rows[1]?.author === 'dev', 'a short header (no count) still parses', JSON.stringify(rows[1]))
   check(rows[2]?.line === 3 && rows[2]?.author === 'alice', 'a second author is read', JSON.stringify(rows[2]))
   check(rows[0]?.time === 1794792855, 'the author timestamp is kept', String(rows[0]?.time))
   check(rows[3]?.uncommitted === true, 'the zero commit is marked uncommitted', JSON.stringify(rows[3]))
@@ -144,7 +144,7 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
 
 // ---- file-tree menu routes -------------------------------------------------
 {
-  const parsedLog = parseCommitLog('abc1234\tsimon\t2026-11-17\t全选修复\n')
+  const parsedLog = parseCommitLog('abc1234\tdev\t2026-11-17\t全选修复\n')
   check(parsedLog.length === 1 && parsedLog[0].sha === 'abc1234' && parsedLog[0].subject === '全选修复', 'a commit line is parsed', JSON.stringify(parsedLog))
   const refs = parseGitRefs('main\tcommit\nv1.0\ttag\n')
   check(refs.length === 2 && refs[0].kind === 'branch' && refs[1].kind === 'tag', 'refs keep their kind', JSON.stringify(refs))

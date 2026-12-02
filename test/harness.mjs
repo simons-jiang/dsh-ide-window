@@ -549,8 +549,8 @@ const annotateRowsFor = new Function(
 )()
 const untrackedRows = annotateRowsFor(new Map(), 3, '未提交', true)
 check(untrackedRows.get(1)?.label === '未提交', 'an untracked file annotates every line as uncommitted', String(untrackedRows.get(1)?.label))
-const trackedRows = annotateRowsFor(new Map([[1, { author: 'simon', date: '2026/11/16', time: 1, uncommitted: false }]]), 2, '未提交', false)
-check(trackedRows.get(1)?.label === '2026/11/16 simon', 'attributed lines keep date and author', String(trackedRows.get(1)?.label))
+const trackedRows = annotateRowsFor(new Map([[1, { author: 'dev', date: '2026/11/16', time: 1, uncommitted: false }]]), 2, '未提交', false)
+check(trackedRows.get(1)?.label === '2026/11/16 dev', 'attributed lines keep date and author', String(trackedRows.get(1)?.label))
 check((trackedRows.get(2)?.label ?? 'x') === '', 'lines git skipped stay blank when the file is tracked', String(trackedRows.get(2)?.label))
 
 /** Extract one top-level function's source from a client fragment, for unit checks. */
@@ -792,7 +792,7 @@ function sourceFunction(name, file = undefined) {
   ].join('\n'))()
   const overloadLines = [
     'public class S {',
-    '    List<ReconBillEntity> generate(String billType,',
+    '    List<OrderEntity> generate(String billType,',
     '        Long objectId, String currency) {',
     '        return null;',
     '    }',
@@ -803,11 +803,11 @@ function sourceFunction(name, file = undefined) {
   ]
   const parts = refHelpers.ideParameterPartsOf(overloadLines, 1, 'generate')
   check(parts.length === 3 && parts[0] === 'String billType', 'a wrapped parameter list is read to the end', JSON.stringify(parts))
-  const imports = new Map([['ReconBillEntity', 'com.x.ReconBillEntity'], ['List', 'java.util.List']])
+  const imports = new Map([['OrderEntity', 'com.x.OrderEntity'], ['List', 'java.util.List']])
   check(refHelpers.ideParameterTypesOf(parts, imports).join(', ') === 'java.lang.String, java.lang.Long, java.lang.String',
     'parameter types are qualified the way IDEA writes them', JSON.stringify(refHelpers.ideParameterTypesOf(parts, imports)))
-  const genericParts = refHelpers.ideParameterPartsOf(['    void save(List<ReconBillEntity> rows, int n) {'], 0, 'save')
-  check(refHelpers.ideParameterTypesOf(genericParts, imports).join(', ') === 'java.util.List<com.x.ReconBillEntity>, int',
+  const genericParts = refHelpers.ideParameterPartsOf(['    void save(List<OrderEntity> rows, int n) {'], 0, 'save')
+  check(refHelpers.ideParameterTypesOf(genericParts, imports).join(', ') === 'java.util.List<com.x.OrderEntity>, int',
     'generic arguments are qualified too', JSON.stringify(refHelpers.ideParameterTypesOf(genericParts, imports)))
   const store = { readLines: async () => overloadLines }
   check(await refHelpers.ideSymbolReferenceOf(store, 'm/src/main/java/com/x/S.java', 'generate', 2)
@@ -835,14 +835,14 @@ function sourceFunction(name, file = undefined) {
     `async ${sourceFunction('ideMemberLine', '70-palette.js')}`,
     'return { idePaletteFileQueries, ideMemberLine }',
   ].join('\n'))()
-  const referenceQuery = lookup.idePaletteFileQueries('com.yibuyun.bluewhale.order.service.ReconBillService#confirm(java.lang.Long, java.lang.String)')
+  const referenceQuery = lookup.idePaletteFileQueries('com.example.order.service.OrderService#confirm(java.lang.Long, java.lang.String)')
   check(referenceQuery.member === 'confirm', 'the member name stops at the signature', referenceQuery.member)
   check(referenceQuery.params.length === 2, 'the signature keeps its parameters', JSON.stringify(referenceQuery.params))
-  check(referenceQuery.queries.includes('com/yibuyun/bluewhale/order/service/ReconBillService'),
+  check(referenceQuery.queries.includes('com/example/order/service/OrderService'),
     'the package is turned into a path query', JSON.stringify(referenceQuery.queries))
-  check(lookup.idePaletteFileQueries('ReconBillService#confirm').params.length === 0, 'a reference without a signature has no parameters')
+  check(lookup.idePaletteFileQueries('OrderService#confirm').params.length === 0, 'a reference without a signature has no parameters')
   const overloadFile = [
-    'public class ReconBillServiceImpl {',
+    'public class OrderServiceImpl {',
     '    public void confirm(Long id, String type) {',
     '    }',
     '    public void confirm(Long id) {',
@@ -1080,24 +1080,6 @@ function sourceFunction(name, file = undefined) {
   check(relativeTo('/ws', 'C:\\other\\B.java') === null, 'a path outside the root is refused', String(relativeTo('/ws', 'C:\\other\\B.java')))
 }
 
-// ---- LSP licence refusal ---------------------------------------------------
-{
-  const needsLicense = new Function([
-    sourceFunction('ideLspNeedsLicense', '65-lsp.js'),
-  ].join('\n') + '\nreturn ideLspNeedsLicense')()
-  check(needsLicense({ detail: 'Request refused: no active JetBrains license. Run \'intellij-server license login\'' }) === true,
-    'a licence refusal is recognised', 'no active JetBrains license')
-  check(needsLicense({ detail: 'server rejected textDocument/references with JSON-RPC error -32603: boom' }) === false,
-    'an ordinary server error is not a licence refusal', '-32603')
-
-  const failureText = new Function([
-    sourceFunction('ideLspNeedsLicense', '65-lsp.js'),
-    sourceFunction('ideLspFailureText', '65-lsp.js'),
-  ].join('\n') + '\nreturn ideLspFailureText')()
-  const licenceNotice = failureText({ code: 'LSP_SERVER_ERROR', detail: 'Request refused: no active JetBrains license' })
-  check(licenceNotice.startsWith('license:'), 'the failure text marks a licence refusal', licenceNotice)
-}
-
 // ---- Code Vision: method declarations and counts ---------------------------
 {
   const source = [
@@ -1153,13 +1135,13 @@ function sourceFunction(name, file = undefined) {
 
   // Git annotate: one cell per line, banded by adjacent commit.
   const blames = new Map([
-    [1, { author: 'simon', date: '2026/11/3', time: 1 }],
-    [2, { author: 'simon', date: '2026/11/3', time: 1 }],
+    [1, { author: 'dev', date: '2026/11/3', time: 1 }],
+    [2, { author: 'dev', date: '2026/11/3', time: 1 }],
     [3, { author: 'alice', date: '2026/11/4', time: 2 }],
     [5, { author: 'alice', date: '2026/11/4', time: 2 }],
   ])
   const annotate = vision.ideAnnotateRows(blames, 6)
-  check(annotate.get(1)?.label === '2026/11/3 simon', 'an annotate cell names the date and author', JSON.stringify(annotate.get(1)))
+  check(annotate.get(1)?.label === '2026/11/3 dev', 'an annotate cell names the date and author', JSON.stringify(annotate.get(1)))
   check(annotate.get(1)?.band === annotate.get(2)?.band, 'one commit keeps one band', `${annotate.get(1)?.band}/${annotate.get(2)?.band}`)
   check(annotate.get(1)?.band !== annotate.get(3)?.band, 'the next commit starts a new band', `${annotate.get(1)?.band}/${annotate.get(3)?.band}`)
   check(annotate.get(4)?.label === '', 'a line without blame stays empty', JSON.stringify(annotate.get(4)))
@@ -1374,7 +1356,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(qualified?.name === 'OperateLog', 'a fully qualified annotation yields the simple name', JSON.stringify(qualified))
   check(qualified?.offset === 7, 'its offset points at the simple name', String(qualified?.offset))
 
-  check(symbol({ cls: 'iw-type', text: 'ReconBillEntity' })?.name === 'ReconBillEntity', 'a type is still clickable')
+  check(symbol({ cls: 'iw-type', text: 'OrderEntity' })?.name === 'OrderEntity', 'a type is still clickable')
   check(symbol({ cls: 'iw-str', text: '@OperateLog' }) === undefined, 'a string is never clickable')
   check(symbol({ cls: 'iw-ann', text: '@' }) === undefined, 'a bare @ is not a symbol')
 }
@@ -1516,9 +1498,9 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 
 
   // 接收者类型来自外部 jar 时，不能退回本文件的同名方法。踩过 —— 双击
-  // `jstOrderClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，永远进不了 jar。
+  // `erpClient.upload(…)` 落到了 RemoteHelper 自己的 `upload` 上，永远进不了 jar。
   const candidatesOf = new Function(`${grabSource('ideDeclarationCandidates', '30-code.js')}\nreturn ideDeclarationCandidates`)()
-  const ownUpload = { path: 'remote/JushuitanRemoteHelper.java', line: 39 }
+  const ownUpload = { path: 'remote/ErpRemoteHelper.java', line: 39 }
   const jarUpload = { path: 'client/OrderClient.java', line: 12 }
   check(candidatesOf('OrderClient', [], [ownUpload]).length === 0,
     'an external owner never falls back to the clicked file', JSON.stringify(candidatesOf('OrderClient', [], [ownUpload])))
@@ -1531,7 +1513,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   // jar 源码是整份类文件：落到方法声明行，而不是类里第一个调用点。
   const jarLineOf = new Function(`${grabSource('ideIsMethodDeclaration', '30-code.js')}\n${grabSource('ideJarDeclarationLine', '30-code.js')}\nreturn ideJarDeclarationLine`)()
   const jarInterface = [
-    'package com.yibuyun.jushuitan.client;',
+    'package com.example.erp.client;',
     '',
     'public interface OrderClient {',
     '    /** 上传平台订单. */',
@@ -1547,7 +1529,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 
   // 形参列表和实参列表都可能跨行：数的时候要从本文件的行往后数，别只看 grep 那一行。
   const wrappedDeclaration = [
-    '    public List<ReconBillEntity> generate(String billType, Long objectId, String periodCode,',
+    '    public List<OrderEntity> generate(String billType, Long objectId, String periodCode,',
     '            String currency) {',
   ]
   const wrappedCall = [
@@ -1831,21 +1813,21 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   // 枚举常量作接收者：`Type.CONSTANT.matches(...)` 的 owner 是最左边的类型。
   const enumReceiver = build({ definition: async () => ({ locations: [], ms: 3 }) }, true, {
     lines: [
-      'class PurchaseOrderServiceImpl {',
-      '  void confirm(PurchaseOrderConfirmReq req) {',
-      '    Assert.isTrue(PurchaseOrderStatusEnum.TO_PURCHASE.matches(purchaseOrder.getStatus()), "x");',
+      'class OrderServiceImpl {',
+      '  void confirm(OrderConfirmReq req) {',
+      '    Assert.isTrue(OrderStatusEnum.TO_PURCHASE.matches(order.getStatus()), "x");',
       '  }',
       '}',
     ],
     greps: [
       { path: 'other/OrderCodeEnum.java', line: 13, text: '    default boolean matches(String code) {' },
-      { path: 'enums/PurchaseOrderStatusEnum.java', line: 85, text: '    public boolean matches(Integer code) {' },
+      { path: 'enums/OrderStatusEnum.java', line: 85, text: '    public boolean matches(Integer code) {' },
     ],
   })
-  const enumLine = '    Assert.isTrue(PurchaseOrderStatusEnum.TO_PURCHASE.matches(purchaseOrder.getStatus()), "x");'
+  const enumLine = '    Assert.isTrue(OrderStatusEnum.TO_PURCHASE.matches(order.getStatus()), "x");'
   await enumReceiver.api.jump('matches', { line: 2, character: enumLine.indexOf('matches') }, { clientX: 10, clientY: 10 })
   const enumNotice = String(enumReceiver.notices.slice(-1)[0] ?? '')
-  check(enumNotice.includes('PurchaseOrderStatusEnum.java:85') && !enumNotice.includes('OrderCodeEnum'),
+  check(enumNotice.includes('OrderStatusEnum.java:85') && !enumNotice.includes('OrderCodeEnum'),
     'an enum constant receiver names its owning type', enumNotice)
 
   // 类型名：工作区里的类优先于已发布的 sources jar 副本。
@@ -2634,9 +2616,9 @@ function floatTranscriptSource() {
     check(titleOf('一'.repeat(21)) === `${'一'.repeat(20)}…`, 'the 21st character becomes an ellipsis', titleOf('一'.repeat(21)))
     check(titleOf('  ') === '' && titleOf(undefined) === '', 'a blank title stays blank')
     const hueOf = new Function(`${grabSource('ideFloatWorkspaceHue', '74-float.js')}\nreturn ideFloatWorkspaceHue`)()
-    const hueA = hueOf('/Users/simon/Documents/myWorkspace/杂项/dsh-ide-window')
-    check(hueA === hueOf('/Users/simon/Documents/myWorkspace/杂项/dsh-ide-window'), 'one workspace keeps one hue', String(hueA))
-    check(hueA !== hueOf('/Users/simon/Documents/workspace/bluewhale-order-service'), 'two workspaces differ', `${hueA} vs ${hueOf('/Users/simon/Documents/workspace/bluewhale-order-service')}`)
+    const hueA = hueOf('/ws/alpha')
+    check(hueA === hueOf('/ws/alpha'), 'one workspace keeps one hue', String(hueA))
+    check(hueA !== hueOf('/ws/beta'), 'two workspaces differ', `${hueA} vs ${hueOf('/ws/beta')}`)
     check(hueA >= 0 && hueA < 360, 'a hue stays in range', String(hueA))
     check(hueOf('') === 214, 'no workspace falls back to a neutral hue', String(hueOf('')))
     check(bundle.includes('session.loadOlder()') && bundle.includes('floatLoadingOlder'),
@@ -2691,7 +2673,7 @@ function floatTranscriptSource() {
     check(runsOf('def foo(self):', 'py').includes('def:iw-kw'), 'Python 的关键字来自 Python 那张表')
     check(runsOf('val x = 1', 'kotlin').includes('val:iw-kw'), 'Kotlin 有关键字 val')
     check(runsOf('List<String> names = new ArrayList<>();', 'java').includes('List:iw-type'), '首字母大写仍是类型色')
-    check(runsOf('.map(ReconBillEntity::getCurrency)', 'java').includes('getCurrency:iw-fn'),
+    check(runsOf('.map(OrderEntity::getCurrency)', 'java').includes('getCurrency:iw-fn'),
       '方法引用 A::b 里的 b 上方法色')
     check(runsOf('private void doGenerate(', 'java').includes('doGenerate:iw-fn'), '名字后面跟 ( 仍是方法色')
     check(runsOf('type', 'conf').every((run) => !run.endsWith(':iw-kw')), '没关键字的语言不瞎染色')
@@ -3405,10 +3387,10 @@ function floatTranscriptSource() {
     'return ideChainCompareBranches',
   ].join('\n'))()
   const branch = (path, line) => ({ path, line })
-  check(branchOrder(branch('/ws/controller/ReconBillController.java', 164), branch('/ws/service/ReconBillServiceImpl.java', 281)) < 0,
-    'branches are ordered by the caller file name', String(branchOrder(branch('/ws/controller/ReconBillController.java', 164), branch('/ws/service/ReconBillServiceImpl.java', 281))))
-  check(branchOrder(branch('/ws/a/ReconBillController.java', 164), branch('/ws/b/ReconBillController.java', 86)) < 0,
-    'a shared file name falls back to the path', String(branchOrder(branch('/ws/a/ReconBillController.java', 164), branch('/ws/b/ReconBillController.java', 86))))
+  check(branchOrder(branch('/ws/controller/OrderController.java', 164), branch('/ws/service/OrderServiceImpl.java', 281)) < 0,
+    'branches are ordered by the caller file name', String(branchOrder(branch('/ws/controller/OrderController.java', 164), branch('/ws/service/OrderServiceImpl.java', 281))))
+  check(branchOrder(branch('/ws/a/OrderController.java', 164), branch('/ws/b/OrderController.java', 86)) < 0,
+    'a shared file name falls back to the path', String(branchOrder(branch('/ws/a/OrderController.java', 164), branch('/ws/b/OrderController.java', 86))))
   check(branchOrder(branch('/ws/x/Svc.java', 300), branch('/ws/x/Svc.java', 95)) > 0,
     'one file keeps its branches in line order', String(branchOrder(branch('/ws/x/Svc.java', 300), branch('/ws/x/Svc.java', 95))))
   check(branchOrder(branch('/ws/a/alpha.java', 1), branch('/ws/b/Zulu.java', 1)) < 0,
@@ -3558,8 +3540,8 @@ sandbox.innerWidth = 1440
   ].join('\n') + '\nreturn { ideTextualIsDeclaration, ideTextualIsCall, ideTextualIsReceiverCall }')()
 
   const chainOf = new Function(`${sourceFunction('ideReceiverChain', '65-lsp.js')}\nreturn ideReceiverChain`)()
-  const enumCall = '    Assert.isTrue(PurchaseOrderStatusEnum.TO_PURCHASE.matches(status), "x");'
-  check(chainOf([enumCall], 0, enumCall.indexOf('matches')) === 'PurchaseOrderStatusEnum.TO_PURCHASE',
+  const enumCall = '    Assert.isTrue(OrderStatusEnum.TO_PURCHASE.matches(status), "x");'
+  check(chainOf([enumCall], 0, enumCall.indexOf('matches')) === 'OrderStatusEnum.TO_PURCHASE',
     'a dotted receiver keeps every segment', chainOf([enumCall], 0, enumCall.indexOf('matches')))
   const broken = ['    list = paymentRecordOrderRelationRepository', '        .listByPaymentTradeNos(set).stream()']
   check(chainOf(broken, 1, broken[1].indexOf('listByPaymentTradeNos')) === 'paymentRecordOrderRelationRepository',
@@ -3724,12 +3706,23 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(!bundleText.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
   check(!bundleText.includes('setupStepScript'), 'the old step-by-step command keys are gone')
   check(bundleText.includes('setupStepServer'), 'the dialog explains the Java server it installs')
-  check(!bundleText.includes('setupStepLicence'), 'the JetBrains licence step is gone from the dialog')
+  check(!bundleText.includes('setupStepLicence'), 'the licence step is gone from the dialog')
 
   const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
   const en = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8'))
   const parity = Object.keys(zh).filter((key) => !(key in en)).concat(Object.keys(en).filter((key) => !(key in zh)))
   check(parity.length === 0, 'the two locales carry the same keys', parity.slice(0, 4).join(','))
+  const translator = new Function([
+    "const IDE_TEXT_ZH = { floatStartCapped: '卡片只保留最近 {count} 行，更早的请看会话框' }",
+    "const IDE_TEXT_EN = { floatStartCapped: 'keeps the newest {count} rows' }",
+    sourceFunction('ideMakeTranslator', '10-core.js'),
+    'return ideMakeTranslator({}, undefined)',
+  ].join('\n'))()
+  check(translator('floatStartCapped', { count: 7 }).includes('7')
+    && !translator('floatStartCapped', { count: 7 }).includes('{count}'),
+    'a placeholder is filled from the parameters', translator('floatStartCapped', { count: 7 }))
+  check(translator('floatStartCapped').includes('{count}'),
+    'without parameters the template is untouched')
   for (const key of ['setupStepGuide', 'setupStepServer', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix']) {
     check(typeof zh[key] === 'string' && zh[key] !== '' && typeof en[key] === 'string' && en[key] !== '', `locale key ${key} exists in both`)
   }
@@ -3738,14 +3731,13 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'the list owns the numbering')
   check(zh.setupStepGuide.includes('复制安装引导') && zh.setupStepRestart.includes('退出 DSH'),
     'the steps name the copy button and the restart in order')
-  // 服务器换成 dsh-lsp-java 之后不再需要 JetBrains 账号：弹窗与文案都不能再提。
   check(!('setupLicence' in zh) && !('setupLicence' in en), 'the old licence-entry key is gone')
-  check(!zh.setupBody.includes('JetBrains') && !en.setupBody.includes('JetBrains'),
-    'the dialog body no longer names JetBrains')
+  check(!zh.setupBody.includes('账号') && !en.setupBody.includes('account'),
+    'the dialog body does not ask for an account')
   check(zh.setupStepServer.includes('dsh-lsp-java') && en.setupStepServer.includes('dsh-lsp-java'),
     'the second step explains the server that gets installed')
-  check(!zh.setupGuidePrefix.includes('IntelliJ') && !en.setupGuidePrefix.includes('IntelliJ'),
-    'the copied prompt no longer asks for the IntelliJ server')
+  check(!zh.setupGuidePrefix.includes('--eula') && !en.setupGuidePrefix.includes('--eula'),
+    'the copied prompt does not ask for licensing flags')
   for (const key of ['setupStepScript', 'setupCopyAll', 'setupCopying']) {
     check(!(key in zh), `locale key ${key} removed`)
   }
@@ -3768,17 +3760,21 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     return { IDE_LSP_SERVERS, ideLangOf, ideLspServerOfLang, ideLspNoProvider, ideLspSetupHint, ideLspGuide, ideLspStateOf }
   `)()
 
-  check(sandbox.IDE_LSP_SERVERS.length === 8, 'the catalog lists the eight circled languages', String(sandbox.IDE_LSP_SERVERS.length))
+  check(sandbox.IDE_LSP_SERVERS.length === 7, 'the catalog lists the seven circled languages', String(sandbox.IDE_LSP_SERVERS.length))
   check(sandbox.IDE_LSP_SERVERS.every((entry) => entry.langs.every((lang) => sandbox.ideLspServerOfLang(lang) === entry)),
     'every language id maps back to its own entry')
   check(sandbox.ideLspServerOfLang('kt') === undefined, 'a language outside the catalog has no entry')
   for (const [path, lang] of Object.entries({
     'a.ts': 'ts', 'a.tsx': 'ts', 'a.js': 'js', 'a.py': 'py', 'a.go': 'go', 'a.c': 'c', 'a.cpp': 'cpp',
-    'a.sh': 'sh', 'a.sql': 'sql', 'a.yaml': 'yaml', 'a.json': 'json', 'a.html': 'html', 'a.css': 'css', 'a.md': 'md',
+    'a.sh': 'sh', 'a.sql': 'sql', 'a.json': 'json', 'a.html': 'html', 'a.css': 'css',
   })) {
     check(sandbox.ideLangOf(path) === lang && sandbox.ideLspServerOfLang(lang) !== undefined,
       `${path} resolves to a cataloged language server`, sandbox.ideLangOf(path))
   }
+  check(sandbox.ideLangOf('a.yaml') === 'yaml' && sandbox.ideLspServerOfLang('yaml') === undefined,
+    'yaml keeps its own tokenizer language but is no longer offered as a server', String(sandbox.ideLspServerOfLang('yaml')))
+  check(sandbox.ideLangOf('a.md') === 'md' && sandbox.ideLspServerOfLang('md') === undefined,
+    'markdown keeps its preview language but is no longer offered as a server', String(sandbox.ideLspServerOfLang('md')))
 
   const typescript = sandbox.IDE_LSP_SERVERS.find((entry) => entry.id === 'typescript')
   const install = sandbox.ideLspGuide(typescript, 'install')
@@ -3852,8 +3848,8 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     sourceFunction('ideGroupUsageRows', '65-lsp.js'),
     'return { ideUsageFileParts, ideMethodSignatureOf, ideGroupUsageRows }',
   ].join('\n'))()
-  const parts = treeHelpers.ideUsageFileParts('bluewhale-order-service-application/src/main/java/com/a/b/C.java')
-  check(parts.module === 'bluewhale-order-service-application', 'the first segment is the module', JSON.stringify(parts))
+  const parts = treeHelpers.ideUsageFileParts('order-service-application/src/main/java/com/a/b/C.java')
+  check(parts.module === 'order-service-application', 'the first segment is the module', JSON.stringify(parts))
   check(parts.package === 'com.a.b', 'the package is the path after src/main/java', JSON.stringify(parts))
   check(parts.className === 'C', 'the file name without .java is the class', JSON.stringify(parts))
   const roots = treeHelpers.ideUsageFileParts('src/main/java/com/a/B.java')

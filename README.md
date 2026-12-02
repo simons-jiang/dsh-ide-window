@@ -1,6 +1,6 @@
 # dsh-ide-window
 
-DeepSeek Harness（DSH）的 **IDEA 风格代码工作区**插件：把中央区域切成「文件树 + 编辑标签页 + 实时源码」，进入时自动收起左侧导航栏，对话随时可切回。
+DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「文件树 + 编辑标签页 + 实时源码」，进入时自动收起左侧导航栏，对话随时可切回。
 
 - 目标 DSH：**0.2.2-rc.3 及以上（0.2.x）**（桌面版或 Web 版都可以，`engines.dsh` 会拦住 0.3 及更旧版本）
 - LSP 管道包版本**跟随当前 DSH**（安装引导会读取当前版本，不写死），DSH 升级后把导航引导重跑一次即可
@@ -117,7 +117,7 @@ DeepSeek Harness（DSH）的 **IDEA 风格代码工作区**插件：把中央区
 
 - **跟随 DSH**（默认）：直接使用宿主的设计 token，深浅色随 DSH 走
 - 深色 5 套：海洋蓝 Oceanic、淡紫夜色 Palenight、德古拉 Dracula、Monokai Pro、夜枭 Night Owl
-- 浅色 5 套：Material 浅色、GitHub 浅色、Atom One 浅色、Solarized 浅色、IntelliJ 浅色
+- 浅色 5 套：Material 浅色、GitHub 浅色、Atom One 浅色、Solarized 浅色、经典浅色
 
 每套主题就是一个文件：`themes/<id>.css`。它只做一件事——把 DSH 的 alias token 作用域内改掉：
 
@@ -189,7 +189,7 @@ DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作�
 
 依赖源码（双击进 jar）读取的是本地 Maven 仓库里的 `-sources.jar`：设置 →「代码工作区」里有「Maven 本地仓库」和「jar 源码扫描上限」（默认 3000）两项，扫不完时调大上限即可。
 
-Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要 JetBrains 账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
+Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
 
 ### 把引导交给 AI（推荐）
 
@@ -198,7 +198,7 @@ Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java
 1. 探测系统 / 架构 / DSH 版本 / profile / DSH 自带的 Node；
 2. `npm install -g dsh-lsp-java` 装服务器（全局装失败时改用户目录，不动 npm 缓存）；
 3. 装管道包 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`（版本跟当前 DSH 走），可选 `dsh-tool-lsp` 给 agent 的 `lsp` 工具；
-4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio`（已有 IntelliJ 配置就原地覆盖，把 `--eula` / `--system-path` 等旧参数删干净）；
+4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio`（已有 `servers.java` 就原地覆盖，把旧参数删干净）；
 5. 让你完全退出 DSH 重开；
 6. 验证：横幅消失、双击跳转、`⌥+单击` 看调用链、索引文件落在工作区外。
 
@@ -209,7 +209,7 @@ Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java
 
 - **Node.js ≥ 20**：DSH 自带 24.x，配置里用它的绝对路径，不依赖 GUI 的 PATH。
 - **一点磁盘**：索引约 0.8 MB / 1000 个 Java 文件；外部依赖跳转需要 Maven 本地仓库里的 `*-sources.jar`（没装 sources 的依赖查不到，不会反编译）。
-- **不需要授权**：没有 JetBrains 账号、没有 `-32802` 这一档问题。以前装的 IntelliJ 服务器（`~/.dsh/lsp-bin`，约 1.2 GB）可以删掉。
+- **不需要授权**：不用登录、不用授权，也没有「授权过期」这一档问题。旧方案留下的 `~/.dsh/lsp-bin` 可以删掉。
 
 ### 想手动来
 
@@ -234,7 +234,7 @@ Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java
 
    pnpm 用 DSH 自带的那份（`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/`），否则会撞上 `ERR_PNPM_UNEXPECTED_STORE`。
 
-3. **配置**：profile 里没有 `lsp-stdio` 就在 `cordis.patch.yml` 顶部插两行 `lsp` / `lsp-stdio`；已经有（例如以前接的 IntelliJ）就直接覆盖 `servers.java`：
+3. **配置**：profile 里没有 `lsp-stdio` 就在 `cordis.patch.yml` 顶部插两行 `lsp` / `lsp-stdio`；已经有就直接覆盖 `servers.java`：
 
    ```yaml
    - id: lsp-stdio
@@ -338,7 +338,7 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 ```
 ~/.dsh/profiles/<profile>/   profile 配置（bundles、cordis.patch.yml）
 ~/.dsh/sessions/             会话数据
-~/.dsh/lsp-data/dsh-lsp-java/      语言服务器索引（`~/.dsh/lsp-bin` 是旧 IntelliJ 服务器，已不再使用）
+~/.dsh/lsp-data/dsh-lsp-java/      语言服务器索引（`~/.dsh/lsp-bin` 是旧方案，已不再使用）
 ~/.dsh/logs/dsh-ide-window.log     诊断日志
 ```
 

@@ -35,80 +35,6 @@ function ideLspUrl() {
  */
 const ideLspUnsupported = new Set()
 
-/**
- * Whether one error says the machine has no licence for the language server.
- *
- * The JetBrains server refuses every request with `-32802: no active JetBrains
- * license`; the only cure is signing in with a licensed account outside the
- * plugin, so this is not retried on every click.
- */
-function ideLspNeedsLicense(error) {
-  const text = `${error?.detail ?? ''} ${error?.message ?? ''}`
-  return /-32802|no active JetBrains license/i.test(text)
-}
-
-/** Set once the server answered that this machine has no licence. */
-let ideLspLicenseMissing = false
-
-/** The URL the next real click should open, and whether we asked the host already. */
-let ideLicenseUrlPending = ''
-let ideLicenseRequested = false
-
-/**
- * Start the JetBrains sign-in through the host.
- *
- * The host runs `intellij-server license login --browser` and returns the URL
- * the account flow opened. A popup without a user gesture is easy to block, so
- * the URL is also parked for the next click (`ideFlushLicenseUrl`). When the
- * machine is already signed in without a licence the tool prints guidance
- * instead of a URL; the account's licence page is the useful destination then.
- */
-async function ideRequestLicenseLogin() {
-  if (ideLicenseRequested) return
-  ideLicenseRequested = true
-  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
-    ? document.baseURI
-    : 'http://dsh.internal/'
-  let answer
-  try {
-    const response = await fetch(new URL('dsh-ide/license', base).href, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'open' }),
-    })
-    answer = await response.json()
-  } catch (error) {
-    void error
-    answer = undefined
-  }
-  // The host opens the page with the platform browser (`open`/`xdg-open`),
-  // which is the only reliable way out of a webview. `window.open` stays as a
-  // fallback when the host could not launch anything.
-  if (answer?.value?.opened === true) return
-  const url = typeof answer?.value?.url === 'string' && answer.value.url !== ''
-    ? answer.value.url
-    : 'https://account.jetbrains.com/licenses'
-  ideLicenseUrlPending = url
-  try {
-    const opened = globalThis.open?.(url, '_blank', 'noopener')
-    if (opened !== null && opened !== undefined) ideLicenseUrlPending = ''
-  } catch (error) {
-    void error
-  }
-}
-
-/** Open the parked licence page while a click's user gesture is still fresh. */
-function ideFlushLicenseUrl() {
-  if (ideLicenseUrlPending === '') return
-  const url = ideLicenseUrlPending
-  ideLicenseUrlPending = ''
-  try {
-    globalThis.open?.(url, '_blank', 'noopener')
-  } catch (error) {
-    void error
-  }
-}
-
 /** Whether one error means the server does not implement this operation. */
 function ideLspUnsupportedBy(error) {
   const text = `${error?.detail ?? ''} ${error?.message ?? ''}`
@@ -116,12 +42,6 @@ function ideLspUnsupportedBy(error) {
 }
 
 async function ideLspQuery(payload, signal) {
-  if (ideLspLicenseMissing) {
-    const refused = new Error('no active JetBrains license')
-    refused.code = 'LSP_NO_LICENSE'
-    refused.detail = 'the language server has no active licence on this machine'
-    throw refused
-  }
   if (ideLspUnsupported.has(payload?.operation)) {
     const skipped = new Error('operation not supported by the server')
     skipped.code = 'lsp-unsupported'
@@ -159,11 +79,6 @@ async function ideLspQuery(payload, signal) {
       message: failure?.message,
       detail: failure?.detail,
     })
-    if (ideLspNeedsLicense(failure)) {
-      // First refusal: start the sign-in so the page is one click away.
-      if (!ideLspLicenseMissing) void ideRequestLicenseLogin()
-      ideLspLicenseMissing = true
-    }
     throw failure
   }
   return parsed.value
@@ -532,7 +447,7 @@ async function ideLineText(store, path, line, cache) {
 /**
  * Collapse reference locations to one row per line, keeping the occurrence count.
  *
- * IDEA counts occurrences (`24 个用法`), the popup lists lines — one row per line
+ * Occurrences are counted (`24 个用法`), the popup lists lines — one row per line
  * reads better, but hiding the extra occurrences would under-report. The row
  * carries `uses` so the list can mark it, while the section title counts
  * occurrences.
@@ -559,7 +474,7 @@ function ideUsageRows(locations, keyOf) {
   return { rows, total }
 }
 
-/** 工作区相对路径 → IDEA 用法树里的模块 / 包 / 类。 */
+/** 工作区相对路径 → 用法树里的模块 / 包 / 类。 */
 function ideUsageFileParts(path) {
   const parts = String(path ?? '').split('/').filter((part) => part !== '')
   const file = parts[parts.length - 1] ?? ''
@@ -572,7 +487,7 @@ function ideUsageFileParts(path) {
   return { module, package: dirs.join('.'), className }
 }
 
-/** `create(DropshipOrderCreateReq, DropshipOrderSourceEnum)` —— IDEA 方法节点的标签。 */
+/** `create(OrderCreateReq, OrderSourceEnum)` —— 方法节点的标签。 */
 function ideMethodSignatureOf(lines, declarationIndex, name) {
   const label = String(name ?? '')
   const list = Array.isArray(lines) ? lines : []
@@ -628,9 +543,9 @@ function ideMethodSignatureOf(lines, declarationIndex, name) {
 }
 
 /**
- * 把用法行折成 IDEA 的树：模块 → 包 → 类 → 方法 → 用法。
+ * 把用法行折成树：模块 → 包 → 类 → 方法 → 用法。
  *
- * IDEA 的「查找用法」不是一个平铺列表：同一处代码出现在哪个类、哪个方法里，
+ * 「查找用法」不是一个平铺列表：同一处代码出现在哪个类、哪个方法里，
  * 是读结果时最要紧的信息。这里只做分组，不递归——调用链的“谁又调用了调用者”
  * 交给再次点击，避免一棵越爬越深的祖先树。
  */
@@ -672,7 +587,7 @@ async function ideWithSnippets(store, locations) {
     const declaration = ideEnclosingDeclaration(lines, location.line)
     const parts = ideUsageFileParts(location.path)
     const text = String(lines[location.line - 1] ?? '').trim()
-    // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，IDEA 同样单列一行。
+    // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，同样单列一行。
     let method = ''
     let methodLine
     if (declaration !== undefined) {
@@ -766,7 +681,7 @@ function ideReceiverOfCall(lines, line, character) {
 }
 
 /**
- * The dotted expression a call is made on: `PurchaseOrderStatusEnum.TO_PURCHASE`.
+ * The dotted expression a call is made on: `OrderStatusEnum.TO_PURCHASE`.
  *
  * A single identifier is not enough when the receiver is a static call target or
  * an enum constant — the class that owns the method is the leftmost segment.
@@ -959,7 +874,7 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
     const owners = Array.isArray(options.ownerNames) && options.ownerNames.length > 0 ? options.ownerNames : ['']
     const declared = ideDeclaredType(lines, receiver)
     if (owners.includes('') || owners.includes(declared)) return true
-    // `ReconBillConverter.toDifferenceResp(…)` keeps the class name as the
+    // `OrderConverter.toDifferenceResp(…)` keeps the class name as the
     // receiver (a static call, or Lombok's @UtilityClass); the class itself is
     // the owner, so the receiver is one.
     return /^[A-Z]/.test(receiver) && owners.includes(receiver)
@@ -1125,9 +1040,6 @@ async function ideAccessorReferences(store, tabPath, position, symbolName, timel
 /** `LSP_SERVER_ERROR — textDocument/references: Method not found (-32601)`. */
 function ideLspFailureText(failure) {
   if (failure === undefined || failure === null) return ''
-  if (ideLspNeedsLicense(failure) || failure.code === 'LSP_NO_LICENSE') {
-    return `license: ${typeof failure.detail === 'string' ? failure.detail : 'no active JetBrains license'}`
-  }
   const code = typeof failure.code === 'string' ? failure.code : 'lsp-failed'
   const operation = typeof failure.operation === 'string' ? `${failure.operation}: ` : ''
   const detail = typeof failure.detail === 'string' && failure.detail !== '' ? ` — ${failure.detail}` : ''
@@ -1248,7 +1160,7 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     }
     filteredReferences.push(location)
   }
-  // 行合并、次数另算：标题按 IDEA 的「出现次数」，列表按行。
+  // 行合并、次数另算：标题按「出现次数」，列表按行。
   const { rows: callerRows, total: callerUses } = ideUsageRows(filteredReferences, ideLocationKey)
 
   // A field or an enum constant is often declared and referenced in one place

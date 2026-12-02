@@ -52,7 +52,7 @@ function workspace(files) {
 }
 
 const ORDER_MAPPER = `<?xml version="1.0" encoding="UTF-8"?>
-<mapper namespace="com.yibuyun.bluewhale.order.mapper.PlatformOrderMapper">
+<mapper namespace="com.example.order.mapper.OrderMapper">
   <sql id="orderFilters">
     <if test="req.orderNo != null and req.orderNo != ''">
       AND p.order_no = #{req.orderNo}
@@ -65,7 +65,7 @@ const ORDER_MAPPER = `<?xml version="1.0" encoding="UTF-8"?>
       AND p.order_time &gt;= #{req.startTime}
     </if>
   </sql>
-  <select id="pageByQuery" resultType="com.yibuyun.bluewhale.order.entity.PlatformOrderEntity">
+  <select id="pageByQuery" resultType="com.example.order.entity.OrderEntity">
     SELECT p.*
     FROM platform_order p
     WHERE <include refid="orderFilters"/>
@@ -79,12 +79,12 @@ const PARAMS = { req: 'PlatformOrderQueryReq' }
 console.log('\ndata bridge: mapper include 展开')
 
 const orders = workspace({
-  'bluewhale-order-service-application/src/main/resources/mapper/PlatformOrderMapper.xml': ORDER_MAPPER,
+  'order-service-application/src/main/resources/mapper/OrderMapper.xml': ORDER_MAPPER,
 })
 const ordersApi = orders.api
 const statement = await ordersApi.ideDataWindowXmlSql(
   orders.root,
-  'com.yibuyun.bluewhale.order.mapper.PlatformOrderMapper',
+  'com.example.order.mapper.OrderMapper',
   'pageByQuery',
 )
 
@@ -297,30 +297,30 @@ async function captureOpenSql(api, root, path, line, options = {}) {
 }
 
 const clickApi = workspace({
-  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java': `package com.yibuyun.bluewhale.order.mapper;
+  'order-service-application/src/main/java/com/example/order/mapper/OrderMapper.java': `package com.example.order.mapper;
 
 @Mapper
-public interface PlatformOrderMapper extends BaseMapper<PlatformOrderEntity>
+public interface OrderMapper extends BaseMapper<OrderEntity>
 {
     /**
      * 分页查询
      */
-    Page<PlatformOrderEntity> pageByQuery(Page<PlatformOrderEntity> page, @Param("req") PlatformOrderQueryReq req);
+    Page<OrderEntity> pageByQuery(Page<OrderEntity> page, @Param("req") PlatformOrderQueryReq req);
 }
 `,
-  'bluewhale-order-service-application/src/main/resources/mapper/PlatformOrderMapper.xml': ORDER_MAPPER,
+  'order-service-application/src/main/resources/mapper/OrderMapper.xml': ORDER_MAPPER,
 })
 const clicked = await captureOpenSql(
   clickApi.api,
   clickApi.root,
-  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java',
+  'order-service-application/src/main/java/com/example/order/mapper/OrderMapper.java',
   8,
 )
 const payload = clicked.request ?? {}
 check(payload.action === 'openSql', '发出的是 openSql 请求', String(payload.action))
 check(payload.env === 'dev1', '只有一个环境时直接带上它，不弹选择器', `${payload.env} / pickers=${clicked.pickers.length}`)
 check(clicked.pickers.length === 0, '单环境不打断用户', String(clicked.pickers.length))
-check(payload.title === 'PlatformOrderMapper.pageByQuery', '标题带类名与方法名', payload.title)
+check(payload.title === 'OrderMapper.pageByQuery', '标题带类名与方法名', payload.title)
 check(/-- defaults: page=1; req=1/.test(payload.sql ?? ''), '头部列出默认参数', payload.sql)
 check(!/-- unresolved include/.test(payload.sql ?? ''), '没有未解析的 include', payload.sql)
 check((payload.sql ?? '').includes('WHERE p.order_no = 1'), 'SQL 带上了 otherFilters 里的条件', payload.sql)
@@ -334,7 +334,7 @@ const manyEnvs = [
   { env: 'test', label: '测试', databaseCount: 4 },
 ]
 const multi = await captureOpenSql(clickApi.api, clickApi.root,
-  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java',
+  'order-service-application/src/main/java/com/example/order/mapper/OrderMapper.java',
   8, { environments: manyEnvs })
 check(multi.pickers.length === 1, '多环境时弹一次选择器', String(multi.pickers.length))
 check((multi.pickers[0]?.rows ?? []).length === 2, '选择器列出全部环境', JSON.stringify(multi.pickers[0]?.rows))
@@ -342,7 +342,7 @@ check(multi.request?.env === 'dev1', '选择器里选中的环境进了请求', 
 check(multi.requests[0]?.action === 'environments', '先问环境再打开', String(multi.requests[0]?.action))
 
 const cancelled = await captureOpenSql(clickApi.api, clickApi.root,
-  'bluewhale-order-service-application/src/main/java/com/yibuyun/bluewhale/order/mapper/PlatformOrderMapper.java',
+  'order-service-application/src/main/java/com/example/order/mapper/OrderMapper.java',
   8, { environments: manyEnvs, choose: null })
 check(cancelled.requests.length === 1, '取消选择后不再发打开请求', String(cancelled.requests.length))
 check(!cancelled.notices.includes('dataWindowOpening'), '取消时不提示正在打开', JSON.stringify(cancelled.notices))
