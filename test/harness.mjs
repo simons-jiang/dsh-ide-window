@@ -1343,6 +1343,8 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration', 'ideLspSetupHint',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
+      ${sourceFunction('ideLangOf', '10-core.js')}
+      ${sourceFunction('ideJavaFallbacksApply', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
@@ -1607,6 +1609,8 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
+      ${sourceFunction('ideLangOf', '10-core.js')}
+      ${sourceFunction('ideJavaFallbacksApply', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
@@ -3051,7 +3055,14 @@ function floatTranscriptSource() {
   check(chain.ideChainDeclaresAt(chainLines, 5) === false, 'a call line is not a declaration', String(chain.ideChainDeclaresAt(chainLines, 5)))
   const chainTree = { name: 'root', children: [{ name: 'a', children: [] }, { name: 'b', children: [{ name: 'c', children: [] }] }] }
   check(chain.ideChainCount(chainTree) === 4, 'the tree counts every node', String(chain.ideChainCount(chainTree)))
-  const invert = new Function(`${sourceFunction('ideChainInverted', '66-callchain.js')}\nreturn ideChainInverted`)()
+  const invert = new Function([
+    'const idePlatform = { toPosix: (path) => String(path) }',
+    sourceFunction('ideBasename', '10-core.js'),
+    sourceFunction('ideChainFileOf', '66-callchain.js'),
+    sourceFunction('ideChainCompareBranches', '66-callchain.js'),
+    sourceFunction('ideChainInverted', '66-callchain.js'),
+    'return ideChainInverted',
+  ].join('\n'))()
   const callerTree = {
     name: 'generate',
     focus: true,
@@ -3060,6 +3071,23 @@ function floatTranscriptSource() {
       { name: 'generateOneBill', children: [{ name: 'generateAndPickBill', children: [] }] },
     ],
   }
+  // A diamond: one entry reaches the clicked method through two routes. The
+  // entry must be drawn once (it used to be one root per route, repeating every
+  // shared prefix), while the clicked method still sits under both routes.
+  const diamond = {
+    name: 'root',
+    path: 'R.java',
+    line: 1,
+    children: [
+      { name: 'a', path: 'A.java', line: 2, children: [{ name: 'entry', path: 'E.java', line: 3, children: [] }] },
+      { name: 'b', path: 'B.java', line: 4, children: [{ name: 'entry', path: 'E.java', line: 3, children: [] }] },
+    ],
+  }
+  const diamondForest = invert(diamond)
+  check(diamondForest.length === 1, 'one entry point is drawn once, not once per route', JSON.stringify(diamondForest.map((entry) => entry.name)))
+  check(diamondForest[0].children.length === 2, 'both routes hang under that single entry', JSON.stringify(diamondForest[0].children.map((child) => child.name)))
+  check(diamondForest[0].children.every((child) => child.children[0]?.name === 'root'), 'each route ends at the clicked method', JSON.stringify(diamondForest[0].children.map((child) => [child.name, child.children[0]?.name])))
+
   const forest = invert(callerTree)
   check(forest.length === 2, 'every entry caller starts a branch', JSON.stringify(forest.map((entry) => entry.name)))
   check(forest[0].name === 'regenerate' && forest[0].children[0]?.name === 'generate', 'a caller sits above the method it calls', JSON.stringify(forest[0].name))
@@ -3223,6 +3251,8 @@ function floatTranscriptSource() {
     sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
     sourceFunction('ideTextualIsCall', '65-lsp.js'),
     sourceFunction('ideTextualIsReceiverCall', '65-lsp.js'),
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
     `async ${sourceFunction('ideTextualCallers', '65-lsp.js')}`,
     'return ideTextualCallers',
   ].join('\n'))
@@ -3707,6 +3737,9 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   // 行合并后次数不能丢：读片段的那一步必须把 uses 带过去。
   // grabSource 从 `function` 开始截，`async` 前缀要自己补回来。
   const withSnippets = new Function(`
+    const ideEnclosingDeclaration = () => undefined
+    const ideUsageFileParts = (path) => ({ module: '', package: '', className: String(path).replace(/\\.java$/, '') })
+    const ideMethodSignatureOf = () => ''
     async ${grabSource('ideLineText', '65-lsp.js')}
     async ${grabSource('ideWithSnippets', '65-lsp.js')}
     return ideWithSnippets
@@ -3718,6 +3751,42 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   const rows = await withSnippets(fakeStore, [{ path: 'A.java', line: 2, uses: 3 }])
   check(rows.length === 1 && rows[0].uses === 3 && rows[0].snippet === 'two', 'the snippet step keeps the occurrence count',
     JSON.stringify(rows[0]))
+
+  // 用法树：IDEA 的「模块 → 包 → 类 → 方法 → 用法」，只分组、不递归。
+  const treeHelpers = new Function([
+    sourceFunction('ideUsageFileParts', '65-lsp.js'),
+    sourceFunction('ideMethodSignatureOf', '65-lsp.js'),
+    sourceFunction('ideGroupUsageRows', '65-lsp.js'),
+    'return { ideUsageFileParts, ideMethodSignatureOf, ideGroupUsageRows }',
+  ].join('\n'))()
+  const parts = treeHelpers.ideUsageFileParts('bluewhale-order-service-application/src/main/java/com/a/b/C.java')
+  check(parts.module === 'bluewhale-order-service-application', 'the first segment is the module', JSON.stringify(parts))
+  check(parts.package === 'com.a.b', 'the package is the path after src/main/java', JSON.stringify(parts))
+  check(parts.className === 'C', 'the file name without .java is the class', JSON.stringify(parts))
+  const roots = treeHelpers.ideUsageFileParts('src/main/java/com/a/B.java')
+  check(roots.module === '' && roots.package === 'com.a', 'a file at the workspace root has no module', JSON.stringify(roots))
+  check(treeHelpers.ideMethodSignatureOf(['public Resp create(Req req, SourceEnum source) {'], 0, 'create') === 'create(Req, SourceEnum)',
+    'the method label keeps the parameter types only', treeHelpers.ideMethodSignatureOf(['public Resp create(Req req, SourceEnum source) {'], 0, 'create'))
+  check(treeHelpers.ideMethodSignatureOf(['private void m(Map<String, List<Foo>> map, int n) {'], 0, 'm') === 'm(Map<String, List<Foo>>, int)',
+    'generic parameter commas do not split the list')
+  check(treeHelpers.ideMethodSignatureOf(['void m(@Nullable String name) {'], 0, 'm') === 'm(String)', 'annotations are stripped from the label')
+  check(treeHelpers.ideMethodSignatureOf(['public R create(Req req,', '        Source source) {'], 0, 'create') === 'create(Req, Source)',
+    'a signature wrapped over two lines keeps its parameters')
+  const flat = [
+    { path: 'm/src/main/java/a/One.java', line: 10, method: 'create(Req)', methodLine: 5, className: 'One', module: 'm', package: 'a', snippet: 'x()', uses: 1 },
+    { path: 'm/src/main/java/a/One.java', line: 20, method: 'create(Req)', methodLine: 5, className: 'One', module: 'm', package: 'a', snippet: 'y()', uses: 2 },
+    { path: 'm/src/main/java/a/Two.java', line: 30, method: 'process(E)', methodLine: 8, className: 'Two', module: 'm', package: 'a', snippet: 'z()', uses: 1 },
+  ]
+  const grouped = treeHelpers.ideGroupUsageRows(flat)
+  check(grouped.length === 1 && grouped[0].kind === 'module' && grouped[0].label === 'm', 'rows group under their module', JSON.stringify(grouped.map((node) => [node.kind, node.label, node.count])))
+  check(grouped[0].children.length === 1 && grouped[0].children[0].kind === 'package', 'a module holds its packages')
+  const classes = grouped[0].children[0].children
+  check(classes.length === 2 && classes[0].count === 3 && classes[1].count === 1, 'classes carry their own result counts',
+    JSON.stringify(classes.map((node) => [node.label, node.count])))
+  const methods = classes[0].children
+  check(methods.length === 1 && methods[0].label === 'create(Req)' && methods[0].children.length === 2, 'two usages in one method fold into one method node',
+    JSON.stringify(methods.map((node) => [node.label, node.children.length])))
+  check(methods[0].children[1].uses === 2, 'the usage row keeps its occurrence count')
 }
 
 // ---- 用法弹层：片段高亮、可缩放 ----
@@ -3734,6 +3803,78 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(nodes?.[0]?.cls === 'iw-kw' && nodes[0].text === 'public ', 'a keyword run keeps its colour class')
   check(nodes?.[1] === 'void', 'an unstyled run stays plain text')
   check(usageSnippet('', 'A.java') === '', 'an empty snippet renders nothing')
+}
+
+// ---- 文本兜底只在 Java 里成立 ----
+{
+  const gateOf = new Function(`${grabSource('ideLangOf', '10-core.js')}\n${grabSource('ideJavaFallbacksApply', '65-lsp.js')}\nreturn ideJavaFallbacksApply`)()
+  check(gateOf('src/main/java/demo/AfterSaleService.java') === true, 'Java 文件允许文本兜底')
+  check(gateOf('src/main/resources/bootstrap.yml') === false, 'YAML 文件不跑 Java 文本兜底')
+  check(gateOf('web/style.css') === false, 'CSS 文件不跑 Java 文本兜底')
+  check(gateOf('package.json') === false, 'JSON 文件不跑 Java 文本兜底')
+  check(gateOf('AGENTS.md') === false, 'Markdown 文件不跑 Java 文本兜底')
+  check(gateOf('pom.xml') === false, 'XML 文件不跑 Java 文本兜底')
+
+  // YAML 里的 `active` 不能被推成 `isActive(` 再去 Java 源码里找调用方。
+  const textualOf = new Function(`
+    ${grabSource('ideLangOf', '10-core.js')}
+    ${grabSource('ideJavaFallbacksApply', '65-lsp.js')}
+    async ${sourceFunction('ideTextualCallers', '65-lsp.js')}
+    const ideGrepQuery = async () => { throw new Error('非 Java 文件不应搜索工作区') }
+    return ideTextualCallers
+  `)()
+  const rows = await textualOf(
+    { getState: () => ({ rootPath: '/ws' }) },
+    '/ws/src/main/resources/bootstrap.yml',
+    { line: 20, character: 12 },
+    'active',
+    10,
+  )
+  check(Array.isArray(rows) && rows.length === 0, 'YAML 属性不产生 Java 调用方', JSON.stringify(rows))
+}
+
+// ---- ⌘+单击：YAML 不跑 Java 兜底，Java 仍然跑 ----
+{
+  const makeBrowse = (calls) => new Function('calls', `
+    const ideAbs = (root, path) => root + '/' + path
+    const ideNow = () => 0
+    const ideLangOf = (path) => String(path).endsWith('.java') ? 'java' : 'yaml'
+    const ideJavaFallbacksApply = (path) => ideLangOf(path) === 'java'
+    const ideLspPayload = () => ({})
+    const ideLspQuery = async () => ({ locations: [] })
+    const ideContractNames = () => []
+    const ideClassName = () => ''
+    const ideLocationKey = (location) => location.path + ':' + location.line
+    const ideUsageRows = (list) => ({ rows: [], total: 0 })
+    const ideReferenceIsDeclaration = () => false
+    const ideWithSnippets = async (store, list) => list
+    const ideLspFailureText = () => ''
+    const ideContractReferences = async () => { calls.push('contract'); return [] }
+    const ideAccessorReferences = async () => { calls.push('accessor'); return [] }
+    const ideTextualCallers = async () => { calls.push('textual'); return [] }
+    const ideTextualImplementations = async () => { calls.push('implText'); return [] }
+    async ${sourceFunction('ideLspBrowse', '65-lsp.js')}
+    return ideLspBrowse
+  `)(calls)
+  const fakeStore = {
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async () => ['spring:', '  profiles:', '    active: dev'],
+    setLspKnown: () => {},
+  }
+  const limits = { callers: 10, implementations: 10 }
+  const position = { line: 2, character: 8 }
+
+  const yamlCalls = []
+  const yaml = await makeBrowse(yamlCalls)(fakeStore, '/ws/bootstrap.yml', position, limits, undefined, undefined, 'active')
+  check(Array.isArray(yaml?.callers) && yaml.callers.length === 0 && Array.isArray(yaml?.textual) && yaml.textual.length === 0,
+    'YAML 的用法弹层不返回任何行', JSON.stringify(yaml?.callers))
+  check(yamlCalls.length === 0, 'YAML 不调用访问器/文本调用方/implements 扫描', yamlCalls.join(','))
+
+  const javaCalls = []
+  const java = await makeBrowse(javaCalls)(fakeStore, '/ws/src/A.java', position, limits, undefined, undefined, 'active')
+  check(javaCalls.includes('accessor') && javaCalls.includes('textual') && javaCalls.includes('implText'),
+    'Java 文件仍然走文本兜底', javaCalls.join(','))
+  check(Array.isArray(java?.textual) && java.textual.length === 0, 'Java 的文本兜底结果如实为空', JSON.stringify(java?.textual))
 }
 
 store.dispose()

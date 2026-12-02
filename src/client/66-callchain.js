@@ -97,10 +97,17 @@ function ideChainDeclaresAt(lines, line) {
  *
  * The caller tree points down at callers; people read a chain the other way —
  * the entry on top, the clicked method at the bottom, every arrow going
- * "this one calls the one below it". Each entry-to-target path becomes its own
- * branch, so a method reached from two places is drawn twice instead of once.
+ * "this one calls the one below it".
+ *
+ * Each entry-to-target route is one branch. Branches are then merged into a
+ * prefix trie: two routes that start at the same method share that prefix
+ * instead of drawing it twice. Only the prefix is shared — the tails stay per
+ * route — so a diamond in the call graph can never cross-link two routes into
+ * paths that do not exist (the earlier "merge every node by declaration" did
+ * exactly that and turned 37 nodes into 587 rows).
  */
 function ideChainInverted(tree) {
+  const keyOf = (node) => (typeof node.path === 'string' ? `${node.path}:${node.line}` : `name:${node.name}`)
   const parentOf = new Map()
   const leaves = []
   const walk = (node) => {
@@ -111,16 +118,48 @@ function ideChainInverted(tree) {
     }
   }
   walk(tree)
-  const build = (node) => ({
-    name: node.name,
-    path: node.path,
-    line: node.line,
-    callSite: node.callSite,
-    focus: node.focus === true,
-    recursive: node.recursive === true,
-    children: parentOf.has(node) ? [build(parentOf.get(node))] : [],
-  })
-  return leaves.map(build)
+  const routeOf = (leaf) => {
+    const route = []
+    for (let node = leaf; node !== undefined; node = parentOf.get(node)) {
+      route.push(node)
+      if (route.length > 512) break // 防御：坏数据不该让渲染卡死
+    }
+    return route
+  }
+  const forest = []
+  for (const leaf of leaves) {
+    const route = routeOf(leaf)
+    let siblings = forest
+    for (let index = 0; index < route.length; index += 1) {
+      const node = route[index]
+      const key = keyOf(node)
+      let next = siblings.find((entry) => entry.key === key)
+      if (next === undefined) {
+        next = {
+          key,
+          name: node.name,
+          path: node.path,
+          line: node.line,
+          // 调用处属于「上一行 → 这一行」的边：由当前节点（调用者）提供。
+          callSite: undefined,
+          focus: node.focus === true,
+          recursive: node.recursive === true,
+          children: [],
+        }
+        siblings.push(next)
+      }
+      if (index + 1 < route.length && node.callSite !== undefined && next.callSite === undefined) {
+        next.callSite = node.callSite
+      }
+      siblings = next.children
+    }
+  }
+  const order = (node) => {
+    node.children.sort((a, b) => (Number(a.line) || 0) - (Number(b.line) || 0))
+    for (const child of node.children) order(child)
+  }
+  for (const entry of forest) order(entry)
+  return forest.sort(ideChainCompareBranches)
 }
 
 /** How many methods one tree holds. */
@@ -380,8 +419,12 @@ function ideChainDistinct(forest) {
 }
 
 /** One node card plus its children, joined by rounded elbows. */
-function IdeChainNode({ node, depth, onPick, tr }) {
+function IdeChainNode({ node, depth, onPick, tr, seen }) {
   const where = `${ideChainFileOf(node.path)}:${node.line}`
+  const key = `${node.path}:${node.line}`
+  // 同一个方法经两条真实路径出现时标一下，免得被当成渲染重复。
+  const repeated = seen !== undefined && seen.has(key)
+  if (seen !== undefined) seen.add(key)
   return h('div', { className: 'iw-chain-node' }, [
     h('button', {
       key: 'row',
@@ -396,6 +439,9 @@ function IdeChainNode({ node, depth, onPick, tr }) {
       node.recursive === true
         ? h('span', { key: 'r', className: 'iw-chain-recursive' }, tr('chainRecursive'))
         : null,
+      repeated
+        ? h('span', { key: 'rep', className: 'iw-chain-seen', title: tr('chainSeenHint') }, '↩')
+        : null,
       node.callSite === undefined
         ? null
         : h('span', { key: 's', className: 'iw-chain-site', title: `${node.callSite.path}:${node.callSite.line}` }, `← :${node.callSite.line}`),
@@ -408,6 +454,7 @@ function IdeChainNode({ node, depth, onPick, tr }) {
         depth: depth + 1,
         onPick,
         tr,
+        seen,
       }))),
   ])
 }
@@ -447,11 +494,12 @@ function IdeChainPopup({ popup, tr, onPick, onClose }) {
   }, [onClose])
 
   const root = popup.tree
-  const count = ideChainCount(root)
+  const forest = root === undefined ? [] : ideChainDistinct(ideChainInverted(root).sort(ideChainCompareBranches))
+  // 数字跟画面一致：合并入口后不再等于调用者树的原始节点数。
+  const count = forest.reduce((sum, entry) => sum + ideChainCount(entry), 0)
   const status = popup.state === 'loading'
     ? tr('chainLoading')
     : `${count}${typeof popup.ms === 'number' ? ` · ${popup.ms}ms` : ''}`
-  const forest = root === undefined ? [] : ideChainDistinct(ideChainInverted(root).sort(ideChainCompareBranches))
   const notes = []
   if (root !== undefined) {
     if (typeof root.failed === 'string' && root.failed.startsWith('license:')) notes.push(tr('lspLicense'))
@@ -459,6 +507,8 @@ function IdeChainPopup({ popup, tr, onPick, onClose }) {
     if (root.truncated === true) notes.push(tr('chainTruncated'))
   }
   const note = notes.join(' · ')
+  // 同一份渲染里已经出现过的节点：跨分支共用，不能每条入口各建一个 Set。
+  const seenNodes = new Set()
   const body = h(React.Fragment, null, [
     h('div', { key: 'rule', className: 'iw-chain-rule' }, tr('chainRule')),
     note === '' ? null : h('div', { key: 'note', className: 'iw-chain-note' }, note),
@@ -470,6 +520,7 @@ function IdeChainPopup({ popup, tr, onPick, onClose }) {
         depth: 0,
         onPick,
         tr,
+        seen: seenNodes,
       }))),
   ])
   return h('div', {

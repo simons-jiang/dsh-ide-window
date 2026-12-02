@@ -822,6 +822,11 @@ html.iw-select-code .iw-code .iw-vision {
   white-space: nowrap;
 }
 /* A branch that stopped because the caller is already on this path. */
+.iw-chain-seen {
+  margin-left: 6px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10.5px;
+}
 .iw-chain-recursive {
   flex: none;
   padding: 0 7px;
@@ -873,6 +878,54 @@ html.iw-select-code .iw-code .iw-vision {
   font-size: 11.5px;
 }
 .iw-usage.def .iw-usage-file { color: inherit; }
+.iw-usage-ln {
+  flex: 0 0 auto;
+  min-width: 30px;
+  text-align: right;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.iw-usage-group-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  padding: 2px 6px;
+  cursor: pointer;
+}
+.iw-usage-group-head:hover { background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .08)); }
+.iw-usage-caret {
+  flex: 0 0 auto;
+  width: 10px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10px;
+}
+.iw-usage-group-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.iw-usage-group-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 11px;
+}
+.iw-usage-group-module .iw-usage-group-label { font-weight: 600; }
+.iw-usage-group-package .iw-usage-group-label { color: var(--dsw-alias-label-secondary, #98a0ad); }
+.iw-usage-group-method .iw-usage-group-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+.iw-usage-tree-row .iw-usage-text { flex: 1 1 auto; }
 .iw-usage-text {
   overflow: hidden;
   text-overflow: ellipsis;

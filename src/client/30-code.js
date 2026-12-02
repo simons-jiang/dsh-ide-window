@@ -251,13 +251,79 @@ function IdeUsageRow({ item, kind, onPick }) {
 function IdeUsageSection({ section, onPick }) {
   return h('div', { className: 'iw-pop-section' }, [
     h('div', { key: 'h', className: 'iw-pop-section-head' }, section.title),
-    ...section.rows.map((item) => h(IdeUsageRow, {
-      key: `${section.key}:${item.path}:${item.line}`,
-      item,
-      kind: section.key === 'callers' ? 'use' : 'def',
-      onPick,
-    })),
+    section.tree === undefined
+      ? section.rows.map((item) => h(IdeUsageRow, {
+        key: `${section.key}:${item.path}:${item.line}`,
+        item,
+        kind: section.key === 'callers' ? 'use' : 'def',
+        onPick,
+      }))
+      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick }),
   ])
+}
+
+/** 用法树的一行：行号 + 代码片段（类/方法已经在树上，不再重复文件名）。 */
+function IdeUsageTreeRow({ row, depth, onPick }) {
+  return h('button', {
+    type: 'button',
+    className: 'iw-usage iw-usage-tree-row',
+    style: { paddingLeft: `${16 + (depth ?? 0) * 12}px` },
+    title: `${row.path}:${row.line}`,
+    onClick: () => onPick(row.path, row.line),
+  }, [
+    h('span', { key: 'ln', className: 'iw-usage-ln' }, String(row.line)),
+    row.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${row.uses}`) : null,
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(row.snippet, row.path)),
+  ])
+}
+
+/** 树的展开/折叠节点：模块 / 包 / 类 / 方法，点一下展开或收起。 */
+function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle }) {
+  if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick })
+  const open = !collapsed.has(node.key)
+  return h('div', { className: `iw-usage-group iw-usage-group-${node.kind}` }, [
+    h('button', {
+      key: 'head',
+      type: 'button',
+      className: 'iw-usage-group-head',
+      style: { paddingLeft: `${4 + depth * 12}px` },
+      onClick: () => onToggle(node.key),
+      title: node.path ?? '',
+    }, [
+      h('span', { key: 'c', className: 'iw-usage-caret' }, open ? '▾' : '▸'),
+      h('span', { key: 'l', className: 'iw-usage-group-label' }, node.label),
+      h('span', { key: 'n', className: 'iw-usage-group-count' }, `(${node.count})`),
+    ]),
+    open
+      ? h('div', { key: 'kids', className: 'iw-usage-group-body' }, node.children.map((child) => h(IdeUsageTreeNode, {
+        key: child.key,
+        node: child,
+        depth: depth + 1,
+        onPick,
+        collapsed,
+        onToggle,
+      })))
+      : null,
+  ])
+}
+
+/** 用法树本身：默认全展开，收起状态只记展开过又被点掉的节点。 */
+function IdeUsageTree({ tree, onPick }) {
+  const [collapsed, setCollapsed] = React.useState(() => new Set())
+  const toggle = (key) => setCollapsed((previous) => {
+    const next = new Set(previous)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    return next
+  })
+  return h(React.Fragment, null, tree.map((node) => h(IdeUsageTreeNode, {
+    key: node.key,
+    node,
+    depth: 0,
+    onPick,
+    collapsed,
+    onToggle: toggle,
+  })))
 }
 
 /**
@@ -945,12 +1011,15 @@ function IdeCodeView({ tab, tr, store, navigate }) {
     store.setNotice(tr('querying'))
     try {
       const lineText = lines[position.line] ?? ''
+      // 声明判定、jar 查找和文本声明搜索都只对 Java 成立；配置类文件里
+      // 别处的同名 Java 成员不是这个符号的定义。
+      const javaFallbacks = ideJavaFallbacksApply(tab.path)
       // A click that lands on a declaration asks for the implementation; a click
       // on a call asks for the declaration. The line itself says which one it is
       // — except in a type position (`extends ServiceImpl<…>`), where "the
       // declaration" is the class itself and its "implementations" are every
       // subclass, which is not what the click means.
-      const declaresHere = ideIsMethodDeclaration(lineText, name)
+      const declaresHere = javaFallbacks && ideIsMethodDeclaration(lineText, name)
         && !ideTypePositionAt(lineText, position.character, name)
       let outcome
       let setupHint
@@ -971,7 +1040,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       store.setNotice('')
       // A field's own line is the definition; jumping to another class's
       // same-named member is never what that click means.
-      const declaresFieldHere = !declaresHere && ideIsFieldDeclaration(lineText, name)
+      const declaresFieldHere = javaFallbacks && !declaresHere && ideIsFieldDeclaration(lineText, name)
 
       if (locations.length > 1) {
         setPopup({
@@ -1007,7 +1076,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
       // type, so the symbol alone resolves nothing.
       const annotationType = ideAnnotationTypeAt(lines, position)
-      if (annotationType !== '' && await openAnnotationAttribute(annotationType, name, position)) return
+      if (javaFallbacks && annotationType !== '' && await openAnnotationAttribute(annotationType, name, position)) return
       // A declaration click without a server answer still means "the code that
       // runs", not "the first same-named method in the workspace".
       if (declaresHere) {
@@ -1021,16 +1090,16 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         return
       }
       // Lombok-style property: `getName()` has no method in the sources.
-      if (await openAccessorProperty(name, position)) return
+      if (javaFallbacks && await openAccessorProperty(name, position)) return
       // A type name: the workspace declaration wins over a published jar copy.
-      if (await openLocalType(name)) return
+      if (javaFallbacks && await openLocalType(name)) return
       // A type from a dependency: its source is readable when the artifact ships
       // `-sources`, which is true for everything this workspace imports.
       // The server's project model can miss the declaring module; the file is
       // still in the workspace, so the declaration is one search away. This
       // comes before the jar copy: the workspace file is the real source.
-      if (await openLocalDeclaration(name, position)) return
-      if (await openFromJar(name, position)) return
+      if (javaFallbacks && await openLocalDeclaration(name, position)) return
+      if (javaFallbacks && await openFromJar(name, position)) return
       // 这个语言在「语言服务」目录里、但还没接服务器：把安装引导直接摆出来，
       // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
       if (setupHint !== undefined) {
@@ -1477,12 +1546,18 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   }
 
   /**
-   * The caller tree of `name` (Alt+click), painted as each level arrives.
+   * Alt+click shows the same IDEA-style usage tree (direct callers).
    *
-   * "From start to end" is the direction LSP can answer: who calls this method,
-   * who calls that caller, and so on until an entry point.
+   * It used to recurse: who calls the callers, and so on, until an entry point.
+   * That produced a tree as deep as the call graph, with the same methods
+   * repeated on every route — reading it needed the call graph, not the method.
+   * The usage tree answers the same question in the shape IDEA shows, and a
+   * caller that itself matters is one more Alt+click away.
    */
-  const showChain = async (name, position, event) => {
+  const showChain = (name, position, event) => showUsages(name, position, event, { tree: true })
+
+  /** 旧的递归调用链已停用（保留就地回滚的余地）。 */
+  const showChainLegacy = async (name, position, event) => {
     if (navigate === undefined) {
       store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
       return
@@ -1512,7 +1587,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   }
 
   /** Show implementations and callers of `name` (⌘/Ctrl + click). */
-  const showUsages = async (name, position, event) => {
+  const showUsages = async (name, position, event, options = {}) => {
     if (navigate === undefined) {
       store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
       return
@@ -1536,8 +1611,24 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         if ((grouped.callers ?? []).length > 0) {
           // IDEA 的口径是「出现次数」；列表按行合并，所以标题用次数、行尾标 ×N。
           const label = grouped.isMethod === false ? tr('tabUsages') : tr('tabCallers')
-          const count = typeof grouped.callerUses === 'number' ? grouped.callerUses : grouped.callers.length
-          sections.push({ key: 'callers', title: `${label} (${count})`, rows: grouped.callers, count })
+          // 调用链只关心「谁调用了它」：import 不是调用点，树上不列；
+          // 引用列表照旧保留 import（那确实是引用）。
+          const chain = options.tree === true
+            ? grouped.callers.filter((row) => row.method !== '(导入)')
+            : grouped.callers
+          if (chain.length > 0) {
+            const count = options.tree === true
+              ? chain.reduce((sum, row) => sum + (Number(row.uses) || 1), 0)
+              : (typeof grouped.callerUses === 'number' ? grouped.callerUses : chain.length)
+            // 引用列表保持平铺（IDEA 的用法树只在调用链那一侧用）。
+            sections.push({
+              key: 'callers',
+              title: `${label} (${count})`,
+              rows: chain,
+              count,
+              ...(options.tree === true ? { tree: ideGroupUsageRows(chain) } : {}),
+            })
+          }
         }
         if ((grouped.declaration ?? []).length > 0) {
           sections.push({ key: 'def', title: tr('tabDeclaration'), rows: grouped.declaration })

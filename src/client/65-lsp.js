@@ -181,6 +181,19 @@ function ideLspPayload(store, operation, tabPath, position) {
 }
 
 /**
+ * 文本兜底是否适用于这个文件。
+ *
+ * 访问器推断（`active` → `getActive`/`setActive`/`isActive`）、`implements` 扫描、
+ * `类型 名字(` 的声明形状和 jar 查找都是照着 Java 写的。套在 YAML/JSON/CSS/HTML
+ * 这类文件上，它们会把别处的同名 Java 成员当成本文件的答案——实测：YAML 里的
+ * `spring.profiles.active` 被推成 `isActive(`，调用方弹层跳到了不相干的
+ * AfterSaleService.java。非 Java 文件只保留语言服务自己的语义结果。
+ */
+function ideJavaFallbacksApply(tabPath) {
+  return ideLangOf(tabPath) === 'java'
+}
+
+/**
  * Definition first, implementation as the fallback.
  *
  * Ctrl/Cmd+click on an interface method resolves to the interface declaration;
@@ -215,7 +228,7 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
   let located = await request('goToDefinition')
   if (located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
 
-  const fieldName = ideBeanFieldName(symbolName)
+  const fieldName = ideJavaFallbacksApply(tabPath) ? ideBeanFieldName(symbolName) : undefined
   // Everything below is bean-accessor work: any other symbol is answered by the
   // one query above, with no file read at all.
   if (fieldName === undefined) return located
@@ -546,16 +559,146 @@ function ideUsageRows(locations, keyOf) {
   return { rows, total }
 }
 
+/** 工作区相对路径 → IDEA 用法树里的模块 / 包 / 类。 */
+function ideUsageFileParts(path) {
+  const parts = String(path ?? '').split('/').filter((part) => part !== '')
+  const file = parts[parts.length - 1] ?? ''
+  const className = file.endsWith('.java') ? file.slice(0, -'.java'.length) : file
+  const srcAt = parts.lastIndexOf('src')
+  const module = srcAt > 0 ? parts[0] : ''
+  const afterSrc = srcAt >= 0 ? parts.slice(srcAt + 1) : parts.slice(0, -1)
+  const javaAt = afterSrc.indexOf('java')
+  const dirs = (javaAt >= 0 ? afterSrc.slice(javaAt + 1) : afterSrc).slice(0, -1)
+  return { module, package: dirs.join('.'), className }
+}
+
+/** `create(DropshipOrderCreateReq, DropshipOrderSourceEnum)` —— IDEA 方法节点的标签。 */
+function ideMethodSignatureOf(lines, declarationIndex, name) {
+  const label = String(name ?? '')
+  const list = Array.isArray(lines) ? lines : []
+  const start = Number.isFinite(declarationIndex) ? Math.max(0, declarationIndex) : 0
+  const head = String(list[start] ?? '')
+  const at = head.indexOf(`${label}(`)
+  if (at < 0) return label
+  let text = head.slice(at)
+  let end = -1
+  // 签名可能换行（参数多时）：最多接 8 行，括号配平就停。
+  for (let offset = 0; offset < 8 && start + offset < list.length; offset += 1) {
+    if (offset > 0) text += ` ${String(list[start + offset] ?? '').trim()}`
+    let depth = 0
+    end = -1
+    for (let index = label.length; index < text.length; index += 1) {
+      if (text[index] === '(') depth += 1
+      else if (text[index] === ')') {
+        depth -= 1
+        if (depth === 0) {
+          end = index
+          break
+        }
+      }
+    }
+    if (end >= 0) break
+  }
+  if (end < 0) return label
+  const parts = []
+  let current = ''
+  let angle = 0
+  for (const char of text.slice(label.length + 1, end)) {
+    if (char === '<') angle += 1
+    if (char === '>') angle = Math.max(0, angle - 1)
+    if (char === ',' && angle === 0) {
+      parts.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  parts.push(current)
+  const types = parts
+    .map((param) => param
+      .replace(/@[\w.]+(?:\([^)]*\))?\s*/g, '')
+      .replace(/\bfinal\b\s*/g, '')
+      .trim())
+    .map((param) => {
+      const tokens = param.split(/\s+/).filter((token) => token !== '')
+      return tokens.length <= 1 ? (tokens[0] ?? '') : tokens.slice(0, -1).join(' ')
+    })
+    .filter((typeName) => typeName !== '')
+  return `${label}(${types.join(', ')})`
+}
+
+/**
+ * 把用法行折成 IDEA 的树：模块 → 包 → 类 → 方法 → 用法。
+ *
+ * IDEA 的「查找用法」不是一个平铺列表：同一处代码出现在哪个类、哪个方法里，
+ * 是读结果时最要紧的信息。这里只做分组，不递归——调用链的“谁又调用了调用者”
+ * 交给再次点击，避免一棵越爬越深的祖先树。
+ */
+function ideGroupUsageRows(rows) {
+  const root = { children: [], index: new Map(), count: 0 }
+  const ensure = (parent, key, make, amount) => {
+    let node = parent.index.get(key)
+    if (node === undefined) {
+      node = { key, ...make(), children: [], index: new Map(), count: 0 }
+      parent.index.set(key, node)
+      parent.children.push(node)
+    }
+    // 计数按出现次数走，和弹层标题的「引用 (23)」同一口径。
+    node.count += amount
+    return node
+  }
+  for (const row of rows) {
+    const amount = Number(row.uses) || 1
+    const module = ensure(root, row.module ?? '', () => ({ kind: 'module', label: row.module === '' ? '未分类' : row.module }), amount)
+    const pkg = ensure(module, `${module.key}/${row.package ?? ''}`, () => ({ kind: 'package', label: row.package === '' ? '(默认包)' : row.package }), amount)
+    const klass = ensure(pkg, `${pkg.key}/${row.path}`, () => ({ kind: 'class', label: row.className ?? '', path: row.path, line: 1 }), amount)
+    const method = ensure(klass, `${klass.key}:${row.methodLine ?? 0}`, () => ({
+      kind: 'method',
+      label: row.method === '' ? '(字段或静态块)' : row.method,
+      path: row.path,
+      line: row.methodLine ?? row.line,
+    }), amount)
+    method.children.push({ key: `${row.path}:${row.line}`, kind: 'usage', path: row.path, line: row.line, snippet: row.snippet, uses: row.uses })
+  }
+  return root.children
+}
+
 async function ideWithSnippets(store, locations) {
   const cache = new Map()
   const rows = []
   for (const location of locations) {
+    const snippet = await ideLineText(store, location.path, location.line, cache)
+    const lines = cache.get(location.path) ?? []
+    const declaration = ideEnclosingDeclaration(lines, location.line)
+    const parts = ideUsageFileParts(location.path)
+    const text = String(lines[location.line - 1] ?? '').trim()
+    // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，IDEA 同样单列一行。
+    let method = ''
+    let methodLine
+    if (declaration !== undefined) {
+      method = ideMethodSignatureOf(lines, declaration.index, declaration.name)
+      methodLine = declaration.index + 1
+    } else if (text.startsWith('import ')) {
+      method = '(导入)'
+      methodLine = -1
+    } else if (text.startsWith('package ')) {
+      method = '(包声明)'
+      methodLine = -2
+    } else {
+      method = '(字段或静态块)'
+      methodLine = 0
+    }
     rows.push({
       path: location.path,
       line: location.line,
-      snippet: await ideLineText(store, location.path, location.line, cache),
+      snippet,
       // 同一行可能有几处引用（`X x = new X()`）：行合并了，次数留着给界面标 ×N。
       uses: location.uses,
+      module: parts.module,
+      package: parts.package,
+      className: parts.className,
+      method,
+      methodLine,
     })
   }
   return rows
@@ -786,6 +929,8 @@ function ideArityAt(lines, line, column) {
  * semantic references.
  */
 async function ideTextualCallers(store, tabPath, position, symbolName, limit, options = {}) {
+  // 这层是照 Java 的调用形状写的，其它语言只认语言服务的结果。
+  if (!ideJavaFallbacksApply(tabPath)) return []
   if (typeof symbolName !== 'string' || symbolName === '') return []
   const root = store.getState().rootPath
   if (root === '') return []
@@ -879,6 +1024,8 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
  * the clicked file's interface, then the declaration of the method inside them.
  */
 async function ideTextualImplementations(store, tabPath, sourceLines, symbolName, limit) {
+  // `implements` 的文本扫描同样只对 Java 成立。
+  if (!ideJavaFallbacksApply(tabPath)) return []
   const root = store.getState().rootPath
   const className = ideClassName(tabPath)
   if (root === '' || className === '' || typeof symbolName !== 'string' || symbolName === '') return []
@@ -922,6 +1069,8 @@ async function ideTextualImplementations(store, tabPath, sourceLines, symbolName
  * @returns locations from the engine, empty when no accessor call exists.
  */
 async function ideAccessorReferences(store, tabPath, position, symbolName, timeline) {
+  // `active` → `isActive(` 是 Java bean 的推断，别处没有这层对应关系。
+  if (!ideJavaFallbacksApply(tabPath)) return []
   const names = ideAccessorNames(symbolName)
   if (names.length === 0) return []
   const root = store.getState().rootPath
@@ -1031,6 +1180,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   // The clicked line says what kind of symbol this is: a method is followed by
   // `(`, and `static` says whether a bare call may reach it.
   const sourceLines = await store.readLines(tabPath)
+  // 后面的访问器推断与文本扫描只对 Java 成立，配置类文件跳过它们。
+  const javaFallbacks = ideJavaFallbacksApply(tabPath)
   const clickedLine = String(sourceLines[position.line] ?? '')
   // The column points at the symbol itself, so what follows the name says
   // whether this is a method (a `(` next) or a field.
@@ -1064,7 +1215,7 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   const references = await run('findReferences', 'refs')
   // The popup has the same blind spot as the counter: a caller holding the
   // interface never appears among the implementation's references.
-  if (typeof symbolName === 'string' && symbolName !== '') {
+  if (javaFallbacks && typeof symbolName === 'string' && symbolName !== '') {
     const contract = await ideContractReferences(store, tabPath, sourceLines, symbolName)
     const known = new Set(references.map(ideLocationKey))
     for (const location of contract) {
@@ -1113,7 +1264,9 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     // The engine answers for the accessor even though it answers nothing for the
     // field, so this branch still produces semantic callers. It only makes sense
     // for a field: `detail` and `getDetail` are different methods.
-    const anchored = isMethod ? [] : await ideAccessorReferences(store, tabPath, position, symbolName, timeline)
+    const anchored = javaFallbacks && !isMethod
+      ? await ideAccessorReferences(store, tabPath, position, symbolName, timeline)
+      : []
     const anchoredRows = []
     const seenAnchored = new Set()
     for (const location of anchored) {
@@ -1131,14 +1284,16 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
         textual: [],
       }
     }
-    const textual = await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
+    const textual = javaFallbacks ? await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
       // A non-static method is reached through a receiver; a bare same-name call
       // is usually a different local helper, and a receiver of another declared
       // type is a different method with the same name.
       requireReceiver: isMethod && !isStatic,
       ownerNames,
-    })
-    const implementationsText = await ideTextualImplementations(store, tabPath, sourceLines, symbolName, limits.implementations)
+    }) : []
+    const implementationsText = javaFallbacks
+      ? await ideTextualImplementations(store, tabPath, sourceLines, symbolName, limits.implementations)
+      : []
     if (textual.length > 0 || implementationsText.length > 0) {
       return {
         implementations: partial.implementations,
