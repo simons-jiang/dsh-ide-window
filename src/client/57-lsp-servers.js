@@ -288,6 +288,42 @@ function ideLspStateOf(entry, known) {
   return ''
 }
 
+/** 问宿主：本机装的 dsh-lsp-java 是哪个版本、npm 上最新是哪个；`update` 会就地升级。 */
+async function ideLspUpdateQuery(action) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-update', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action }),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) {
+      return {
+        ok: false,
+        error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        // 升级失败时宿主会把实际执行的命令带回来，界面要能让用户直接复制。
+        command: typeof parsed.error?.command === 'string' ? parsed.error.command : '',
+      }
+    }
+    return { ok: true, value: parsed.value ?? {} }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error && error.message === 'network' ? 'network' : 'network' }
+  }
+}
+
+/** 版本行的文字：已装 → 最新 / 已是最新 / 未安装。 */
+function ideLspUpdateText(status, tr) {
+  if (status === null || status === undefined) return tr('settingsLspUnknown')
+  if (status.installed === '') return tr('settingsLspMissing')
+  if (status.latest === '') return `${status.installed}（${tr('settingsLspNoNetwork')}）`
+  if (status.updateAvailable === true) return `${status.installed} → ${status.latest}`
+  return `${status.installed}（${tr('settingsLspLatest')}）`
+}
+
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
 function IdeLspServersGroup({ tr, store }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
@@ -295,6 +331,43 @@ function IdeLspServersGroup({ tr, store }) {
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
+  // Java 服务器（dsh-lsp-java）的版本与一键更新：状态只在打开设置时查一次。
+  const [update, setUpdate] = React.useState({ loading: false, busy: false, status: null, message: '', command: '', copied: false })
+  const checkUpdate = React.useCallback(async () => {
+    setUpdate((previous) => ({ ...previous, loading: true }))
+    const result = await ideLspUpdateQuery('status')
+    setUpdate((previous) => ({
+      ...previous,
+      loading: false,
+      status: result.ok ? result.value : null,
+      // 成功时保留上一条（比如「已更新」），不要让刷新把它擦掉；失败才覆盖。
+      message: result.ok ? previous.message : `${tr('settingsLspCheckFailed')}: ${result.error}`,
+      command: '',
+      copied: false,
+    }))
+  }, [tr])
+  React.useEffect(() => { void checkUpdate() }, [checkUpdate])
+  const runUpdate = async () => {
+    setUpdate((previous) => ({ ...previous, busy: true, message: '' }))
+    const result = await ideLspUpdateQuery('update')
+    if (result.ok) {
+      const value = result.value ?? {}
+      setUpdate((previous) => ({
+        ...previous,
+        busy: false,
+        message: `${tr('settingsLspUpdated')} ${value.to ?? ''}`,
+      }))
+      void checkUpdate()
+    } else {
+      setUpdate((previous) => ({
+        ...previous,
+        busy: false,
+        message: `${tr('settingsLspUpdateFailed')}: ${result.error}`,
+        command: result.command ?? '',
+        copied: false,
+      }))
+    }
+  }
   const openGuide = (entry, action) => {
     setGuide({ id: entry.id, action })
     setCopyState('')
@@ -325,6 +398,52 @@ function IdeLspServersGroup({ tr, store }) {
       }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
     ]),
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    // Java 的服务器是插件默认装的那一个：单独一行，带版本检查和一键更新。
+    h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
+      h('div', { key: 'head', className: 'iw-lsp-head' }, [
+        h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
+        h('span', {
+          key: 'meta',
+          className: 'iw-lsp-meta',
+          title: update.status?.path ?? '',
+        }, ideLspUpdateText(update.status, tr)),
+        update.status?.updateAvailable === true
+          ? h('span', { key: 'state', className: 'iw-lsp-state missing' }, tr('settingsLspUpdateAvailable'))
+          : null,
+        h('button', {
+          key: 'check',
+          type: 'button',
+          className: 'iw-btn',
+          disabled: update.loading || update.busy,
+          onClick: () => void checkUpdate(),
+        }, update.loading ? tr('settingsLspChecking') : tr('settingsLspCheck')),
+        h('button', {
+          key: 'go',
+          type: 'button',
+          className: 'iw-btn primary',
+          disabled: update.status?.updateAvailable !== true || update.busy,
+          onClick: () => void runUpdate(),
+        }, update.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')),
+      ]),
+      update.message === ''
+        ? null
+        : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
+      // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
+      update.command === ''
+        ? null
+        : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
+          h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+          h('button', {
+            key: 'copy',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => {
+              const done = ideCopyToClipboard(update.command)
+              setUpdate((previous) => ({ ...previous, copied: done }))
+            },
+          }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
+        ]),
+    ]),
     open
       ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
         key: entry.id,

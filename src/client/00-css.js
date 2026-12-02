@@ -531,6 +531,26 @@ const IDE_CSS = `
 .iw-pop-name { font-weight: 600; font-family: ui-monospace, monospace; }
 .iw-pop-count { color: var(--dsw-alias-label-secondary, #98a0ad); font-size: 11.5px; }
 .iw-pop-body { overflow: auto; padding: 4px; }
+.iw-pop-usage {
+  width: auto;
+  max-height: none;
+  position: fixed;
+}
+.iw-pop-usage .iw-pop-body { flex: 1 1 auto; min-height: 0; }
+.iw-pop-resize {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  opacity: .55;
+  border-right: 2px solid var(--dsw-alias-label-caption, #8b93a1);
+  border-bottom: 2px solid var(--dsw-alias-label-caption, #8b93a1);
+  border-bottom-right-radius: 3px;
+}
+.iw-pop-resize:hover { opacity: .95; }
+
 .iw-pop-section + .iw-pop-section { margin-top: 4px; }
 
 /* While a file is open, the rest of the page is not selectable: Cmd+A then
@@ -627,6 +647,30 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-lsp-state.ok { color: #2fa79a; border-color: #2fa79a; }
 .iw-lsp-state.missing { color: #b35f3d; border-color: #b35f3d; }
 .iw-lsp-state.unknown { opacity: .75; }
+.iw-lsp-cmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+}
+.iw-lsp-cmd .iw-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.iw-lsp-cmd-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .2));
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .06));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .iw-lsp-guide {
   margin-top: 6px;
 }
@@ -813,6 +857,14 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-usage:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
 .iw-usage.def { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-usage-uses {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-3, rgba(127, 127, 127, .18));
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10.5px;
+}
 .iw-usage-file {
   flex: 0 0 auto;
   min-width: 190px;

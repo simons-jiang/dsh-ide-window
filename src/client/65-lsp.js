@@ -516,6 +516,36 @@ async function ideLineText(store, path, line, cache) {
  * LSP answers with a range, not with code, so every row a popup shows is
  * completed here \u2014 one read per distinct file, never one per row.
  */
+/**
+ * Collapse reference locations to one row per line, keeping the occurrence count.
+ *
+ * IDEA counts occurrences (`24 个用法`), the popup lists lines — one row per line
+ * reads better, but hiding the extra occurrences would under-report. The row
+ * carries `uses` so the list can mark it, while the section title counts
+ * occurrences.
+ *
+ * @param locations - reference locations from the server.
+ * @param keyOf - the line identity (`path:line`).
+ * @returns the merged rows and the occurrence total.
+ */
+function ideUsageRows(locations, keyOf) {
+  const rows = []
+  const index = new Map()
+  let total = 0
+  for (const location of locations) {
+    total += 1
+    const key = keyOf(location)
+    const at = index.get(key)
+    if (at !== undefined) {
+      rows[at].uses += 1
+      continue
+    }
+    index.set(key, rows.length)
+    rows.push({ ...location, uses: 1 })
+  }
+  return { rows, total }
+}
+
 async function ideWithSnippets(store, locations) {
   const cache = new Map()
   const rows = []
@@ -524,6 +554,8 @@ async function ideWithSnippets(store, locations) {
       path: location.path,
       line: location.line,
       snippet: await ideLineText(store, location.path, location.line, cache),
+      // 同一行可能有几处引用（`X x = new X()`）：行合并了，次数留着给界面标 ×N。
+      uses: location.uses,
     })
   }
   return rows
@@ -1055,18 +1087,18 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     }
     return pending
   }
-  const callerRows = []
-  const seenCaller = new Set()
+  const filteredReferences = []
   for (const location of references) {
     const key = ideLocationKey(location)
-    if (key === clicked || declared.has(key) || implemented.has(key) || seenCaller.has(key)) continue
+    if (key === clicked || declared.has(key) || implemented.has(key)) continue
     if (typeof symbolName === 'string' && symbolName !== '' && typeof location?.path === 'string' && typeof location?.line === 'number') {
       const lines = await linesOfReference(location.path)
       if (ideReferenceIsDeclaration(lines, location.line, symbolName)) continue
     }
-    seenCaller.add(key)
-    callerRows.push(location)
+    filteredReferences.push(location)
   }
+  // 行合并、次数另算：标题按 IDEA 的「出现次数」，列表按行。
+  const { rows: callerRows, total: callerUses } = ideUsageRows(filteredReferences, ideLocationKey)
 
   // A field or an enum constant is often declared and referenced in one place
   // only; when nothing is left after removing the declaration, the declaration
@@ -1122,6 +1154,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     implementations: partial.implementations,
     implementationsText: [],
     callers,
+    callerUses,
+    isMethod,
     declaration: await ideWithSnippets(store, declarationRows.slice(0, 1)),
     textual: [],
     // Every query failing is a server problem, not "no usages": the popup must

@@ -47,6 +47,7 @@ const ROUTE_DIAG = '/dsh-ide/diagnostics'
 const ROUTE_THEME = '/dsh-ide/theme'
 const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
 const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
+const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
 
 /** Where this file lives: the themes sit next to it, not in the profile. */
 const PLUGIN_ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -797,10 +798,17 @@ const OPERATIONS = new Set(['goToDefinition', 'findReferences', 'goToImplementat
 
 /** One failure carrying an HTTP status and a stable code. */
 class RouteError extends Error {
-  constructor(status, code, message) {
+  /**
+   * @param status - HTTP status.
+   * @param code - stable failure code.
+   * @param message - what went wrong.
+   * @param command - optional shell line the reader can run by hand.
+   */
+  constructor(status, code, message, command = '') {
     super(message)
     this.status = status
     this.code = code
+    this.command = command
   }
 }
 
@@ -1028,7 +1036,7 @@ function createThemeHandler() {
       const status = error instanceof RouteError ? error.status : 500
       const code = error instanceof RouteError ? error.code : 'internal'
       logEvent(status >= 500 ? 'error' : 'warn', 'route', `${ROUTE_THEME} → ${status} ${code}`, error?.message ?? String(error))
-      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error) } })
+      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '' } })
     }
   }
 }
@@ -1247,6 +1255,176 @@ async function openLicenseLogin(binary) {
     })
   })
   return { url, output: output.trim() }
+}
+
+/** The language server this plugin installs; the update route never touches another package. */
+const LSP_PACKAGE = 'dsh-lsp-java'
+/** npm may take a while on a cold registry; the route waits this long, no more. */
+const LSP_UPDATE_TIMEOUT_MS = 180000
+/** One update at a time: a second click joins the first instead of racing it. */
+let lspUpdateInFlight = null
+
+/**
+ * Compare two plain versions (`0.0.1` < `0.0.2`).
+ *
+ * Only the shape npm gives this package is supported: dotted numbers, with an
+ * optional `-tag` suffix compared as text. Returns <0, 0 or >0 like a sort
+ * comparator.
+ */
+export function compareLspVersions(left, right) {
+  const parse = (value) => String(value ?? '').split(/[.+-]/).map((part) => (/^\d+$/.test(part) ? Number(part) : part))
+  const a = parse(left)
+  const b = parse(right)
+  const length = Math.max(a.length, b.length)
+  for (let index = 0; index < length; index += 1) {
+    const x = a[index] ?? 0
+    const y = b[index] ?? 0
+    if (x === y) continue
+    if (typeof x === 'number' && typeof y === 'number') return x < y ? -1 : 1
+    return String(x) < String(y) ? -1 : 1
+  }
+  return 0
+}
+
+/** The version a package directory holds, or '' when it is not installed. */
+function packageVersionAt(dir) {
+  try {
+    const parsed = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    return typeof parsed?.version === 'string' ? parsed.version : ''
+  } catch (error) {
+    void error
+    return ''
+  }
+}
+
+/** Where the server is installed: the guide's per-user prefix, then a global npm install. */
+async function lspInstall() {
+  const home = homedir()
+  for (const root of [join(home, '.local', 'lib', 'dsh-lsp'), join(home, '.npm-global')]) {
+    const dir = join(root, 'node_modules', LSP_PACKAGE)
+    const version = packageVersionAt(dir)
+    if (version !== '') return { root, mode: 'prefix', dir, version }
+  }
+  const global = await runNpmCommand(platform.packageManagerCommand, ['root', '-g'], 8000)
+  const globalRoot = global.output.split('\n').map((line) => line.trim()).find((line) => line.endsWith('node_modules')) ?? ''
+  if (globalRoot !== '') {
+    const dir = join(globalRoot, LSP_PACKAGE)
+    const version = packageVersionAt(dir)
+    if (version !== '') return { root: globalRoot, mode: 'global', dir, version }
+  }
+  return null
+}
+
+/** The `latest` version on the registry, or '' when the network says nothing. */
+async function lspLatestVersion() {
+  try {
+    const response = await fetch(`https://registry.npmjs.org/${LSP_PACKAGE}/latest`, {
+      signal: AbortSignal.timeout(8000),
+      headers: { accept: 'application/json' },
+    })
+    if (!response.ok) return ''
+    const body = await response.json()
+    return typeof body?.version === 'string' ? body.version : ''
+  } catch (error) {
+    void error
+    return ''
+  }
+}
+
+/** Run an npm command, collecting its output; bounded by `timeoutMs` (shell on Windows). */
+/** 把一条命令拼成可以直接粘到 shell 里的样子（含空格的参数加引号）。 */
+export function shellCommandLine(command, args) {
+  const quote = (value) => (/[\s"']/.test(value) ? `"${String(value).replace(/"/g, '\\"')}"` : String(value))
+  return [command, ...args].map(quote).join(' ')
+}
+
+function runNpmCommand(command, argv, timeoutMs) {
+  return new Promise((resolve) => {
+    let child
+    try {
+      child = spawn(command, argv, {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        shell: platform.needsShell(command),
+      })
+    } catch (error) {
+      resolve({ code: -1, output: String(error?.message ?? error) })
+      return
+    }
+    let output = ''
+    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
+    const collect = (chunk) => {
+      output += String(chunk)
+      if (output.length > 20000) output = output.slice(-20000)
+    }
+    child.stdout.on('data', collect)
+    child.stderr.on('data', collect)
+    child.on('error', (error) => {
+      clearTimeout(timer)
+      resolve({ code: -1, output: String(error?.message ?? error) })
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      resolve({ code: typeof code === 'number' ? code : -1, output })
+    })
+  })
+}
+
+/** Current installed/latest versions, for the settings row. */
+async function lspUpdateStatus() {
+  const install = await lspInstall()
+  const latest = await lspLatestVersion()
+  return {
+    package: LSP_PACKAGE,
+    installed: install?.version ?? '',
+    latest,
+    path: install?.dir ?? '',
+    root: install?.root ?? '',
+    mode: install?.mode ?? '',
+    updateAvailable: install !== null && latest !== '' && compareLspVersions(install.version, latest) < 0,
+  }
+}
+
+/** Install `@latest` into the place the server already lives. */
+async function lspUpdate() {
+  if (lspUpdateInFlight !== null) return lspUpdateInFlight
+  lspUpdateInFlight = (async () => {
+    const install = await lspInstall()
+    if (install === null) {
+      throw new RouteError(404, 'lsp-not-installed', `没有找到已安装的 ${LSP_PACKAGE}（~/.local/lib/dsh-lsp 或 npm 全局目录）`)
+    }
+    const cache = join(tmpdir(), 'dsh-ide-npm-cache')
+    // 用解析出来的具体版本，不用 `@latest`：标签在安装那一刻可能还是旧的，
+    // 而且装了没生效时也能通过对版本号看出来。
+    const latest = await lspLatestVersion()
+    const spec = latest === '' ? `${LSP_PACKAGE}@latest` : `${LSP_PACKAGE}@${latest}`
+    const args = install.mode === 'global'
+      ? ['install', '-g', spec, '--cache', cache, '--no-audit', '--no-fund']
+      : ['install', spec, '--prefix', install.root, '--cache', cache, '--no-audit', '--no-fund']
+    const command = shellCommandLine(platform.packageManagerCommand, args)
+    const result = await runNpmCommand(platform.packageManagerCommand, args, LSP_UPDATE_TIMEOUT_MS)
+    if (result.code !== 0) {
+      const detail = String(result.output).trim().slice(-600) || `npm exited ${result.code}`
+      throw new RouteError(502, 'lsp-update-failed', detail, command)
+    }
+    const to = packageVersionAt(install.dir) || install.version
+    if (latest !== '' && compareLspVersions(to, latest) < 0) {
+      // npm 退出 0 但目录还是旧的（缓存/锁文件打架）：说清楚，不要报成功。
+      const detail = String(result.output).trim().slice(-600)
+      throw new RouteError(502, 'lsp-update-stale', `装完仍是 ${to}（期望 ${latest}）${detail === '' ? '' : `：${detail}`}`, command)
+    }
+    logEvent('info', 'lsp', `updated ${LSP_PACKAGE} ${install.version} → ${to}`, install.root)
+    return { from: install.version, to, root: install.root, mode: install.mode }
+  })()
+  try {
+    return await lspUpdateInFlight
+  } finally {
+    lspUpdateInFlight = null
+  }
+}
+
+/** `status` reports versions; `update` installs `@latest` where the server already lives. */
+export async function lspUpdateCommand(payload) {
+  return payload?.action === 'update' ? lspUpdate() : lspUpdateStatus()
 }
 
 /** Run one query against the seam and normalize the result for the browser. */
@@ -1509,7 +1687,7 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_LICENSE && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_LICENSE && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
@@ -1549,13 +1727,15 @@ function createHandler(ctx) {
                 ? await captureScreen(payload)
               : pathname === ROUTE_SCREEN_PERMISSION
                 ? await openScreenPermission()
+              : pathname === ROUTE_LSP_UPDATE
+                ? await lspUpdateCommand(payload)
             : await query(ctx, payload)
       writeJson(response, 200, { ok: true, value })
     } catch (error) {
       const status = error instanceof RouteError ? error.status : 500
       const code = error instanceof RouteError ? error.code : 'internal'
       logEvent(status >= 500 ? 'error' : 'warn', 'route', `${pathname} → ${status} ${code}`, error?.message ?? String(error))
-      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error) } })
+      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '' } })
     }
   }
 }
@@ -1663,4 +1843,9 @@ export function apply(ctx) {
     path: ROUTE_SCREEN_PERMISSION,
     handler,
   }), 'dsh-ide-window: screen permission route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_LSP_UPDATE,
+    handler,
+  }), 'dsh-ide-window: lsp update route')
 }

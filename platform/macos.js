@@ -26,6 +26,7 @@ export const macPlatform = {
   ],
   serverLauncherNames: ['intellij-server'],
   needsShell: () => false,
+  packageManagerCommand: 'npm',
   openUrlCommand: (url) => ({ command: 'open', args: [url] }),
   // Both tools ship with macOS: `screencapture` writes the PNG and AppleScript
   // puts it on the pasteboard, so nothing has to be installed.

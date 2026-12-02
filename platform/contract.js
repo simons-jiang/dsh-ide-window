@@ -28,6 +28,7 @@
  * @property {string[]} ripgrepSuffixes     Binary paths inside the bundled packages.
  * @property {string[]} serverLauncherNames Launcher file names, in try order.
  * @property {(path: string) => boolean} needsShell  `spawn` needs `shell: true`
+ * @property {string} packageManagerCommand  The npm launcher (`npm` / `npm.cmd`).
  * @property {(path: string) => {command: string, args: string[]}} screenshotCommand
  *   Capture the whole screen into that PNG with an OS built-in tool.
 
@@ -50,6 +51,7 @@ export const PLATFORM_METHODS = [
   'ripgrepSuffixes',
   'serverLauncherNames',
   'needsShell',
+  'packageManagerCommand',
   'openUrlCommand',
   'screenshotCommand',
   'imageOptimizeCommand',

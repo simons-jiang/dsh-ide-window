@@ -3687,6 +3687,55 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, {}) === '', 'never queried shows not checked')
 }
 
+// ---- 用法列表：按行合并，次数按出现次数（IDEA 口径）----
+{
+  const usageRows = new Function(`${grabSource('ideUsageRows', '65-lsp.js')}\nreturn ideUsageRows`)()
+  const keyOf = (location) => `${location.path}:${location.line}`
+  const merged = usageRows([
+    { path: 'A.java', line: 10 },
+    { path: 'A.java', line: 10 },
+    { path: 'B.java', line: 5 },
+    { path: 'B.java', line: 5 },
+    { path: 'B.java', line: 5 },
+  ], keyOf)
+  check(merged.total === 5, 'the total counts every occurrence', String(merged.total))
+  check(merged.rows.length === 2, 'the rows stay one per line', String(merged.rows.length))
+  check(merged.rows[0].uses === 2 && merged.rows[1].uses === 3, 'each row carries its own occurrence count',
+    `${merged.rows[0].uses}/${merged.rows[1].uses}`)
+  check(usageRows([], keyOf).total === 0 && usageRows([], keyOf).rows.length === 0, 'no references is no rows')
+
+  // 行合并后次数不能丢：读片段的那一步必须把 uses 带过去。
+  // grabSource 从 `function` 开始截，`async` 前缀要自己补回来。
+  const withSnippets = new Function(`
+    async ${grabSource('ideLineText', '65-lsp.js')}
+    async ${grabSource('ideWithSnippets', '65-lsp.js')}
+    return ideWithSnippets
+  `)()
+  const fakeStore = {
+    getState: () => ({ sessionId: 's', rootPath: '/ws' }),
+    readText: async () => ({ ok: true, value: 'one\ntwo\nthree' }),
+  }
+  const rows = await withSnippets(fakeStore, [{ path: 'A.java', line: 2, uses: 3 }])
+  check(rows.length === 1 && rows[0].uses === 3 && rows[0].snippet === 'two', 'the snippet step keeps the occurrence count',
+    JSON.stringify(rows[0]))
+}
+
+// ---- 用法弹层：片段高亮、可缩放 ----
+{
+  const usageSnippet = new Function(`
+    const ideTokenizeTracked = () => ({ runs: [{ text: 'public ', cls: 'iw-kw' }, { text: 'void', cls: '' }] })
+    function ideLangOf() { return 'java' }
+    const h = (type, props, child) => ({ cls: props.className, text: child })
+    ${grabSource('ideUsageSnippet', '30-code.js')}
+    return ideUsageSnippet
+  `)()
+  const nodes = usageSnippet('public void', 'A.java')
+  check(Array.isArray(nodes) && nodes.length === 2, 'a snippet is split into tokenized runs', JSON.stringify(nodes))
+  check(nodes?.[0]?.cls === 'iw-kw' && nodes[0].text === 'public ', 'a keyword run keeps its colour class')
+  check(nodes?.[1] === 'void', 'an unstyled run stays plain text')
+  check(usageSnippet('', 'A.java') === '', 'an empty snippet renders nothing')
+}
+
 store.dispose()
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

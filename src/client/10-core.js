@@ -38,6 +38,14 @@ const IDE_FLOAT_ROW_LIMIT_MAX = 20000
 
 /** How many dependency `-sources.jar` files one look-up may scan (a setting). */
 const IDE_JAR_BUDGET_DEFAULT = 3000
+
+/** 用法弹层（调用方/引用）的默认与极限尺寸，用户可以拖右下角改。 */
+const IDE_USAGE_POPUP_WIDTH_DEFAULT = 500
+const IDE_USAGE_POPUP_HEIGHT_DEFAULT = 340
+const IDE_USAGE_POPUP_MIN_WIDTH = 360
+const IDE_USAGE_POPUP_MIN_HEIGHT = 180
+const IDE_USAGE_POPUP_MAX_WIDTH = 1200
+const IDE_USAGE_POPUP_MAX_HEIGHT = 900
 const IDE_JAR_BUDGET_MIN = 100
 const IDE_JAR_BUDGET_MAX = 20000
 
@@ -950,6 +958,11 @@ function ideCreateStore(refs) {
      * common case fast; a machine with a huge local repository can raise it.
      */
     jarBudget: ideClamp(Number(prefs.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX),
+    /** 用法弹层的尺寸（用户拖出来的，跨会话记住）。 */
+    usageSize: {
+      width: ideClamp(Number(prefs.usageWidth) || IDE_USAGE_POPUP_WIDTH_DEFAULT, IDE_USAGE_POPUP_MIN_WIDTH, IDE_USAGE_POPUP_MAX_WIDTH),
+      height: ideClamp(Number(prefs.usageHeight) || IDE_USAGE_POPUP_HEIGHT_DEFAULT, IDE_USAGE_POPUP_MIN_HEIGHT, IDE_USAGE_POPUP_MAX_HEIGHT),
+    },
     /** 语言服务的学习状态：lang id → 'ok' | 'missing'（来自最近一次查询）。 */
     lspKnown: {},
     /** 点到没有服务器的语言时显示的安装引导（`{ id }` 或 null）。 */
@@ -2235,6 +2248,16 @@ function ideCreateStore(refs) {
       ideMavenRepoPref = mavenRepo
       ideWritePrefs({ mavenRepo })
       patch({ mavenRepo })
+    },
+    /** 记住用法弹层拖出来的尺寸（右下角拖拽结束时调用）。 */
+    setUsageSize: (width, height) => {
+      const next = {
+        width: ideClamp(Math.round(Number(width) || 0), IDE_USAGE_POPUP_MIN_WIDTH, IDE_USAGE_POPUP_MAX_WIDTH),
+        height: ideClamp(Math.round(Number(height) || 0), IDE_USAGE_POPUP_MIN_HEIGHT, IDE_USAGE_POPUP_MAX_HEIGHT),
+      }
+      if (state.usageSize?.width === next.width && state.usageSize?.height === next.height) return
+      ideWritePrefs({ usageWidth: next.width, usageHeight: next.height })
+      patch({ usageSize: next })
     },
     /** 记下一次查询对某个语言服务的结果，设置页据此显示「已连接 / 未配置」。 */
     setLspKnown: (lang, status) => {

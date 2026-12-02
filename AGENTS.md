@@ -170,6 +170,7 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | `/dsh-ide/theme` | 主题样式表 | `GET ?id=<主题>` 返回 `themes/<id>.css`（唯一非 JSON 路由，浏览器用 `<link>` 取）；id 只允许 `[a-z0-9-]`，未知 404、非法 400 |
 | `/dsh-ide/screenshot` | 截屏 | `{}` 抓屏（2560 长边 JPEG）返回 `{path, bytes, quality, dataUrl}`；`{copyOf:path}` 把已有文件写进剪贴板；`{copyDataUrl}` 把编辑器导出图（≤8 MB 请求体）写盘后进剪贴板。失败时 `403 no-screen-permission`（macOS 未授权）或 `500 capture-failed` |
 | `/dsh-ide/screen-permission` | 打开授权面板 | 只 macOS 有效：`open x-apple.systempreferences:…Privacy_ScreenCapture`；其他系统回 `{opened:false}` |
+| `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
 | `/dsh-ide/license` | JetBrains 授权（仅旧 IntelliJ 路径；默认服务器 dsh-lsp-java 不需要授权） | `{action:'status'}` 跑 `intellij-server license status`；`{action:'open'}` 后台跑 `license login --browser` 并回传授权 URL（6 秒内没出现 URL 就回传工具输出）。给这两个 JVM 动词加 `-Didea.log.path=<tmp>`，避免受限环境下写 `~/Library/Logs` 失败 |
 
 ### 3.3.1 跨插件主题约定（和 dsh-git-window）
@@ -268,6 +269,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **Git 追溯注解**：代码左侧（git 变化条 / 行号）右键 →「使用 Git 追溯注解」，逐行显示 `日期 作者`，相邻提交交替底色；同一项可关闭。宿主路由 `/dsh-ide/blame` 一次解析整份文件；缓存按 `root|path|version` 且有 30 秒 TTL，注解开启时在「打开注解」与「窗口聚焦」时强制重读，**不跑定时器**（提交不改内容，不能靠 change 事件）；未提交行（零提交）显示「未提交」。注解开启时隐藏行尾 Code Vision。状态在 store 的 `annotate`（`path → true`）与 `codeMenu`
 - **JetBrains 授权（-32802，仅当仍接 IntelliJ）**：IntelliJ 语言服务器需要**有效的服务器授权**，没授权时所有查询都会被拒（`-32802: Request refused: no active JetBrains license`）。处理办法在服务器自己的 CLI 里：`~/.dsh/lsp-bin/intellij-server-2027.1/bin/intellij-server license status|login|activate|trial|reset`（也可用 `INTELLIJ_SERVER_LICENSE`/`INTELLIJ_SERVER_LICENSE_FILE`/`JETBRAINS_LICENSE_SERVER` 注入），登录后**必须重启 DSH**（授权状态在服务器进程里缓存）。插件侧：识别到授权拒绝后**自动用系统浏览器打开授权页**——宿主跑 `license login --browser`（这个子命令自己会开浏览器并给 URL，宿主不再重复开）；已登录但无授权时命令只打印提示、不给 URL，此时宿主直接 `open https://account.jetbrains.com/licenses`（macOS `open` / Windows `cmd /c start ""`），不依赖 webview 的 `window.open`（Electron 里常被拒）。同时在本次页面生命周期内不再请求 LSP（调用链/定义/调用方都直接走文本兜底），横幅只给一条授权提示，不给用户刷「未找到定义」
 - **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，横幅/提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
+- **用法计数口径（对齐 IDEA）**：服务器按「出现次数」返回（`X x = new X()` 一行两处），弹层列表按行合并（`ideLocationKey` = `path:line`），标题和弹层头部显示的是**出现次数**（`引用 (23)`），行尾对同一行多处标 `×2`。`ideUsageRows()` 负责合并与计数，`ideWithSnippets()` 必须把 `uses` 带过去；声明行本身不计入用法（被点的那一行跳过）。类型/字段场景标题用「引用」（`tabUsages`），方法场景仍是「调用方」（`tabCallers`）。
+- **用法弹层可缩放、可 Esc、片段高亮**：右下角拖拽调整大小（默认 500×340，范围 360–1200 × 180–900），松手存偏好 `usageWidth`/`usageHeight`，下次打开沿用；Esc 关闭（弹层 `onKeyDown` + window 捕获双保险，`stopPropagation` 防止下层再处理）；行内代码片段走 `ideUsageSnippet()` 按 `ideLangOf(path)` 分词渲染 `.iw-*` 颜色类——不要再直接渲染纯文本，否则关键字没有高亮。
 - **调用方列表里不能出现声明行**：`findReferences` 会把声明一起返回（接口自己的签名行、另一个类的 override 签名行），契约合并（点实现方法时顺带问接口）会把它们混进 references；生成调用方前用 `ideReferenceIsDeclaration` 按行判断并剔除（形状同 `类型 名字(`），否则弹出层会出现「接口 selectPage 是实现的调用方」这种明显错误的行
 - **用量兜底（LSP 无结果时）**：调用方只认同名**调用**（排除声明行）、非静态方法只认 `接收者.名字(` 且接收者的**声明类型**必须是本类/本接口（大写类名当接收者的静态/工具类调用 `ReconBillConverter.toDifferenceResp(…)` 也算本类）（`ideContractNames` 把实现类与其接口都算作 owner，所以实现方法也能找到持有接口的调用方），Java 文件限定；实现方按 `implements 接口` 找类，再在类里找该方法的声明。分节标题都带「（文本匹配）」，不冒充语义结果；三条查询全部失败时提示 `lspFailed`，不再谎报「没有已知调用点」
   - **同文件的裸调用也算**（`advance(id)` 这种）：私有方法只有本文件能调，别处同名裸调用是本类自己的方法；重载靠**实参个数 vs 形参个数**区分（`ideParenIndex` / `ideArityAt`），读不准就保留。语义查询偶尔回空（项目模型未就绪）时，这条兜底能直接把调用方补出来
@@ -281,6 +284,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 点到没有服务器的语言（目录里有）时：双击 / ⌘+单击失败会弹 `IdeLspPromptDialog`（`40-panel.js` 渲染，`state.lspPrompt`），里面是安装引导 + 「设置 → 代码工作区 → 语言服务」的指路；目录外的语言维持原来的「未找到定义」。
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
+  - **Java 服务器单独一行**：显示 `dsh-lsp-java` 的已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成「<node 绝对路径>」「<npm 全局前缀>」。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`simon · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 

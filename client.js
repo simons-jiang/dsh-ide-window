@@ -124,6 +124,8 @@ window.__ModuleLoader__.load({
     "truncatedLines": "The file is large; only the first {n} lines are loaded",
     "tabImplements": "Implementations",
     "tabCallers": "Callers",
+    "tabUsages": "References",
+    "usageResize": "Drag to resize",
     "tabDeclaration": "Declaration",
     "maybeIndexing": " (if the server just started, retry once indexing finishes)",
     "searching": "Searching…",
@@ -274,6 +276,19 @@ window.__ModuleLoader__.load({
     "settingsJarBudget": "Jar source scan limit",
     "settingsJarBudgetHint": "How many -sources.jar files one lookup may scan (default 3000, max 20000); raise it when a huge local repository keeps the sources of a dependency far down the list, at the cost of time",
     "settingsLspGroup": "Language servers",
+    "settingsLspJava": "dsh-lsp-java (Java navigation)",
+    "settingsLspCopyCommand": "Copy command",
+    "settingsLspCommandCopied": "Command copied",
+    "settingsLspCheck": "Check",
+    "settingsLspChecking": "Checking…",
+    "settingsLspUpdate": "Update",
+    "settingsLspUpdating": "Updating…",
+    "settingsLspUpdateAvailable": "Update available",
+    "settingsLspUpdated": "Updated — restart DSH to apply:",
+    "settingsLspUpdateFailed": "Update failed",
+    "settingsLspCheckFailed": "Check failed",
+    "settingsLspLatest": "up to date",
+    "settingsLspNoNetwork": "npm unreachable",
     "lspGuidePrefix": "Follow this guide to install or remove a language server for the DSH code workspace on this machine.",
     "settingsLspHint": "Wire local language servers into the code workspace: click 安装 to copy an AI-ready guide; DSH must be fully restarted afterwards. Status comes from the last query.",
     "settingsLspInstall": "Install",
@@ -662,6 +677,8 @@ window.__ModuleLoader__.load({
     "truncatedLines": "文件过大，仅加载前 {n} 行",
     "tabImplements": "实现",
     "tabCallers": "调用方",
+    "tabUsages": "引用",
+    "usageResize": "拖动调整大小",
     "tabDeclaration": "声明",
     "maybeIndexing": "（若刚启动，请等索引完成后重试）",
     "searching": "搜索中…",
@@ -812,6 +829,19 @@ window.__ModuleLoader__.load({
     "settingsJarBudget": "jar 源码扫描上限",
     "settingsJarBudgetHint": "查依赖源码时最多扫多少个 -sources.jar（默认 3000，上限 20000）；本地仓库很大、依赖源码排得很靠后时可以调大，代价是查找慢一点",
     "settingsLspGroup": "语言服务",
+    "settingsLspJava": "dsh-lsp-java（Java 代码导航）",
+    "settingsLspCopyCommand": "复制命令",
+    "settingsLspCommandCopied": "已复制命令",
+    "settingsLspCheck": "检查更新",
+    "settingsLspChecking": "检查中…",
+    "settingsLspUpdate": "更新",
+    "settingsLspUpdating": "更新中…",
+    "settingsLspUpdateAvailable": "有更新",
+    "settingsLspUpdated": "已更新，重启 DSH 生效：",
+    "settingsLspUpdateFailed": "更新失败",
+    "settingsLspCheckFailed": "检查失败",
+    "settingsLspLatest": "已是最新",
+    "settingsLspNoNetwork": "连不上 npm",
     "lspGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装或卸载 DSH 代码工作区的语言服务。",
     "settingsLspHint": "给代码工作区接本地语言服务器：点「安装」复制一段给 AI 的引导，装完要完全退出 DSH 再打开。状态来自最近一次查询。",
     "settingsLspInstall": "安装",
@@ -1625,6 +1655,26 @@ const IDE_CSS = `
 .iw-pop-name { font-weight: 600; font-family: ui-monospace, monospace; }
 .iw-pop-count { color: var(--dsw-alias-label-secondary, #98a0ad); font-size: 11.5px; }
 .iw-pop-body { overflow: auto; padding: 4px; }
+.iw-pop-usage {
+  width: auto;
+  max-height: none;
+  position: fixed;
+}
+.iw-pop-usage .iw-pop-body { flex: 1 1 auto; min-height: 0; }
+.iw-pop-resize {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+  opacity: .55;
+  border-right: 2px solid var(--dsw-alias-label-caption, #8b93a1);
+  border-bottom: 2px solid var(--dsw-alias-label-caption, #8b93a1);
+  border-bottom-right-radius: 3px;
+}
+.iw-pop-resize:hover { opacity: .95; }
+
 .iw-pop-section + .iw-pop-section { margin-top: 4px; }
 
 /* While a file is open, the rest of the page is not selectable: Cmd+A then
@@ -1721,6 +1771,30 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-lsp-state.ok { color: #2fa79a; border-color: #2fa79a; }
 .iw-lsp-state.missing { color: #b35f3d; border-color: #b35f3d; }
 .iw-lsp-state.unknown { opacity: .75; }
+.iw-lsp-cmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+}
+.iw-lsp-cmd .iw-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.iw-lsp-cmd-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .2));
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .06));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .iw-lsp-guide {
   margin-top: 6px;
 }
@@ -1907,6 +1981,14 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-usage:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
 .iw-usage.def { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-usage-uses {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--dsw-alias-bg-layer-3, rgba(127, 127, 127, .18));
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10.5px;
+}
 .iw-usage-file {
   flex: 0 0 auto;
   min-width: 190px;
@@ -5261,6 +5343,14 @@ const IDE_FLOAT_ROW_LIMIT_MAX = 20000
 
 /** How many dependency `-sources.jar` files one look-up may scan (a setting). */
 const IDE_JAR_BUDGET_DEFAULT = 3000
+
+/** 用法弹层（调用方/引用）的默认与极限尺寸，用户可以拖右下角改。 */
+const IDE_USAGE_POPUP_WIDTH_DEFAULT = 500
+const IDE_USAGE_POPUP_HEIGHT_DEFAULT = 340
+const IDE_USAGE_POPUP_MIN_WIDTH = 360
+const IDE_USAGE_POPUP_MIN_HEIGHT = 180
+const IDE_USAGE_POPUP_MAX_WIDTH = 1200
+const IDE_USAGE_POPUP_MAX_HEIGHT = 900
 const IDE_JAR_BUDGET_MIN = 100
 const IDE_JAR_BUDGET_MAX = 20000
 
@@ -6173,6 +6263,11 @@ function ideCreateStore(refs) {
      * common case fast; a machine with a huge local repository can raise it.
      */
     jarBudget: ideClamp(Number(prefs.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX),
+    /** 用法弹层的尺寸（用户拖出来的，跨会话记住）。 */
+    usageSize: {
+      width: ideClamp(Number(prefs.usageWidth) || IDE_USAGE_POPUP_WIDTH_DEFAULT, IDE_USAGE_POPUP_MIN_WIDTH, IDE_USAGE_POPUP_MAX_WIDTH),
+      height: ideClamp(Number(prefs.usageHeight) || IDE_USAGE_POPUP_HEIGHT_DEFAULT, IDE_USAGE_POPUP_MIN_HEIGHT, IDE_USAGE_POPUP_MAX_HEIGHT),
+    },
     /** 语言服务的学习状态：lang id → 'ok' | 'missing'（来自最近一次查询）。 */
     lspKnown: {},
     /** 点到没有服务器的语言时显示的安装引导（`{ id }` 或 null）。 */
@@ -7459,6 +7554,16 @@ function ideCreateStore(refs) {
       ideWritePrefs({ mavenRepo })
       patch({ mavenRepo })
     },
+    /** 记住用法弹层拖出来的尺寸（右下角拖拽结束时调用）。 */
+    setUsageSize: (width, height) => {
+      const next = {
+        width: ideClamp(Math.round(Number(width) || 0), IDE_USAGE_POPUP_MIN_WIDTH, IDE_USAGE_POPUP_MAX_WIDTH),
+        height: ideClamp(Math.round(Number(height) || 0), IDE_USAGE_POPUP_MIN_HEIGHT, IDE_USAGE_POPUP_MAX_HEIGHT),
+      }
+      if (state.usageSize?.width === next.width && state.usageSize?.height === next.height) return
+      ideWritePrefs({ usageWidth: next.width, usageHeight: next.height })
+      patch({ usageSize: next })
+    },
     /** 记下一次查询对某个语言服务的结果，设置页据此显示「已连接 / 未配置」。 */
     setLspKnown: (lang, status) => {
       if (typeof lang !== 'string' || lang === '') return
@@ -8744,6 +8849,15 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
 /** Width of the usage popup, matching `.iw-pop` in the stylesheet. */
 const IDE_USAGE_POPUP_WIDTH = 500
 
+/** 代码片段按语言分词，弹层里的关键字/字符串/注释和编辑器同一个配色。 */
+function ideUsageSnippet(text, path) {
+  if (typeof text !== 'string' || text === '') return ''
+  const runs = ideTokenizeTracked(text, ideLangOf(path), 0).runs
+  return runs.map((run, index) => (run.cls === ''
+    ? run.text
+    : h('span', { key: index, className: run.cls }, run.text)))
+}
+
 /** One row of the usage popup. */
 function IdeUsageRow({ item, kind, onPick }) {
   return h('button', {
@@ -8753,7 +8867,8 @@ function IdeUsageRow({ item, kind, onPick }) {
     onClick: () => onPick(item.path, item.line),
   }, [
     h('span', { key: 'f', className: 'iw-usage-file' }, `${ideBasename(item.path)} ${item.line}`),
-    h('span', { key: 's', className: 'iw-usage-text' }, item.snippet ?? ''),
+    item.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${item.uses}`) : null,
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path)),
   ])
 }
 
@@ -8776,13 +8891,50 @@ function IdeUsageSection({ section, onPick }) {
  * It is `position: fixed` so it stays where the pointer is instead of scrolling
  * with the source it describes.
  */
-function IdeUsagePopup({ popup, onPick, onClose }) {
+function IdeUsagePopup({ popup, onPick, onClose, store, tr }) {
   // The popup is `position: fixed` inside the panel, so the panel's own edges
   // clip it: opened near the bottom, the last caller was cut off with no way to
   // reach it. Placement therefore goes through the same helper as the menus —
   // clamped into the panel, flipped upwards when the space below is too small.
   const placement = useMenuPlacement(popup.x, popup.y, IDE_USAGE_POPUP_WIDTH)
   const ref = placement.ref
+  // 尺寸来自偏好（用户上次拖出来的大小），拖右下角时先本地跟手、松手再落盘。
+  const saved = store?.getState()?.usageSize
+  const [size, setSize] = React.useState(saved ?? {
+    width: IDE_USAGE_POPUP_WIDTH,
+    height: IDE_USAGE_POPUP_HEIGHT_DEFAULT,
+  })
+  const drag = React.useRef(null)
+  const startResize = (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = ref.current?.getBoundingClientRect()
+    drag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      width: rect?.width ?? size.width,
+      height: rect?.height ?? size.height,
+    }
+    const onMove = (moveEvent) => {
+      const current = drag.current
+      if (current === null) return
+      current.width = Math.max(IDE_USAGE_POPUP_MIN_WIDTH, Math.min(IDE_USAGE_POPUP_MAX_WIDTH, current.width + moveEvent.clientX - current.startX))
+      current.height = Math.max(IDE_USAGE_POPUP_MIN_HEIGHT, Math.min(IDE_USAGE_POPUP_MAX_HEIGHT, current.height + moveEvent.clientY - current.startY))
+      current.startX = moveEvent.clientX
+      current.startY = moveEvent.clientY
+      setSize({ width: Math.round(current.width), height: Math.round(current.height) })
+    }
+    const onUp = () => {
+      globalThis.removeEventListener('pointermove', onMove, true)
+      globalThis.removeEventListener('pointerup', onUp, true)
+      const current = drag.current
+      drag.current = null
+      if (current !== null) store?.setUsageSize(current.width, current.height)
+    }
+    globalThis.addEventListener('pointermove', onMove, true)
+    globalThis.addEventListener('pointerup', onUp, true)
+  }
   useEffect(() => {
     if (ref.current !== null && typeof ref.current.focus === 'function') ref.current.focus()
   }, [])
@@ -8807,14 +8959,26 @@ function IdeUsagePopup({ popup, onPick, onClose }) {
   }, [onClose])
 
   const sections = popup.sections ?? []
-  const total = sections.reduce((sum, section) => sum + section.rows.length, 0)
+  // 标题同时按行（列表）和按出现次数（数字）说话：头部的总数跟标题口径一致。
+  const total = sections.reduce((sum, section) => sum + (typeof section.count === 'number' ? section.count : section.rows.length), 0)
   return h('div', {
     ref,
     tabIndex: -1,
-    className: 'iw-pop',
-    style: placement.style,
+    className: 'iw-pop iw-pop-usage',
+    style: {
+      ...placement.style,
+      width: `${size.width}px`,
+      height: `${size.height}px`,
+      maxHeight: `${size.height}px`,
+    },
     role: 'dialog',
     'aria-label': popup.name,
+    onKeyDown: (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    },
   }, [
     h('div', { key: 'head', className: 'iw-pop-head' }, [
       h('span', { key: 'n', className: 'iw-pop-name' }, popup.name),
@@ -8824,6 +8988,12 @@ function IdeUsagePopup({ popup, onPick, onClose }) {
         title: popup.phases ?? '',
       }, `${total}${typeof popup.ms === 'number' ? ` · ${popup.ms}ms` : ''}${popup.phases === undefined ? '' : ` (${popup.phases})`}`),
     ]),
+    h('div', {
+      key: 'resize',
+      className: 'iw-pop-resize',
+      title: tr('usageResize'),
+      onPointerDown: startResize,
+    }),
     h('div', { key: 'body', className: 'iw-pop-body' }, total === 0
       ? h('div', { key: 'none', className: 'iw-hint' }, popup.empty ?? '')
       : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick }))),
@@ -9989,7 +10159,10 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           sections.push({ key: 'implText', title: `${tr('tabImplementsText')} (${grouped.implementationsText.length})`, rows: grouped.implementationsText })
         }
         if ((grouped.callers ?? []).length > 0) {
-          sections.push({ key: 'callers', title: `${tr('tabCallers')} (${grouped.callers.length})`, rows: grouped.callers })
+          // IDEA 的口径是「出现次数」；列表按行合并，所以标题用次数、行尾标 ×N。
+          const label = grouped.isMethod === false ? tr('tabUsages') : tr('tabCallers')
+          const count = typeof grouped.callerUses === 'number' ? grouped.callerUses : grouped.callers.length
+          sections.push({ key: 'callers', title: `${label} (${count})`, rows: grouped.callers, count })
         }
         if ((grouped.declaration ?? []).length > 0) {
           sections.push({ key: 'def', title: tr('tabDeclaration'), rows: grouped.declaration })
@@ -10255,7 +10428,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     ? null
     : popup.kind === 'chain'
       ? h(IdeChainPopup, { key: 'popup', popup, tr, onPick: pick, onClose: closePopup })
-      : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup })
+      : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup, store, tr })
   const isMarkdown = tab.kind !== 'jar' && ideIsMarkdownPath(tab.path)
   const markdownBar = isMarkdown && tab.status === 'ready'
     ? h('div', { key: 'mdbar', className: 'iw-md-bar' }, [
@@ -11432,6 +11605,42 @@ function ideLspStateOf(entry, known) {
   return ''
 }
 
+/** 问宿主：本机装的 dsh-lsp-java 是哪个版本、npm 上最新是哪个；`update` 会就地升级。 */
+async function ideLspUpdateQuery(action) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-update', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action }),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) {
+      return {
+        ok: false,
+        error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        // 升级失败时宿主会把实际执行的命令带回来，界面要能让用户直接复制。
+        command: typeof parsed.error?.command === 'string' ? parsed.error.command : '',
+      }
+    }
+    return { ok: true, value: parsed.value ?? {} }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error && error.message === 'network' ? 'network' : 'network' }
+  }
+}
+
+/** 版本行的文字：已装 → 最新 / 已是最新 / 未安装。 */
+function ideLspUpdateText(status, tr) {
+  if (status === null || status === undefined) return tr('settingsLspUnknown')
+  if (status.installed === '') return tr('settingsLspMissing')
+  if (status.latest === '') return `${status.installed}（${tr('settingsLspNoNetwork')}）`
+  if (status.updateAvailable === true) return `${status.installed} → ${status.latest}`
+  return `${status.installed}（${tr('settingsLspLatest')}）`
+}
+
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
 function IdeLspServersGroup({ tr, store }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
@@ -11439,6 +11648,43 @@ function IdeLspServersGroup({ tr, store }) {
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
+  // Java 服务器（dsh-lsp-java）的版本与一键更新：状态只在打开设置时查一次。
+  const [update, setUpdate] = React.useState({ loading: false, busy: false, status: null, message: '', command: '', copied: false })
+  const checkUpdate = React.useCallback(async () => {
+    setUpdate((previous) => ({ ...previous, loading: true }))
+    const result = await ideLspUpdateQuery('status')
+    setUpdate((previous) => ({
+      ...previous,
+      loading: false,
+      status: result.ok ? result.value : null,
+      // 成功时保留上一条（比如「已更新」），不要让刷新把它擦掉；失败才覆盖。
+      message: result.ok ? previous.message : `${tr('settingsLspCheckFailed')}: ${result.error}`,
+      command: '',
+      copied: false,
+    }))
+  }, [tr])
+  React.useEffect(() => { void checkUpdate() }, [checkUpdate])
+  const runUpdate = async () => {
+    setUpdate((previous) => ({ ...previous, busy: true, message: '' }))
+    const result = await ideLspUpdateQuery('update')
+    if (result.ok) {
+      const value = result.value ?? {}
+      setUpdate((previous) => ({
+        ...previous,
+        busy: false,
+        message: `${tr('settingsLspUpdated')} ${value.to ?? ''}`,
+      }))
+      void checkUpdate()
+    } else {
+      setUpdate((previous) => ({
+        ...previous,
+        busy: false,
+        message: `${tr('settingsLspUpdateFailed')}: ${result.error}`,
+        command: result.command ?? '',
+        copied: false,
+      }))
+    }
+  }
   const openGuide = (entry, action) => {
     setGuide({ id: entry.id, action })
     setCopyState('')
@@ -11469,6 +11715,52 @@ function IdeLspServersGroup({ tr, store }) {
       }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
     ]),
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    // Java 的服务器是插件默认装的那一个：单独一行，带版本检查和一键更新。
+    h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
+      h('div', { key: 'head', className: 'iw-lsp-head' }, [
+        h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
+        h('span', {
+          key: 'meta',
+          className: 'iw-lsp-meta',
+          title: update.status?.path ?? '',
+        }, ideLspUpdateText(update.status, tr)),
+        update.status?.updateAvailable === true
+          ? h('span', { key: 'state', className: 'iw-lsp-state missing' }, tr('settingsLspUpdateAvailable'))
+          : null,
+        h('button', {
+          key: 'check',
+          type: 'button',
+          className: 'iw-btn',
+          disabled: update.loading || update.busy,
+          onClick: () => void checkUpdate(),
+        }, update.loading ? tr('settingsLspChecking') : tr('settingsLspCheck')),
+        h('button', {
+          key: 'go',
+          type: 'button',
+          className: 'iw-btn primary',
+          disabled: update.status?.updateAvailable !== true || update.busy,
+          onClick: () => void runUpdate(),
+        }, update.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')),
+      ]),
+      update.message === ''
+        ? null
+        : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
+      // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
+      update.command === ''
+        ? null
+        : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
+          h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+          h('button', {
+            key: 'copy',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => {
+              const done = ideCopyToClipboard(update.command)
+              setUpdate((previous) => ({ ...previous, copied: done }))
+            },
+          }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
+        ]),
+    ]),
     open
       ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
         key: entry.id,
@@ -12985,6 +13277,36 @@ async function ideLineText(store, path, line, cache) {
  * LSP answers with a range, not with code, so every row a popup shows is
  * completed here \u2014 one read per distinct file, never one per row.
  */
+/**
+ * Collapse reference locations to one row per line, keeping the occurrence count.
+ *
+ * IDEA counts occurrences (`24 个用法`), the popup lists lines — one row per line
+ * reads better, but hiding the extra occurrences would under-report. The row
+ * carries `uses` so the list can mark it, while the section title counts
+ * occurrences.
+ *
+ * @param locations - reference locations from the server.
+ * @param keyOf - the line identity (`path:line`).
+ * @returns the merged rows and the occurrence total.
+ */
+function ideUsageRows(locations, keyOf) {
+  const rows = []
+  const index = new Map()
+  let total = 0
+  for (const location of locations) {
+    total += 1
+    const key = keyOf(location)
+    const at = index.get(key)
+    if (at !== undefined) {
+      rows[at].uses += 1
+      continue
+    }
+    index.set(key, rows.length)
+    rows.push({ ...location, uses: 1 })
+  }
+  return { rows, total }
+}
+
 async function ideWithSnippets(store, locations) {
   const cache = new Map()
   const rows = []
@@ -12993,6 +13315,8 @@ async function ideWithSnippets(store, locations) {
       path: location.path,
       line: location.line,
       snippet: await ideLineText(store, location.path, location.line, cache),
+      // 同一行可能有几处引用（`X x = new X()`）：行合并了，次数留着给界面标 ×N。
+      uses: location.uses,
     })
   }
   return rows
@@ -13524,18 +13848,18 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     }
     return pending
   }
-  const callerRows = []
-  const seenCaller = new Set()
+  const filteredReferences = []
   for (const location of references) {
     const key = ideLocationKey(location)
-    if (key === clicked || declared.has(key) || implemented.has(key) || seenCaller.has(key)) continue
+    if (key === clicked || declared.has(key) || implemented.has(key)) continue
     if (typeof symbolName === 'string' && symbolName !== '' && typeof location?.path === 'string' && typeof location?.line === 'number') {
       const lines = await linesOfReference(location.path)
       if (ideReferenceIsDeclaration(lines, location.line, symbolName)) continue
     }
-    seenCaller.add(key)
-    callerRows.push(location)
+    filteredReferences.push(location)
   }
+  // 行合并、次数另算：标题按 IDEA 的「出现次数」，列表按行。
+  const { rows: callerRows, total: callerUses } = ideUsageRows(filteredReferences, ideLocationKey)
 
   // A field or an enum constant is often declared and referenced in one place
   // only; when nothing is left after removing the declaration, the declaration
@@ -13591,6 +13915,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     implementations: partial.implementations,
     implementationsText: [],
     callers,
+    callerUses,
+    isMethod,
     declaration: await ideWithSnippets(store, declarationRows.slice(0, 1)),
     textual: [],
     // Every query failing is a server problem, not "no usages": the popup must

@@ -10,7 +10,7 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, compareLspVersions, shellCommandLine } from '../index.js'
 import { macPlatform, windowsPlatform } from '../platform/index.js'
 
 let failures = 0
@@ -184,6 +184,24 @@ check(relativize('C:\\WS', 'c:\\ws\\src\\A.java', windowsPlatform) === 'src/A.ja
 check(relativize('/ws', '/ws/src/A.java', macPlatform) === 'src/A.java', 'macOS stays unchanged')
 check(relativize('/ws', '/other/A.java', macPlatform) === '/other/A.java', 'a path outside the root is handed back as is')
 check(relativize('/ws/', '/ws/src/A.java', macPlatform) === 'src/A.java', 'a trailing slash on the root is ignored')
+
+console.log('\ndsh-lsp-java 版本比较：设置页的「有更新」靠它')
+check(compareLspVersions('0.0.1', '0.0.2') < 0, 'a smaller patch is older')
+check(compareLspVersions('0.0.2', '0.0.1') > 0, 'a bigger patch is newer')
+check(compareLspVersions('1.2.3', '1.2.3') === 0, 'equal versions compare equal')
+check(compareLspVersions('0.0.2', '0.0.10') < 0, 'numbers compare numerically, not as text')
+check(compareLspVersions('1.0.0', '0.9.9') > 0, 'a bigger minor wins')
+check(compareLspVersions('', '0.0.1') < 0, 'an unknown installed version is older')
+
+console.log('\n升级失败要能把命令原样贴出来')
+check(shellCommandLine('npm', ['install', 'dsh-lsp-java@0.0.2', '--prefix', '/Users/x/.local/lib/dsh-lsp'])
+  === 'npm install dsh-lsp-java@0.0.2 --prefix /Users/x/.local/lib/dsh-lsp',
+  'a plain command line is joined with spaces')
+check(shellCommandLine('npm', ['install', '--prefix', '/Users/x/My Dir'])
+  === 'npm install --prefix "/Users/x/My Dir"',
+  'an argument with a space is quoted')
+check(shellCommandLine('npm.cmd', ['install', '-g', 'dsh-lsp-java@latest']) === 'npm.cmd install -g dsh-lsp-java@latest',
+  'the Windows launcher keeps its own name')
 
 console.log(failures === 0 ? '\nall status checks passed' : `\n${failures} status check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

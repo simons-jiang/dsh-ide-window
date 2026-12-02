@@ -224,6 +224,15 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
 /** Width of the usage popup, matching `.iw-pop` in the stylesheet. */
 const IDE_USAGE_POPUP_WIDTH = 500
 
+/** 代码片段按语言分词，弹层里的关键字/字符串/注释和编辑器同一个配色。 */
+function ideUsageSnippet(text, path) {
+  if (typeof text !== 'string' || text === '') return ''
+  const runs = ideTokenizeTracked(text, ideLangOf(path), 0).runs
+  return runs.map((run, index) => (run.cls === ''
+    ? run.text
+    : h('span', { key: index, className: run.cls }, run.text)))
+}
+
 /** One row of the usage popup. */
 function IdeUsageRow({ item, kind, onPick }) {
   return h('button', {
@@ -233,7 +242,8 @@ function IdeUsageRow({ item, kind, onPick }) {
     onClick: () => onPick(item.path, item.line),
   }, [
     h('span', { key: 'f', className: 'iw-usage-file' }, `${ideBasename(item.path)} ${item.line}`),
-    h('span', { key: 's', className: 'iw-usage-text' }, item.snippet ?? ''),
+    item.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${item.uses}`) : null,
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path)),
   ])
 }
 
@@ -256,13 +266,50 @@ function IdeUsageSection({ section, onPick }) {
  * It is `position: fixed` so it stays where the pointer is instead of scrolling
  * with the source it describes.
  */
-function IdeUsagePopup({ popup, onPick, onClose }) {
+function IdeUsagePopup({ popup, onPick, onClose, store, tr }) {
   // The popup is `position: fixed` inside the panel, so the panel's own edges
   // clip it: opened near the bottom, the last caller was cut off with no way to
   // reach it. Placement therefore goes through the same helper as the menus —
   // clamped into the panel, flipped upwards when the space below is too small.
   const placement = useMenuPlacement(popup.x, popup.y, IDE_USAGE_POPUP_WIDTH)
   const ref = placement.ref
+  // 尺寸来自偏好（用户上次拖出来的大小），拖右下角时先本地跟手、松手再落盘。
+  const saved = store?.getState()?.usageSize
+  const [size, setSize] = React.useState(saved ?? {
+    width: IDE_USAGE_POPUP_WIDTH,
+    height: IDE_USAGE_POPUP_HEIGHT_DEFAULT,
+  })
+  const drag = React.useRef(null)
+  const startResize = (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const rect = ref.current?.getBoundingClientRect()
+    drag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      width: rect?.width ?? size.width,
+      height: rect?.height ?? size.height,
+    }
+    const onMove = (moveEvent) => {
+      const current = drag.current
+      if (current === null) return
+      current.width = Math.max(IDE_USAGE_POPUP_MIN_WIDTH, Math.min(IDE_USAGE_POPUP_MAX_WIDTH, current.width + moveEvent.clientX - current.startX))
+      current.height = Math.max(IDE_USAGE_POPUP_MIN_HEIGHT, Math.min(IDE_USAGE_POPUP_MAX_HEIGHT, current.height + moveEvent.clientY - current.startY))
+      current.startX = moveEvent.clientX
+      current.startY = moveEvent.clientY
+      setSize({ width: Math.round(current.width), height: Math.round(current.height) })
+    }
+    const onUp = () => {
+      globalThis.removeEventListener('pointermove', onMove, true)
+      globalThis.removeEventListener('pointerup', onUp, true)
+      const current = drag.current
+      drag.current = null
+      if (current !== null) store?.setUsageSize(current.width, current.height)
+    }
+    globalThis.addEventListener('pointermove', onMove, true)
+    globalThis.addEventListener('pointerup', onUp, true)
+  }
   useEffect(() => {
     if (ref.current !== null && typeof ref.current.focus === 'function') ref.current.focus()
   }, [])
@@ -287,14 +334,26 @@ function IdeUsagePopup({ popup, onPick, onClose }) {
   }, [onClose])
 
   const sections = popup.sections ?? []
-  const total = sections.reduce((sum, section) => sum + section.rows.length, 0)
+  // 标题同时按行（列表）和按出现次数（数字）说话：头部的总数跟标题口径一致。
+  const total = sections.reduce((sum, section) => sum + (typeof section.count === 'number' ? section.count : section.rows.length), 0)
   return h('div', {
     ref,
     tabIndex: -1,
-    className: 'iw-pop',
-    style: placement.style,
+    className: 'iw-pop iw-pop-usage',
+    style: {
+      ...placement.style,
+      width: `${size.width}px`,
+      height: `${size.height}px`,
+      maxHeight: `${size.height}px`,
+    },
     role: 'dialog',
     'aria-label': popup.name,
+    onKeyDown: (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    },
   }, [
     h('div', { key: 'head', className: 'iw-pop-head' }, [
       h('span', { key: 'n', className: 'iw-pop-name' }, popup.name),
@@ -304,6 +363,12 @@ function IdeUsagePopup({ popup, onPick, onClose }) {
         title: popup.phases ?? '',
       }, `${total}${typeof popup.ms === 'number' ? ` · ${popup.ms}ms` : ''}${popup.phases === undefined ? '' : ` (${popup.phases})`}`),
     ]),
+    h('div', {
+      key: 'resize',
+      className: 'iw-pop-resize',
+      title: tr('usageResize'),
+      onPointerDown: startResize,
+    }),
     h('div', { key: 'body', className: 'iw-pop-body' }, total === 0
       ? h('div', { key: 'none', className: 'iw-hint' }, popup.empty ?? '')
       : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick }))),
@@ -1469,7 +1534,10 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           sections.push({ key: 'implText', title: `${tr('tabImplementsText')} (${grouped.implementationsText.length})`, rows: grouped.implementationsText })
         }
         if ((grouped.callers ?? []).length > 0) {
-          sections.push({ key: 'callers', title: `${tr('tabCallers')} (${grouped.callers.length})`, rows: grouped.callers })
+          // IDEA 的口径是「出现次数」；列表按行合并，所以标题用次数、行尾标 ×N。
+          const label = grouped.isMethod === false ? tr('tabUsages') : tr('tabCallers')
+          const count = typeof grouped.callerUses === 'number' ? grouped.callerUses : grouped.callers.length
+          sections.push({ key: 'callers', title: `${label} (${count})`, rows: grouped.callers, count })
         }
         if ((grouped.declaration ?? []).length > 0) {
           sections.push({ key: 'def', title: tr('tabDeclaration'), rows: grouped.declaration })
@@ -1735,7 +1803,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     ? null
     : popup.kind === 'chain'
       ? h(IdeChainPopup, { key: 'popup', popup, tr, onPick: pick, onClose: closePopup })
-      : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup })
+      : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup, store, tr })
   const isMarkdown = tab.kind !== 'jar' && ideIsMarkdownPath(tab.path)
   const markdownBar = isMarkdown && tab.status === 'ready'
     ? h('div', { key: 'mdbar', className: 'iw-md-bar' }, [
