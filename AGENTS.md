@@ -288,6 +288,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成「<node 绝对路径>」「<npm 全局前缀>」。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`simon · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
+- **引用格式对齐 IDEA**：`com.x.Y` / `com.x.Y#member`（`ideCodeReferenceOf`，只对 `src/main|test/java|kotlin|…` 下的源码有效，其他文件退回 `@路径#L行 名字`）；**同名方法（重载）要带全限定参数类型**（`ideSymbolReferenceOf` 读文件后判断：`#generate(java.lang.String, java.lang.Long)`，`java.lang.*` 与 import 进来的类型都补全，泛型参数也补），没有重载时保持短格式；符号菜单、文件树、⌘⇧C 都走它。
 - **符号右键菜单**：复制名称 / 复制引用 / 复制引用回对话。引用 = `@相对路径` + `#L{n} 名字`（来自 span 的 `data-iw-line`/`data-iw-sym`）；只给路径是信息缺失。chip 要保持是 chip，行号另打字补上；jar 标签页只有「复制名称」
 - **左边栏的归属（面板家族约定，两个全局标记）**：
   - `globalThis.__DSH_ACTIVE_PANEL__`：面板挂载时写自己的 id，卸载时**延后一拍**再看——被别的面板改掉说明换到了兄弟面板，导航栏继续收着；还是自己的 id 才是回对话。

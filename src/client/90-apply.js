@@ -447,7 +447,29 @@ function apply(ctx) {
     return true
   }
 
-  async function referenceToChat(path, isDir, suffix = '') {
+  async function referenceToChat(path, isDir, suffix = '', reference = '') {
+    // IDEA 格式的引用（com.x.Y#member）本身就是一段可读文本，不插 @路径 芯片。
+    if (reference !== '') {
+      const current = store.getState()
+      const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true
+      if (floatVisible) {
+        store.setFloatInsert({ text: reference, at: Date.now() })
+        store.setNotice(`${translate('referenceInserted')}: ${reference}`)
+        return
+      }
+      backToChat()
+      const target = await waitForProbe(() => composerEditor(), 2000)
+      if (target === null) {
+        ideLogRecord('warn', 'reference', 'composer not found', reference)
+        store.setNotice(`${translate('referenceNoEditor')}: ${reference}`)
+        return
+      }
+      await new Promise((resolve) => setTimeout(resolve, 80))
+      caretToEnd(target)
+      document.execCommand('insertText', false, reference)
+      store.setNotice(`${translate('referenceInserted')}: ${reference}`)
+      return
+    }
     const relative = ideRelativeTo(store.getState().rootPath, path)
     const mention = ideReferenceMention(relative, isDir)
     // With the card open, the reference belongs in the card's draft: jumping to
@@ -517,7 +539,11 @@ function apply(ctx) {
       store.setNotice(translate('shortcutJarNoReference'))
       return
     }
-    await referenceToChat(path, false, ideReferenceSuffix(state, path))
+    const last = state.lastSymbol
+    const reference = last !== null && last !== undefined && last.path === path
+      ? await ideSymbolReferenceOf(store, path, String(last.symbol ?? ''), Number(last.line) || 0)
+      : ''
+    await referenceToChat(path, false, ideReferenceSuffix(state, path), reference)
   }
 
   /**

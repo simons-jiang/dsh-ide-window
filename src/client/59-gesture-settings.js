@@ -580,6 +580,13 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
   const anchor = menu.line > 0 ? `#L${menu.line}` : ''
   const symbolName = String(menu.symbol ?? '').trim()
   const lineSuffix = `${anchor}${symbolName === '' ? '' : ` ${symbolName}`}`
+  // IDEA 的引用格式：com.x.Y#member；同名方法要带参数类型（异步读文件才能判断）。
+  // 拿不到（非源码）时退回 @路径#L 行 名字。
+  const fallbackReference = `${mention}${lineSuffix}`
+  const withReference = (action) => run(() => {
+    void ideSymbolReferenceOf(store, menu.path, symbolName, menu.line)
+      .then((reference) => action(reference === '' ? fallbackReference : reference))
+  })
   const items = [
     { key: 'name', icon: IdeCopyIcon, label: tr('symbolMenuCopyName'), run: run(() => copy(name)) },
     {
@@ -590,7 +597,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
     },
   ]
   if (menu.jar !== true) {
-    items.push({ key: 'ref', icon: IdeLinkIcon, label: tr('symbolMenuCopyReference'), run: run(() => copy(`${mention}${lineSuffix}`)) })
+    items.push({ key: 'ref', icon: IdeLinkIcon, label: tr('symbolMenuCopyReference'), run: withReference((reference) => copy(reference)) })
     if (ideDataWindowAvailable() && /\.(java|kt)$/i.test(menu.path)) {
       items.push({
         key: 'data-window-table',
@@ -613,8 +620,8 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       key: 'chat',
       icon: IdeAtIcon,
       label: tr('symbolMenuReferenceToChat'),
-      run: run(() => {
-        void onReferenceToChat(menu.path, false, lineSuffix)
+      run: withReference((reference) => {
+        void onReferenceToChat(menu.path, false, lineSuffix, reference)
       }),
     })
   }

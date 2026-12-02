@@ -733,6 +733,7 @@ function sourceFunction(name, file = undefined) {
     'const IDE_CODE_EXTENSION_SET = new Set(IDE_CODE_EXTENSIONS)',
     sourceFunction('ideIsCodePath', '70-palette.js'),
     sourceFunction('ideFqnOf', '70-palette.js'),
+    sourceFunction('ideCodeReferenceOf', '70-palette.js'),
     sourceFunction('ideClassName', '70-palette.js'),
     sourceFunction('ideSymbolPattern', '70-palette.js'),
     sourceFunction('ideSymbolOfLine', '70-palette.js'),
@@ -747,7 +748,7 @@ function sourceFunction(name, file = undefined) {
     sourceFunction('ideBasename', '10-core.js'),
   ].join('\n')
   const palette = new Function(`${source}\nreturn {
-    ideIsCodePath, ideFqnOf, ideClassName, ideSymbolPattern, ideSymbolOfLine,
+    ideIsCodePath, ideFqnOf, ideCodeReferenceOf, ideClassName, ideSymbolPattern, ideSymbolOfLine,
     ideMatchRank, ideFileRank, ideSymbolRank, ideActionRank, idePaletteEntries,
   }`)()
 
@@ -763,6 +764,61 @@ function sourceFunction(name, file = undefined) {
   check(palette.ideFqnOf('src/test/java/com/x/OrderServiceTest.java') === 'com.x.OrderServiceTest',
     'a test source root is recognised too', palette.ideFqnOf('src/test/java/com/x/OrderServiceTest.java'))
   check(palette.ideFqnOf('pkg/a/B.java') === 'pkg.a.B', 'a path without a source root keeps its shape', palette.ideFqnOf('pkg/a/B.java'))
+  // IDEA 的「复制引用」：com.x.Y / com.x.Y#member，只对源码文件有意义。
+  check(palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', '') === 'com.x.Order',
+    'a source file reference is its FQN', palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', ''))
+  check(palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', 'Order') === 'com.x.Order',
+    'the type itself has no member suffix')
+  check(palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', 'findByOrderUniqueId') === 'com.x.Order#findByOrderUniqueId',
+    'a member is appended after #', palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', 'findByOrderUniqueId'))
+  check(palette.ideCodeReferenceOf('m/src/test/kotlin/com/x/OrderTest.kt', 'test') === 'com.x.OrderTest#test',
+    'test sources and Kotlin are referenceable too')
+  check(palette.ideCodeReferenceOf('pom.xml', 'x') === '', 'a non-source file has no IDEA reference')
+  check(palette.ideCodeReferenceOf('docs/README.md', '') === '', 'markdown has no IDEA reference')
+
+  // 重载：IDEA 的复制引用要带参数类型（java.lang 也补全）。
+  const refHelpers = new Function([
+    'const idePlatform = { toPosix: (path) => String(path) }',
+    grabSource('IDE_JAVA_LANG_TYPES', '70-palette.js'),
+    sourceFunction('ideCodeReferenceOf', '70-palette.js'),
+    sourceFunction('ideImportMapOf', '70-palette.js'),
+    sourceFunction('idePackageOf', '70-palette.js'),
+    sourceFunction('ideParameterPartsOf', '70-palette.js'),
+    sourceFunction('ideParameterTypesOf', '70-palette.js'),
+    `async ${sourceFunction('ideSymbolReferenceOf', '70-palette.js')}`,
+    sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
+    'return { ideParameterPartsOf, ideParameterTypesOf, ideSymbolReferenceOf }',
+  ].join('\n'))()
+  const overloadLines = [
+    'public class S {',
+    '    List<ReconBillEntity> generate(String billType,',
+    '        Long objectId, String currency) {',
+    '        return null;',
+    '    }',
+    '',
+    '    void generate(String billType) {',
+    '    }',
+    '}',
+  ]
+  const parts = refHelpers.ideParameterPartsOf(overloadLines, 1, 'generate')
+  check(parts.length === 3 && parts[0] === 'String billType', 'a wrapped parameter list is read to the end', JSON.stringify(parts))
+  const imports = new Map([['ReconBillEntity', 'com.x.ReconBillEntity'], ['List', 'java.util.List']])
+  check(refHelpers.ideParameterTypesOf(parts, imports).join(', ') === 'java.lang.String, java.lang.Long, java.lang.String',
+    'parameter types are qualified the way IDEA writes them', JSON.stringify(refHelpers.ideParameterTypesOf(parts, imports)))
+  const genericParts = refHelpers.ideParameterPartsOf(['    void save(List<ReconBillEntity> rows, int n) {'], 0, 'save')
+  check(refHelpers.ideParameterTypesOf(genericParts, imports).join(', ') === 'java.util.List<com.x.ReconBillEntity>, int',
+    'generic arguments are qualified too', JSON.stringify(refHelpers.ideParameterTypesOf(genericParts, imports)))
+  const store = { readLines: async () => overloadLines }
+  check(await refHelpers.ideSymbolReferenceOf(store, 'm/src/main/java/com/x/S.java', 'generate', 2)
+    === 'com.x.S#generate(java.lang.String, java.lang.Long, java.lang.String)',
+    'an overloaded method carries its parameter types')
+  check(await refHelpers.ideSymbolReferenceOf(store, 'm/src/main/java/com/x/S.java', 'generate', 7)
+    === 'com.x.S#generate(java.lang.String)',
+    'the other overload carries its own parameter types')
+  const singleStore = { readLines: async () => ['public class S {', '    void run() {', '    }', '}'] }
+  check(await refHelpers.ideSymbolReferenceOf(singleStore, 'm/src/main/java/com/x/S.java', 'run', 2) === 'com.x.S#run',
+    'a method without overloads keeps the short form')
   check(palette.ideClassName('src/main/java/com/x/OrderService.java') === 'OrderService', 'the class name is the file name', palette.ideClassName('src/main/java/com/x/OrderService.java'))
 
   // 符号：声明形状的 ripgrep 模式（JS 侧去掉内联 (?i) 后按 'i' 校验）

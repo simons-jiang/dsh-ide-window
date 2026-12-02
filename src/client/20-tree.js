@@ -569,7 +569,9 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
     icon: IdeAtIcon,
     label: tr('treeReferenceToChat'),
     run: then(() => {
-      void (typeof onReferenceToChat === 'function' ? onReferenceToChat(path, isDir) : undefined)
+      // 文件级引用就是类名（com.x.Y）；不是源码时交给 @路径 兜底。
+      const reference = ideCodeReferenceOf(path, '')
+      void (typeof onReferenceToChat === 'function' ? onReferenceToChat(path, isDir, '', reference) : undefined)
     }),
   })
   items.push({ key: 'copy-absolute', icon: IdeCopyIcon, label: tr('treeCopyPath'), run: then(() => ideCopyWithNotice(store, tr, ideAbsolutePath(root, path))) })

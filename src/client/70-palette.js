@@ -69,6 +69,155 @@ function ideFqnOf(path) {
   return tail.replace(/\.[^./]+$/, '').replace(/\//g, '.')
 }
 
+/**
+ * IDEA 的「复制引用」：`com.x.Y` 或 `com.x.Y#member`。
+ *
+ * 只有 `src/main|test/java|kotlin|…` 下的源码才有这种引用；其他文件返回空串，
+ * 调用方保留原来的 `@路径` 引用作为兜底。成员就是类本身时只给类名。
+ */
+function ideCodeReferenceOf(path, symbol) {
+  const text = idePlatform.toPosix(String(path ?? ''))
+  const match = /(?:^|\/)src\/(?:main|test)\/(?:java|kotlin|kts|scala|groovy)\/(.+)$/i.exec(text)
+  if (match === null) return ''
+  const fqn = match[1].replace(/\.[^./]+$/, '').replace(/\//g, '.')
+  const member = String(symbol ?? '').trim()
+  if (member === '' || member === fqn.split('.').pop()) return fqn
+  return `${fqn}#${member}`
+}
+
+/** import 行 → 简单名到全限定名的映射（`import com.x.Foo;` → Foo → com.x.Foo）。 */
+function ideImportMapOf(lines) {
+  const map = new Map()
+  for (const line of lines) {
+    const match = /^\s*import\s+(?:static\s+)?([\w.$]+)\s*;/.exec(line)
+    if (match === null) continue
+    const fqn = match[1]
+    const simple = fqn.slice(fqn.lastIndexOf('.') + 1)
+    if (simple !== '*' && !map.has(simple)) map.set(simple, fqn)
+  }
+  return map
+}
+
+/** `package com.x;` → com.x */
+function idePackageOf(lines) {
+  for (const line of lines) {
+    const match = /^\s*package\s+([\w.]+)\s*;/.exec(line)
+    if (match !== null) return match[1]
+  }
+  return ''
+}
+
+/** java.lang 里不带 import 就能用的类型；复制引用时 IDEA 同样补成 java.lang.X。 */
+const IDE_JAVA_LANG_TYPES = new Set([
+  'Boolean', 'Byte', 'Character', 'CharSequence', 'Class', 'Comparable', 'Double', 'Enum',
+  'Error', 'Exception', 'Float', 'IllegalArgumentException', 'IllegalStateException',
+  'Integer', 'Iterable', 'Long', 'Math', 'Number', 'Object', 'Runnable', 'RuntimeException',
+  'Short', 'String', 'StringBuffer', 'StringBuilder', 'System', 'Thread', 'Void',
+])
+
+/** 方法声明的原始参数列表（跨行也拼全；返回的是 `类型 名字` 原样文本）。 */
+function ideParameterPartsOf(lines, declarationIndex, name) {
+  const list = Array.isArray(lines) ? lines : []
+  const start = Number.isFinite(declarationIndex) ? Math.max(0, declarationIndex) : 0
+  const label = String(name ?? '')
+  const head = String(list[start] ?? '')
+  const at = head.indexOf(`${label}(`)
+  if (at < 0) return []
+  // 从 `名字(` 之后开始；参数列表可能换行，最多接 8 行，括号配平就停。
+  let text = head.slice(at + label.length + 1)
+  let end = -1
+  for (let offset = 0; offset < 8 && start + offset < list.length; offset += 1) {
+    if (offset > 0) text += ` ${String(list[start + offset] ?? '').trim()}`
+    let depth = 0
+    end = -1
+    for (let index = 0; index < text.length; index += 1) {
+      const char = text[index]
+      if (char === '(') depth += 1
+      else if (char === ')') {
+        if (depth === 0) {
+          end = index
+          break
+        }
+        depth -= 1
+      }
+    }
+    if (end >= 0) break
+  }
+  if (end < 0) return []
+  const inner = text.slice(0, end)
+  const parts = []
+  let current = ''
+  let angle = 0
+  let paren = 0
+  for (const char of inner) {
+    if (char === '<') angle += 1
+    else if (char === '>') angle = Math.max(0, angle - 1)
+    else if (char === '(') paren += 1
+    else if (char === ')') paren = Math.max(0, paren - 1)
+    if (char === ',' && angle === 0 && paren === 0) {
+      parts.push(current.trim())
+      current = ''
+      continue
+    }
+    current += char
+  }
+  if (current.trim() !== '') parts.push(current.trim())
+  return parts
+}
+
+/**
+ * 参数列表 → 全限定类型列表（IDEA 复制引用的写法）。
+ *
+ * `String billType, Long objectId` → `java.lang.String, java.lang.Long`；
+ * 泛型里的名字也按 import 补全；基本类型保持原样。
+ */
+function ideParameterTypesOf(parts, imports) {
+  const qualify = (typeText) => String(typeText).replace(/\b[A-Z][A-Za-z0-9_$]*\b/g, (name) => {
+    if (imports !== undefined && imports.has(name)) return imports.get(name)
+    if (IDE_JAVA_LANG_TYPES.has(name)) return `java.lang.${name}`
+    return name
+  })
+  return parts
+    .map((part) => part.replace(/@[\w.]+(?:\([^)]*\))?\s*/g, '').replace(/\bfinal\b\s*/g, '').trim())
+    .map((part) => {
+      if (part === '') return ''
+      const tokens = part.split(/\s+/).filter((token) => token !== '')
+      // 名称是最后一个 token；只剩一个 token 说明只有类型（无参名）。
+      const typeText = tokens.length <= 1 ? tokens[0] : tokens.slice(0, -1).join(' ')
+      if (typeText === '' || typeText === '...') return ''
+      return qualify(typeText)
+    })
+    .filter((type) => type !== '')
+}
+
+/**
+ * 复制引用用的成员引用：重载时补上参数类型，和 IDEA 一致。
+ *
+ * 同一个类里只有这一个方法时给 `com.x.Y#generate`；有同名方法时给
+ * `com.x.Y#generate(java.lang.String, java.lang.Long)`——否则读引用的人
+ * 根本分不清是哪一个。
+ */
+async function ideSymbolReferenceOf(store, path, symbol, line) {
+  const base = ideCodeReferenceOf(path, symbol)
+  if (base === '' || !base.includes('#') || !Number.isFinite(line) || line < 1) return base
+  let lines = []
+  try {
+    lines = await store.readLines(path)
+  } catch (error) {
+    void error
+    return base
+  }
+  if (!Array.isArray(lines)) return base
+  const declarations = ideDeclarations(lines, 0, lines.length).filter((entry) => entry.name === symbol)
+  if (declarations.length < 2) return base
+  const declaration = declarations.find((entry) => entry.index + 1 === line)
+    ?? ideEnclosingDeclaration(lines, line)
+    ?? declarations[0]
+  const types = ideParameterTypesOf(ideParameterPartsOf(lines, declaration.index, symbol), ideImportMapOf(lines))
+  if (types.length === 0) return base
+  return `${base}(${types.join(', ')})`
+}
+
 /** The class name a code file declares: its own name without the suffix. */
 function ideClassName(path) {
   return ideBasename(path).replace(/\.[^.]+$/, '')
