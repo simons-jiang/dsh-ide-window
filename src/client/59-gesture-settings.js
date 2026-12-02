@@ -320,6 +320,8 @@ function IdeWorkspaceSettingsSection(props) {
           ]),
           h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsJarBudgetHint')),
         ]),
+        // 语言服务：每行一个服务器，状态来自实际查询；安装/卸载给的是给 AI 的引导。
+        h(IdeLspServersGroup, { key: 'lspservers', tr, store }),
         // 悬浮卡自己的那一组：启用、跟随、脱离、详细过程、默认大小，跟其它设置分开。
         h('div', { key: 'floatgroup', className: 'iw-settings-group' }, tr('settingsFloatGroup')),
         // The floating card is on by default; this is where it is turned off.

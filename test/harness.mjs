@@ -1340,7 +1340,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
       'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
-      'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
+      'ideParenIndex', 'ideArityAt', 'idePickDeclaration', 'ideLspSetupHint',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
@@ -1389,6 +1389,8 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       parenIndexOf,
       arityAt,
       pickOf,
+      // 语言服务目录不在这个测试的沙箱里：桩成「没有可引导的条目」，走原来的提示。
+      () => undefined,
     )
     return { api, notices, popups }
   }
@@ -3624,6 +3626,65 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   for (const key of ['setupStepScript', 'setupCopyAll', 'setupCopying']) {
     check(!(key in zh), `locale key ${key} removed`)
   }
+}
+
+// ---- 语言服务目录：设置页的「语言服务」与「点了没服务的语言」的引导 ----
+{
+  const lspInstallTemplate = readFileSync(new URL('../docs/guides/lsp-install.md', import.meta.url), 'utf8')
+  const lspRemoveTemplate = readFileSync(new URL('../docs/guides/lsp-remove.md', import.meta.url), 'utf8')
+  const sandbox = new Function(`
+    ${grabSource('IDE_LSP_SERVERS', '57-lsp-servers.js')}
+    ${grabSource('ideLangOf', '10-core.js')}
+    ${grabSource('ideLspServerOfLang', '57-lsp-servers.js')}
+    ${grabSource('ideLspNoProvider', '57-lsp-servers.js')}
+    ${grabSource('ideLspSetupHint', '57-lsp-servers.js')}
+    ${grabSource('ideLspStateOf', '57-lsp-servers.js')}
+    const IDE_GUIDES = { 'lsp-install': ${JSON.stringify(lspInstallTemplate)}, 'lsp-remove': ${JSON.stringify(lspRemoveTemplate)} }
+    function ideGuideText(id) { return IDE_GUIDES[id] ?? '' }
+    ${grabSource('ideLspGuide', '57-lsp-servers.js')}
+    return { IDE_LSP_SERVERS, ideLangOf, ideLspServerOfLang, ideLspNoProvider, ideLspSetupHint, ideLspGuide, ideLspStateOf }
+  `)()
+
+  check(sandbox.IDE_LSP_SERVERS.length === 8, 'the catalog lists the eight circled languages', String(sandbox.IDE_LSP_SERVERS.length))
+  check(sandbox.IDE_LSP_SERVERS.every((entry) => entry.langs.every((lang) => sandbox.ideLspServerOfLang(lang) === entry)),
+    'every language id maps back to its own entry')
+  check(sandbox.ideLspServerOfLang('kt') === undefined, 'a language outside the catalog has no entry')
+  for (const [path, lang] of Object.entries({
+    'a.ts': 'ts', 'a.tsx': 'ts', 'a.js': 'js', 'a.py': 'py', 'a.go': 'go', 'a.c': 'c', 'a.cpp': 'cpp',
+    'a.sh': 'sh', 'a.sql': 'sql', 'a.yaml': 'yaml', 'a.json': 'json', 'a.html': 'html', 'a.css': 'css', 'a.md': 'md',
+  })) {
+    check(sandbox.ideLangOf(path) === lang && sandbox.ideLspServerOfLang(lang) !== undefined,
+      `${path} resolves to a cataloged language server`, sandbox.ideLangOf(path))
+  }
+
+  const typescript = sandbox.IDE_LSP_SERVERS.find((entry) => entry.id === 'typescript')
+  const install = sandbox.ideLspGuide(typescript, 'install')
+  check(install.includes('npm install -g typescript typescript-language-server'), 'the install guide carries the install command')
+  check(install.includes('extensionToLanguage:') && install.includes("'.ts': typescript"), 'the install guide carries the servers snippet')
+  check(install.includes(typescript.note), 'the install guide carries the entry\'s own caveat')
+  check(!install.includes('{{'), 'no placeholder survives the install guide')
+  const remove = sandbox.ideLspGuide(typescript, 'remove')
+  check(remove.includes('npm uninstall -g typescript typescript-language-server'), 'the remove guide carries the removal command')
+  check(remove.includes('typescript') && !remove.includes('{{'), 'the remove guide names the server and has no placeholder')
+
+  const noProvider = Object.assign(new Error('failed'), { code: 'LSP_UNAVAILABLE', detail: 'no LSP provider handles "a.py"' })
+  check(sandbox.ideLspNoProvider(noProvider) === true, 'a mounted seam without a provider counts as missing')
+  check(sandbox.ideLspNoProvider('LSP_UNAVAILABLE — no LSP provider handles "a.py" (goToDefinition)') === true,
+    'the browse failure text counts as missing too')
+  check(sandbox.ideLspNoProvider('lsp-unavailable') === false, 'an unmounted seam is not "missing server"')
+  check(sandbox.ideLspNoProvider(Object.assign(new Error('x'), { code: 'LSP_SERVER_ERROR' })) === false,
+    'a server error is not "missing server"')
+
+  const knownLog = []
+  const fakeStore = { setLspKnown: (lang, status) => knownLog.push([lang, status]) }
+  const hint = sandbox.ideLspSetupHint(fakeStore, 'a.py', noProvider)
+  check(hint?.id === 'python', 'a Python click points at the python entry', hint?.id)
+  check(knownLog.some(([lang, status]) => lang === 'py' && status === 'missing'), 'the python language is marked as not configured')
+  check(sandbox.ideLspSetupHint(fakeStore, 'a.kt', noProvider) === undefined, 'a language outside the catalog gets no guide')
+
+  check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'ok' }) === 'ok', 'one connected language is enough to show connected')
+  check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'missing', js: 'missing' }) === 'missing', 'all missing shows not configured')
+  check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, {}) === '', 'never queried shows not checked')
 }
 
 store.dispose()

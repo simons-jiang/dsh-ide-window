@@ -950,6 +950,10 @@ function ideCreateStore(refs) {
      * common case fast; a machine with a huge local repository can raise it.
      */
     jarBudget: ideClamp(Number(prefs.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX),
+    /** 语言服务的学习状态：lang id → 'ok' | 'missing'（来自最近一次查询）。 */
+    lspKnown: {},
+    /** 点到没有服务器的语言时显示的安装引导（`{ id }` 或 null）。 */
+    lspPrompt: null,
     /** What the Host resolved on its own, shown as a hint in settings. */
     mavenRepoDetected: '',
     /** Whether the detected repository actually exists on disk. */
@@ -2231,6 +2235,20 @@ function ideCreateStore(refs) {
       ideMavenRepoPref = mavenRepo
       ideWritePrefs({ mavenRepo })
       patch({ mavenRepo })
+    },
+    /** 记下一次查询对某个语言服务的结果，设置页据此显示「已连接 / 未配置」。 */
+    setLspKnown: (lang, status) => {
+      if (typeof lang !== 'string' || lang === '') return
+      if (status !== 'ok' && status !== 'missing') return
+      if (state.lspKnown?.[lang] === status) return
+      patch({ lspKnown: { ...state.lspKnown, [lang]: status } })
+    },
+    /** 打开/关闭「这个语言还没有语言服务器」的安装引导。 */
+    setLspPrompt: (prompt) => {
+      const nextId = prompt === null || prompt === undefined ? null : String(prompt.id ?? '')
+      const currentId = state.lspPrompt?.id ?? null
+      if (currentId === nextId) return
+      patch({ lspPrompt: nextId === null ? null : { id: nextId } })
     },
     /** How many dependency sources jars one look-up may scan. */
     setJarBudget: (jarBudget) => {

@@ -10,7 +10,8 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize } from '../index.js'
+import { macPlatform, windowsPlatform } from '../platform/index.js'
 
 let failures = 0
 const ok = (name) => console.log(`  ✓ ${name}`)
@@ -172,6 +173,17 @@ check(jarBudgetOf({ budget: 0 }) === 3000, 'zero is not a budget', String(jarBud
 check(jarBudgetOf({ budget: -5 }) === 3000, 'a negative value falls back', String(jarBudgetOf({ budget: -5 })))
 check(jarBudgetOf({ budget: 1e9 }) === 20000, 'a huge value is capped at the ceiling', String(jarBudgetOf({ budget: 1e9 })))
 check(jarBudgetOf({ budget: 512.7 }) === 513, 'a fraction is rounded', String(jarBudgetOf({ budget: 512.7 })))
+
+console.log('\nLSP 位置相对化：Windows 的原生路径也要能对上工作区根')
+check(relativize('C:\\ws', 'C:\\ws\\src\\A.java', windowsPlatform) === 'src/A.java',
+  'a native Windows root and path become a relative POSIX path', relativize('C:\\ws', 'C:\\ws\\src\\A.java', windowsPlatform))
+check(relativize('C:\\ws', 'C:/ws/src/A.java', windowsPlatform) === 'src/A.java',
+  'mixed separators still match', relativize('C:\\ws', 'C:/ws/src/A.java', windowsPlatform))
+check(relativize('C:\\WS', 'c:\\ws\\src\\A.java', windowsPlatform) === 'src/A.java',
+  'a drive or directory case difference still matches', relativize('C:\\WS', 'c:\\ws\\src\\A.java', windowsPlatform))
+check(relativize('/ws', '/ws/src/A.java', macPlatform) === 'src/A.java', 'macOS stays unchanged')
+check(relativize('/ws', '/other/A.java', macPlatform) === '/other/A.java', 'a path outside the root is handed back as is')
+check(relativize('/ws/', '/ws/src/A.java', macPlatform) === 'src/A.java', 'a trailing slash on the root is ignored')
 
 console.log(failures === 0 ? '\nall status checks passed' : `\n${failures} status check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

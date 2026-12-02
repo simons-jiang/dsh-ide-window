@@ -62,7 +62,8 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | `30-code.js` | 代码视图（行渲染、符号点击、跳转、右键菜单挂载） |
 | `40-panel.js` | 面板骨架（工具栏、横幅、布局、字号 CSS 变量） |
 | `45-tracker.js` | 会话追踪（面板与当前会话/工作区绑定） |
-| `59-gesture-settings.js` | 设置分区（快捷键 / 字号）+ 标签页右键菜单组件 |
+| `57-lsp-servers.js` | **语言服务目录**：设置里的「语言服务」区（8 个可用服务器 + 安装/卸载引导）、「没有语言服务」的安装引导弹窗 |
+| `59-gesture-settings.js` | 设置分区（快捷键 / 字号 / 语言服务）+ 标签页右键菜单组件 |
 | `60-jump.js` | 文件地址声明与跳转拦截（`dsh-resource://file/session/**`） |
 | `65-lsp.js` | LSP 语义辅助（符号消歧、注解属性、bean 字段推断） |
 | `66-callchain.js` | 调用链（Alt+单击）：沿 `findReferences` 向上递归，思维导图式浮层 |
@@ -153,7 +154,7 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 
 | 路由 | 作用 | 关键实现 |
 |---|---|---|
-| `/dsh-ide/lsp` | 转发 `ctx.lsp`（definition/references/implementation/hover） | 0 基 UTF-16 位置 |
+| `/dsh-ide/lsp` | 转发 `ctx.lsp`（definition/references/implementation/hover） | 0 基 UTF-16 位置；位置路径先 `relativize()` 成工作区相对 POSIX（比较前两边都过 `platform.toPosix`，Windows 大小写不敏感——否则 `C:\ws` 和 `C:\ws/a.java` 永远对不上，位置会以绝对路径回给浏览器，弹层读不到文件就没有代码片段） |
 | `/dsh-ide/grep` | 工作区文本搜索 | 走 DSH workspaceFiles |
 | `/dsh-ide/diff` | 单文件 VCS 改动块 | `git diff -U0`，解析成行区间 |
 | `/dsh-ide/jar` | 依赖源码 | 扫 `~/.m2/repository/**/*-sources.jar`（1900+ 个，按 mtime 新→旧，单次预算取插件设置「jar 源码扫描上限」，默认 3000、上限 20000；实测扫完全部 1932 个约 150ms），**进程内解析 ZIP 中央目录**，不反编译、不复制、不落盘 |
@@ -275,6 +276,12 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **引导内联进 bundle**（`build.mjs` 把 `docs/guides/*.md` 读成 `const IDE_GUIDES = {…}`）：曾经由宿主路由 `/dsh-ide/guide` 按请求读文件，但宿主模块要重启 DSH 才重新加载——用户刷新页面拿到带按钮的新客户端、宿主还是旧的，点下去就是 404，而失败提示又在对话框背后的横幅上，表现成「点了没反应」（用户实测）。现在没有网络也没有版本耦合，`ideGuideText('navigation')` 直接取全文。
   - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
   - 引导文件随包发布（`package.json` 的 `files` 里），`test/guide.mjs` 校验文件本身与「bundle 里确实带了两份引导」。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
+- **语言服务（设置 →「代码工作区」→「语言服务」）**：列 8 个服务器——TypeScript/JS、Python、Go、C/C++、Shell、SQL、YAML/JSON/HTML/CSS、Markdown；每行显示服务器名、许可、启动命令、扩展名与状态，右侧「安装 / 卸载」展开一段**给 AI 的引导**（来自 `docs/guides/lsp-install.md` / `lsp-remove.md`，构建时内联进 `IDE_GUIDES`，运行时用条目的 `yaml`/`install`/`remove` 替换 `{{…}}` 占位符），可复制、也可直接选中全文。
+  - 状态是**学来的**，不做假检测：查询成功记 `ok`（已连接），宿主回 `LSP_UNAVAILABLE`（`no LSP provider handles`）记 `missing`（未配置），没查询过是「未检测」。**不要**用探测查询去检测——那会拉起服务器。
+  - 点到没有服务器的语言（目录里有）时：双击 / ⌘+单击失败会弹 `IdeLspPromptDialog`（`40-panel.js` 渲染，`state.lspPrompt`），里面是安装引导 + 「设置 → 代码工作区 → 语言服务」的指路；目录外的语言维持原来的「未找到定义」。
+  - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
+  - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
+  - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成「<node 绝对路径>」「<npm 全局前缀>」。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`simon · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
 - **符号右键菜单**：复制名称 / 复制引用 / 复制引用回对话。引用 = `@相对路径` + `#L{n} 名字`（来自 span 的 `data-iw-line`/`data-iw-sym`）；只给路径是信息缺失。chip 要保持是 chip，行号另打字补上；jar 标签页只有「复制名称」

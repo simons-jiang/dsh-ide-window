@@ -888,6 +888,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       const declaresHere = ideIsMethodDeclaration(lineText, name)
         && !ideTypePositionAt(lineText, position.character, name)
       let outcome
+      let setupHint
       try {
         // Implementation means "the body of this method" only. For a type the
         // same query returns every subclass, which is not what a double click
@@ -896,7 +897,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       } catch (error) {
         // No language server, or it failed: dependency jars are still readable,
         // so fall through instead of stopping at the error.
-        void error
+        setupHint = ideLspSetupHint(store, tab.path, error)
         outcome = undefined
       }
       const locations = outcome?.locations ?? []
@@ -965,6 +966,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // comes before the jar copy: the workspace file is the real source.
       if (await openLocalDeclaration(name, position)) return
       if (await openFromJar(name, position)) return
+      // 这个语言在「语言服务」目录里、但还没接服务器：把安装引导直接摆出来，
+      // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
+      if (setupHint !== undefined) {
+        store.setLspPrompt({ id: setupHint.id })
+        return
+      }
       // With no licence the engine refused every query, so "not found" is not
       // the reader's problem to chase — the missing sign-in is.
       store.setNotice(ideLspLicenseMissing ? tr('lspLicense') : `${tr('noDefinition')}: ${name}`)
@@ -1480,6 +1487,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       })
       const sections = sectionsOf(grouped)
       if (sections.length === 0) {
+        // 服务器根本没接上这个语言：给安装引导，而不是「没有已知调用点」。
+        const setupHint = ideLspSetupHint(store, tab.path, typeof grouped.failed === 'string' ? grouped.failed : '')
+        if (setupHint !== undefined) {
+          store.setLspPrompt({ id: setupHint.id })
+          return
+        }
         // A failed server is not an answer: say so instead of implying the
         // symbol has no usages. An operation the server does not implement is
         // not an outage either — it just means this answer is text-only.

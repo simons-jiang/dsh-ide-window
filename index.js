@@ -1070,13 +1070,27 @@ function uriToPath(uri) {
   }
 }
 
-/** Make an absolute path relative to the resolved workspace root. */
-function relativize(root, path) {
+/**
+ * Make an absolute path relative to the workspace root.
+ *
+ * Both sides are normalized to POSIX before comparing: on Windows the request's
+ * root arrives native (`C:\\ws`) while a language server answers with a native
+ * path too, yet this used to split on `/` only — so the prefix never matched,
+ * every LSP location came back absolute, and the popup lost its line snippets
+ * (the client cannot re-read a doubled path). Comparison is case-insensitive on
+ * Windows because a drive or directory may differ in case between the root and
+ * the URI.
+ */
+export function relativize(root, path, platformImpl = platform) {
   if (root === undefined || path === undefined) return path
-  const base = root.replace(/\/+$/, '')
-  if (base === '') return path
-  if (path === base) return ''
-  if (path.startsWith(`${base}/`)) return path.slice(base.length + 1)
+  const base = platformImpl.toPosix(String(root)).replace(/\/+$/, '')
+  const target = platformImpl.toPosix(String(path))
+  if (base === '' || target === '') return path
+  const windows = platformImpl.name === 'windows'
+  const lowerBase = windows ? base.toLowerCase() : base
+  const lowerTarget = windows ? target.toLowerCase() : target
+  if (lowerTarget === lowerBase) return ''
+  if (lowerTarget.startsWith(`${lowerBase}/`)) return target.slice(base.length + 1)
   return path
 }
 

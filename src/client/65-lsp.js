@@ -207,6 +207,8 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
     timeline?.mark(operation === 'goToDefinition' ? 'lsp' : operation, ideNow() - started)
+    // 服务器回答了（哪怕空结果），说明这个语言是接上的；设置页据此显示「已连接」。
+    store.setLspKnown(ideLangOf(tabPath), 'ok')
     return result.locations ?? []
   }
 
@@ -971,7 +973,10 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   const run = async (operation, label) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
-      .then((value) => value.locations ?? [])
+      .then((value) => {
+        store.setLspKnown(ideLangOf(tabPath), 'ok')
+        return value.locations ?? []
+      })
       .catch((error) => {
         // The server states why; the banner is the only place that reason can
         // reach the reader, so keep the first one verbatim.

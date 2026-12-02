@@ -34,7 +34,7 @@ async function dictionary(locale) {
  */
 async function guides() {
   const entries = []
-  for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md']]) {
+  for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md'], ['lsp-install', 'lsp-install.md'], ['lsp-remove', 'lsp-remove.md']]) {
     const text = await readFile(join(here, 'docs', 'guides', file), 'utf8')
     entries.push(`    ${JSON.stringify(id)}: ${JSON.stringify(text)},`)
   }

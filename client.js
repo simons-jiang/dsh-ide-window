@@ -273,6 +273,23 @@ window.__ModuleLoader__.load({
     "settingsMavenRepoMissingDir": "directory not found",
     "settingsJarBudget": "Jar source scan limit",
     "settingsJarBudgetHint": "How many -sources.jar files one lookup may scan (default 3000, max 20000); raise it when a huge local repository keeps the sources of a dependency far down the list, at the cost of time",
+    "settingsLspGroup": "Language servers",
+    "lspGuidePrefix": "Follow this guide to install or remove a language server for the DSH code workspace on this machine.",
+    "settingsLspHint": "Wire local language servers into the code workspace: click 安装 to copy an AI-ready guide; DSH must be fully restarted afterwards. Status comes from the last query.",
+    "settingsLspInstall": "Install",
+    "settingsLspRemove": "Remove",
+    "settingsLspClose": "Close",
+    "settingsLspCopy": "Copy guide",
+    "settingsLspCopied": "Copied — paste it to any AI assistant",
+    "settingsLspCopyFailed": "Copy failed — select the text below manually",
+    "settingsLspOk": "Connected",
+    "settingsLspMissing": "Not configured",
+    "settingsLspUnknown": "Not checked",
+    "lspPromptTitle": "No language server",
+    "lspPromptBody": "This file’s language has no language server wired into DSH yet, so double-click and ⌘+click cannot answer.",
+    "lspPromptStepGuide": "① Copy the install guide and hand it to any AI assistant (DSH’s own conversation works).",
+    "lspPromptCopy": "Copy install guide (for an AI)",
+    "lspPromptStepSettings": "② Or open 设置 → 代码工作区 → 语言服务 and click 安装 for this language.",
     "treeLocate": "Locate the open file",
     "gestureAltWin": "Alt+Click",
     "paletteActionDiagnostics": "Copy diagnostics",
@@ -794,6 +811,23 @@ window.__ModuleLoader__.load({
     "settingsMavenRepoMissingDir": "目录不存在",
     "settingsJarBudget": "jar 源码扫描上限",
     "settingsJarBudgetHint": "查依赖源码时最多扫多少个 -sources.jar（默认 3000，上限 20000）；本地仓库很大、依赖源码排得很靠后时可以调大，代价是查找慢一点",
+    "settingsLspGroup": "语言服务",
+    "lspGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装或卸载 DSH 代码工作区的语言服务。",
+    "settingsLspHint": "给代码工作区接本地语言服务器：点「安装」复制一段给 AI 的引导，装完要完全退出 DSH 再打开。状态来自最近一次查询。",
+    "settingsLspInstall": "安装",
+    "settingsLspRemove": "卸载",
+    "settingsLspClose": "收起",
+    "settingsLspCopy": "复制引导",
+    "settingsLspCopied": "已复制，贴给 AI 即可",
+    "settingsLspCopyFailed": "复制失败，请手动选中下面的文字",
+    "settingsLspOk": "已连接",
+    "settingsLspMissing": "未配置",
+    "settingsLspUnknown": "未检测",
+    "lspPromptTitle": "缺少语言服务器",
+    "lspPromptBody": "这个文件的语言还没有在 DSH 里接入语言服务，双击、⌘+单击都拿不到语义结果。",
+    "lspPromptStepGuide": "① 复制安装引导，交给任意 AI 助手（贴进 DSH 的对话也行）",
+    "lspPromptCopy": "复制安装引导（给 AI）",
+    "lspPromptStepSettings": "② 也可以到「设置 → 代码工作区 → 语言服务」里点对应语言的「安装」",
     "treeLocate": "定位到当前文件",
     "gestureAltWin": "Alt+单击",
     "paletteActionDiagnostics": "复制诊断信息",
@@ -1053,6 +1087,8 @@ window.__ModuleLoader__.load({
   const IDE_GUIDES = {
     "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要 JetBrains 账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（例如以前接的是 IntelliJ）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n原来的 IntelliJ 参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）\n和 `command: …/intellij-server` **全部删掉**：留着它们服务器要么起不来，要么仍是 JetBrains\n那套、查询被拒（`-32802`）。旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `-32802` / `no active JetBrains license` | 旧 IntelliJ 配置还在被引用 | 回到情况 B，删掉 IntelliJ 参数与 `intellij-server` 命令，重启 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧机器上 `~/.dsh/lsp-bin/`（IntelliJ 服务器，解开约 1.2 GB）不再被引用，可以删——\n   **删之前先告诉用户**；想回到 IntelliJ 就恢复 `cordis.patch.yml.bak-*` 备份并重装服务器。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
     "install": "# 插件安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你把\n> `dsh-ide-window`（DSH 的 IDEA 风格代码工作区插件）装进他的 DSH、或者把它升级/恢复到可用状态。\n> 命令由你执行，解释一句话就够；每一步失败就停下来报告卡在哪一步。\n\n## 0. 先看清这台机器\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| DSH 是否安装 | `ls \"/Applications/DeepSeek Harness.app\"` | `Test-Path \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"` |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 是否已装本插件 | `ls ~/.dsh/profiles/<profile>/node_modules/dsh-ide-window` | 同上 |\n| 已装版本 | `node -p \"require('$HOME/.dsh/profiles/<profile>/node_modules/dsh-ide-window/package.json').version\"`（Windows 换路径） | 同上 |\n\n把结果先一行报给用户，再动手。\n\n## 1. 装（从 npm，推荐）\n\nDSH 的插件装在 profile 里。命令有两种写法，**优先第一种**：\n\n```sh\n# 1a. dsh 命令在 PATH 上时\ndsh plugin --profile desktop add dsh-ide-window\n\n# 1b. 不在 PATH（桌面版通常如此）：用应用自带的 CLI\nELECTRON_RUN_AS_NODE=1 \"/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\" \\\n  \"/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js\" \\\n  plugin --profile desktop add dsh-ide-window\n```\n\n```powershell\n# Windows 对应写法（PowerShell）\n$app = \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"\n$cli = Join-Path (Split-Path $app) \"resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js\"\n$env:ELECTRON_RUN_AS_NODE = '1'\n& $app $cli plugin --profile desktop add dsh-ide-window\n```\n\n- 装完先别重启：先做第 2 步的核对。\n- 用户如果更愿意点界面：让他打开 DSH →「插件」→ 搜索 `dsh-ide-window` → 安装。装完同样走第 2 步。\n\n## 2. 确认它真的挂上了\n\n两处都要看：\n\n```sh\n# (a) profile 的 package.json 里登记了 bundle\nnode -p \"require('$HOME/.dsh/profiles/desktop/package.json').dsh.profile.bundles\"\n# 输出里应有 \"dsh-ide-window\"\n\n# (b) 包本身存在\nls ~/.dsh/profiles/desktop/node_modules/dsh-ide-window/package.json\n```\n\n缺 (a) 时补登记（JSON 数组加一项即可，注意逗号）：\n\n```sh\nnode -e '\nconst fs = require(\"fs\"), p = process.env.HOME + \"/.dsh/profiles/desktop/package.json\"\nconst data = JSON.parse(fs.readFileSync(p, \"utf8\"))\ndata.dsh ??= {}; data.dsh.profile ??= {}; data.dsh.profile.bundles ??= []\nif (!data.dsh.profile.bundles.includes(\"dsh-ide-window\")) data.dsh.profile.bundles.push(\"dsh-ide-window\")\nfs.writeFileSync(p, JSON.stringify(data, null, 2) + \"\\n\")\nconsole.log(data.dsh.profile.bundles)\n'\n```\n\n## 3. 重启并验证\n\n1. 完全退出 DSH（macOS `⌘Q`；Windows 托盘图标 → 退出），重新打开。\n2. 用户按 `⌘2`（Windows `Ctrl+2`）应进入代码工作区：左文件树 + 编辑区；`⌘1` 回对话。\n3. 没反应就对照第 6 节。\n\n## 4. 从仓库装（`link:` 开发版，用户明确要求时才用）\n\n```sh\ngit clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window\n# 然后用第 1 步的命令，把最后的 dsh-ide-window 换成：\n#   link:~/dev/dsh-ide-window        （macOS）\n#   link:C:\\Users\\<你>\\dev\\dsh-ide-window   （Windows）\n```\n\n`link:` 装法不参与版本检查：之后 `git pull` 即可更新，不用重装。\n\n## 5. 升级 / 卸载\n\n- **升级**：`dsh plugin --profile <p> add dsh-ide-window@latest`，或界面里「插件 → 版本 → 检查更新」。升级后重启。\n- **卸载**：`dsh plugin --profile <p> remove dsh-ide-window`，或界面上卸载。卸载不会删代码工作区里用户自己的文件。\n\n## 6. DSH 升级之后（插件突然没了 / 报错）\n\nDSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：\n\n1. 重跑第 1 步（装最新版插件）。\n2. 如果用户装了**代码导航（LSP）**：服务器 `dsh-lsp-java` 是独立的 npm 包（不受 DSH 升级影响），但管道包 `@deepseek-ai/dsh-lsp` / `dsh-lsp-stdio` 的版本要跟着新 DSH 重装——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳（索引在 `~/.dsh/lsp-data/dsh-lsp-java`，不用清理）。\n3. 重启，按第 3 步验证。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `dsh: command not found` | 桌面版不把 CLI 放进 PATH | 用第 1 步的 `ELECTRON_RUN_AS_NODE` 写法 |\n| `pnpm` 相关报错（`ERR_PNPM_*`） | 用了系统 pnpm，store 版本和 DSH 不一致 | 用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/` 下的 node + pnpm |\n| 装完重启后没有代码工作区入口 | profile 的 `bundles` 没登记 | 按第 2 步补登记 |\n| `⌘2` 进去是空白 / 报错 | 客户端 bundle 是旧缓存 | 应用内 `⌘⇧R` 强刷，或重启 |\n| 界面里「代码导航未就绪」横幅 | 与本插件无关 | 转到 `docs/guides/navigation.md` 那份引导 |\n| 提示 DSH 版本不满足 | 插件要求 DSH ≥ 0.2.2-rc.3 | 先升级 DSH，再重装插件 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh`（`profiles/`、`logs/` 等）与插件仓库目录。\n- **绝不修改 DSH 应用本体**，也不改用户业务仓库的代码；不 `git commit`、不 `npm publish`。\n- 装完用三句话交代：装了什么版本、现在什么状态、还差用户做什么（比如重启）。\n",
+    "lsp-install": "# 给 AI：在 DSH 里安装「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。它会在这台机器上完成「装服务器 → 接入 DSH → 重启 → 验证」。\n\n## 0. 先探测（不要跳过）\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`）。装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个 profile 就是目标（看各 profile 的 `package.json`）。\n2. 检查服务器是否已装：`{{PROBE}}`。\n3. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。\n4. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）；写操作只落在 profile 目录和用户目录。\n\n## 1. 安装服务器\n\n```bash\n{{INSTALL}}\n```\n\n装到用户目录即可，不要为了装它去写系统目录（装不了就换用户级方式）。\n\n## 2. 接入 dsh-lsp-stdio\n\n编辑 `<profile>/cordis.patch.yml`，在 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下加入下面的条目（**已有其它服务器就并列加，不要覆盖**）：\n\n```yaml\n{{SERVER_YAML}}\n```\n\n规则：\n\n- `command` 必须是绝对路径，或在 PATH 上能被找到；**Node 类服务器**请填 DSH 正在用的 node（先 `node -v`，要求 ≥ 22.22.2），`<npm 全局前缀>` 用 `npm prefix -g` 的结果；\n- 一个扩展名只能归一个服务器，别和已有的 `servers.*` 重复（重复了 DSH 启动会报 `LSP_CONFLICT`）；\n- 不要给 `extensionToLanguage` 加 `.java`——Java 由 `dsh-lsp-java` 负责；\n- 改完确认 YAML 能解析（缩进用空格，不要 Tab）。\n\n## 3. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开——宿主配置只在启动时读取一次。\n\n## 4. 验证\n\n1. 打开一个 {{EXT_HINT}} 文件，双击一个方法/类型名：应跳转，横幅显示 `→ 文件:行`；\n2. 设置 →「代码工作区」→「语言服务」：这一行应变成「已连接」；\n3. 如果失败：看 `~/.dsh/logs/dsh-ide-window.log` 与 DSH 启动日志，常见原因是 `command` 路径不对、或者 YAML 冲突。\n\n## 注意\n\n{{NOTE}}\n\n## 卸载（需要时）\n\n把第 2 步加的条目删掉、重启 DSH，再执行：\n\n```bash\n{{REMOVE}}\n```\n",
+    "lsp-remove": "# 给 AI：从 DSH 卸载「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。只删「{{SERVER}}」这一份，其它语言服务保持不动。\n\n## 0. 先探测\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标；\n2. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`；\n3. 不要修改 DSH 本体。\n\n## 1. 删配置\n\n编辑 `<profile>/cordis.patch.yml`，删除 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下的条目：`{{SERVER_ID}}`。\n\n- 其它 `servers.*` 条目保持不动；\n- 如果删完 `servers` 空了，整个 `dsh-lsp-stdio` 段可以保留（DSH 允许空表）。\n\n## 2. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开。配置只在启动时读取。\n\n## 3. 删除服务器本体（可选）\n\n如果这台机器还有别的编辑器在用这个服务器，跳过这一步：\n\n```bash\n{{REMOVE}}\n```\n\n## 4. 验证\n\n1. 设置 →「代码工作区」→「语言服务」：这一行显示「未配置」；\n2. 在 {{EXT_HINT}} 文件里双击符号，会弹出安装引导（说明已经不再走这个服务器）；\n3. 其它语言（例如 Java）的导航不受影响。\n",
   }
 
 // ---- 00-css.js -----------------------------------------------------------
@@ -1644,6 +1680,68 @@ html.iw-select-code .iw-code .iw-vision {
   line-height: 1.5;
   color: var(--dsw-alias-label-secondary, #8b93a1);
   word-break: break-all;
+}
+.iw-lsp-list {
+  margin: 6px 0 2px;
+  border-top: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .18));
+}
+.iw-lsp-row {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .18));
+}
+.iw-lsp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.iw-lsp-lang {
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+.iw-lsp-meta {
+  flex: 1 1 auto;
+  min-width: 160px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+}
+.iw-lsp-desc {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+  word-break: break-all;
+}
+.iw-lsp-state {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(127, 127, 127, .25));
+  font-size: 11px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+}
+.iw-lsp-state.ok { color: #2fa79a; border-color: #2fa79a; }
+.iw-lsp-state.missing { color: #b35f3d; border-color: #b35f3d; }
+.iw-lsp-state.unknown { opacity: .75; }
+.iw-lsp-guide {
+  margin-top: 6px;
+}
+.iw-lsp-guide-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.iw-lsp-guide-text {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l1, rgba(127, 127, 127, .2));
+  background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .06));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  resize: vertical;
 }
 .iw-settings-hint-path {
   color: var(--dsw-alias-label-primary, #e6e8ec);
@@ -6075,6 +6173,10 @@ function ideCreateStore(refs) {
      * common case fast; a machine with a huge local repository can raise it.
      */
     jarBudget: ideClamp(Number(prefs.jarBudget) || IDE_JAR_BUDGET_DEFAULT, IDE_JAR_BUDGET_MIN, IDE_JAR_BUDGET_MAX),
+    /** 语言服务的学习状态：lang id → 'ok' | 'missing'（来自最近一次查询）。 */
+    lspKnown: {},
+    /** 点到没有服务器的语言时显示的安装引导（`{ id }` 或 null）。 */
+    lspPrompt: null,
     /** What the Host resolved on its own, shown as a hint in settings. */
     mavenRepoDetected: '',
     /** Whether the detected repository actually exists on disk. */
@@ -7356,6 +7458,20 @@ function ideCreateStore(refs) {
       ideMavenRepoPref = mavenRepo
       ideWritePrefs({ mavenRepo })
       patch({ mavenRepo })
+    },
+    /** 记下一次查询对某个语言服务的结果，设置页据此显示「已连接 / 未配置」。 */
+    setLspKnown: (lang, status) => {
+      if (typeof lang !== 'string' || lang === '') return
+      if (status !== 'ok' && status !== 'missing') return
+      if (state.lspKnown?.[lang] === status) return
+      patch({ lspKnown: { ...state.lspKnown, [lang]: status } })
+    },
+    /** 打开/关闭「这个语言还没有语言服务器」的安装引导。 */
+    setLspPrompt: (prompt) => {
+      const nextId = prompt === null || prompt === undefined ? null : String(prompt.id ?? '')
+      const currentId = state.lspPrompt?.id ?? null
+      if (currentId === nextId) return
+      patch({ lspPrompt: nextId === null ? null : { id: nextId } })
     },
     /** How many dependency sources jars one look-up may scan. */
     setJarBudget: (jarBudget) => {
@@ -9292,6 +9408,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       const declaresHere = ideIsMethodDeclaration(lineText, name)
         && !ideTypePositionAt(lineText, position.character, name)
       let outcome
+      let setupHint
       try {
         // Implementation means "the body of this method" only. For a type the
         // same query returns every subclass, which is not what a double click
@@ -9300,7 +9417,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       } catch (error) {
         // No language server, or it failed: dependency jars are still readable,
         // so fall through instead of stopping at the error.
-        void error
+        setupHint = ideLspSetupHint(store, tab.path, error)
         outcome = undefined
       }
       const locations = outcome?.locations ?? []
@@ -9369,6 +9486,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // comes before the jar copy: the workspace file is the real source.
       if (await openLocalDeclaration(name, position)) return
       if (await openFromJar(name, position)) return
+      // 这个语言在「语言服务」目录里、但还没接服务器：把安装引导直接摆出来，
+      // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
+      if (setupHint !== undefined) {
+        store.setLspPrompt({ id: setupHint.id })
+        return
+      }
       // With no licence the engine refused every query, so "not found" is not
       // the reader's problem to chase — the missing sign-in is.
       store.setNotice(ideLspLicenseMissing ? tr('lspLicense') : `${tr('noDefinition')}: ${name}`)
@@ -9884,6 +10007,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       })
       const sections = sectionsOf(grouped)
       if (sections.length === 0) {
+        // 服务器根本没接上这个语言：给安装引导，而不是「没有已知调用点」。
+        const setupHint = ideLspSetupHint(store, tab.path, typeof grouped.failed === 'string' ? grouped.failed : '')
+        if (setupHint !== undefined) {
+          store.setLspPrompt({ id: setupHint.id })
+          return
+        }
         // A failed server is not an answer: say so instead of implying the
         // symbol has no usages. An operation the server does not implement is
         // not an outage either — it just means this answer is text-only.
@@ -10911,6 +11040,13 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
       onCheck: checkSetup,
       onClose: closeSetup,
     }),
+    h(IdeLspPromptDialog, {
+      key: 'lspprompt',
+      tr,
+      store,
+      state,
+      onClose: () => store.setLspPrompt(null),
+    }),
     h('div', { key: 'body', className: 'iw-body' }, [
       state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
       state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
@@ -11003,6 +11139,470 @@ function IdeSessionTracker({ store, useSessions, useWorkspaces }) {
   }, [target.root, store])
 
   return null
+}
+
+// ---- 57-lsp-servers.js ---------------------------------------------------
+/**
+ * 语言服务目录：设置页里「语言服务」那一段，以及「点了没有服务的语言」时的引导。
+ *
+ * 每个条目描述「一个服务器能覆盖的语言」：许可、启动方式、扩展名映射，以及
+ * 接线用的 `servers` 片段。安装/卸载的文字来自 `docs/guides/lsp-install.md`
+ * 与 `docs/guides/lsp-remove.md`（构建时内联成 `IDE_GUIDES`），这里只做占位符
+ * 替换——引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml →
+ * 重启 DSH → 验证」。
+ */
+const IDE_LSP_SERVERS = [
+  {
+    id: 'typescript',
+    languages: 'TypeScript / JavaScript',
+    langs: ['ts', 'js'],
+    server: 'typescript-language-server',
+    license: 'Apache-2.0',
+    start: 'typescript-language-server --stdio',
+    install: 'npm install -g typescript typescript-language-server',
+    remove: 'npm uninstall -g typescript typescript-language-server',
+    probe: 'typescript-language-server --version',
+    exts: '.ts .tsx .js .jsx .mjs .cjs',
+    extHint: '.ts / .tsx / .js',
+    bin: 'typescript-language-server',
+    yaml: [
+      'typescript:',
+      '  command: <node>',
+      "  args: ['<prefix>/typescript-language-server/lib/cli.mjs', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.ts': typescript",
+      "    '.tsx': typescriptreact",
+      "    '.js': javascript",
+      "    '.jsx': javascriptreact",
+      "    '.mjs': javascript",
+      "    '.cjs': javascript",
+    ].join('\n'),
+    note: 'Node ≥ 22.22.2（DSH 自带 24.x 没问题）。`<node>` 换成 DSH 正在用的 node 绝对路径，`<prefix>` 换成 `npm prefix -g`。',
+  },
+  {
+    id: 'python',
+    languages: 'Python',
+    langs: ['py'],
+    server: 'pyright',
+    license: 'MIT',
+    start: 'pyright-langserver --stdio',
+    install: 'npm install -g pyright',
+    remove: 'npm uninstall -g pyright',
+    probe: 'pyright --version',
+    exts: '.py .pyi',
+    extHint: '.py',
+    bin: 'pyright-langserver',
+    yaml: [
+      'python:',
+      '  command: <node>',
+      "  args: ['<prefix>/pyright/dist/pyright-langserver.js', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.py': python",
+      "    '.pyi': python",
+    ].join('\n'),
+    note: '不需要项目配置也能跳转；`<node>`/`<prefix>` 同 TypeScript。想换成更严的分支（basedpyright）时把包名换掉即可。',
+  },
+  {
+    id: 'go',
+    languages: 'Go',
+    langs: ['go'],
+    server: 'gopls',
+    license: 'BSD-3-Clause',
+    start: 'gopls',
+    install: 'go install golang.org/x/tools/gopls@latest',
+    remove: 'rm -f "$(go env GOPATH)/bin/gopls"',
+    probe: 'gopls version',
+    exts: '.go',
+    extHint: '.go',
+    bin: 'gopls',
+    yaml: [
+      'go:',
+      '  command: gopls',
+      '  args: []',
+      '  extensionToLanguage:',
+      "    '.go': go",
+    ].join('\n'),
+    note: '需要项目里有 `go.mod`；第一次查询会建索引，可能要几十秒。`gopls` 要能通过 `command` 找到（放在 PATH 上，或写 `go env GOPATH`/bin 的绝对路径）。',
+  },
+  {
+    id: 'cpp',
+    languages: 'C / C++',
+    langs: ['c', 'cpp'],
+    server: 'clangd',
+    license: 'Apache-2.0（LLVM exception）',
+    start: 'clangd --background-index',
+    install: 'macOS: brew install llvm\nLinux: sudo apt install clangd\nWindows: 下载 LLVM 官方安装包（勾选 clangd / clang-tools）',
+    remove: 'macOS: brew uninstall llvm\nLinux: sudo apt remove clangd\nWindows: 在「应用」里卸载 LLVM',
+    probe: 'clangd --version',
+    exts: '.c .h .cpp .cc .cxx .hpp',
+    extHint: '.c / .cpp',
+    bin: 'clangd',
+    yaml: [
+      'cpp:',
+      '  command: clangd',
+      "  args: ['--background-index']",
+      '  extensionToLanguage:',
+      "    '.c': c",
+      "    '.h': c",
+      "    '.cpp': cpp",
+      "    '.cc': cpp",
+      "    '.cxx': cpp",
+      "    '.hpp': cpp",
+    ].join('\n'),
+    note: '尽量提供 `compile_commands.json`（CMake 加 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`），否则只能做文件内跳转。`.h` 统一归 C。',
+  },
+  {
+    id: 'shell',
+    languages: 'Shell',
+    langs: ['sh'],
+    server: 'bash-language-server',
+    license: 'MIT',
+    start: 'bash-language-server start',
+    install: 'npm install -g bash-language-server',
+    remove: 'npm uninstall -g bash-language-server',
+    probe: 'bash-language-server --version',
+    exts: '.sh .bash .zsh',
+    extHint: '.sh',
+    bin: 'bash-language-server',
+    yaml: [
+      'shell:',
+      '  command: <node>',
+      "  args: ['<prefix>/bash-language-server/out/server.js', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.sh': shellscript",
+      "    '.bash': shellscript",
+      "    '.zsh': shellscript",
+    ].join('\n'),
+    note: 'LSP 语言 id 是 `shellscript`。别名、source 进来的函数可能识别不到。',
+  },
+  {
+    id: 'sql',
+    languages: 'SQL',
+    langs: ['sql'],
+    server: 'sqls',
+    license: 'MIT',
+    start: 'sqls',
+    install: 'go install github.com/sqls-server/sqls@latest',
+    remove: 'rm -f "$(go env GOPATH)/bin/sqls"',
+    probe: 'sqls --version',
+    exts: '.sql',
+    extHint: '.sql',
+    bin: 'sqls',
+    yaml: [
+      'sql:',
+      '  command: sqls',
+      '  args: []',
+      '  extensionToLanguage:',
+      "    '.sql': sql",
+    ].join('\n'),
+    note: 'sqls 需要它自己的配置文件（通常是 `~/.config/sqls/config.yml`）才有跨库/跨表跳转；没配置时只能文件内。',
+  },
+  {
+    id: 'data',
+    languages: 'YAML / JSON / HTML / CSS',
+    langs: ['yaml', 'json', 'html', 'css'],
+    server: 'yaml-language-server + vscode-langservers-extracted',
+    license: 'MIT',
+    start: 'yaml-language-server --stdio',
+    install: 'npm install -g yaml-language-server vscode-langservers-extracted',
+    remove: 'npm uninstall -g yaml-language-server vscode-langservers-extracted',
+    probe: 'yaml-language-server --version',
+    exts: '.yaml .yml .json .jsonc .html .htm .css .scss .less',
+    extHint: '.yaml / .json / .html / .css',
+    bin: 'yaml-language-server',
+    serverIds: ['yaml', 'json', 'html', 'css'],
+    yaml: [
+      'yaml:',
+      '  command: <node>',
+      "  args: ['<prefix>/yaml-language-server/bin/yaml-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.yaml': yaml",
+      "    '.yml': yaml",
+      'json:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-json-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.json': json",
+      "    '.jsonc': jsonc",
+      'html:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-html-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.html': html",
+      "    '.htm': html",
+      'css:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-css-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.css': css",
+      "    '.scss': scss",
+      "    '.less': less",
+    ].join('\n'),
+    note: '四个服务器各管一类扩展名，可以只保留你用的那几个。`<node>`/`<prefix>` 同 TypeScript。',
+  },
+  {
+    id: 'markdown',
+    languages: 'Markdown',
+    langs: ['md'],
+    server: 'marksman',
+    license: 'MIT',
+    start: 'marksman server',
+    install: 'macOS / Linux: brew install marksman\nWindows: 从 GitHub Releases 下载 zip，把 marksman.exe 放进 PATH',
+    remove: 'macOS / Linux: brew uninstall marksman\nWindows: 删除 marksman.exe',
+    probe: 'marksman --version',
+    exts: '.md .markdown',
+    extHint: '.md',
+    bin: 'marksman',
+    yaml: [
+      'markdown:',
+      '  command: marksman',
+      "  args: ['server']",
+      '  extensionToLanguage:',
+      "    '.md': markdown",
+      "    '.markdown': markdown",
+    ].join('\n'),
+    note: '单二进制，不需要 Node。',
+  },
+]
+
+/** 用一个语言 id 找它对应的服务器条目。 */
+function ideLspServerOfLang(lang) {
+  if (typeof lang !== 'string' || lang === '') return undefined
+  return IDE_LSP_SERVERS.find((entry) => entry.langs.includes(lang))
+}
+
+/**
+ * 这次失败是不是「没有服务器处理这个扩展名」。
+ *
+ * 宿主把 `LspError` 的 code 原样透传：整个 seam 没挂载是 `lsp-unavailable`
+ * （引导页负责），而「有 seam、但没 provider 接这个文件」是 `LSP_UNAVAILABLE`，
+ * 后者的 message 以 `no LSP provider handles` 开头。browse 只回传 code 字符串，
+ * 没有 message，这时按 code 认。
+ */
+function ideLspNoProvider(failure) {
+  // browse 把多次失败折成一行文字（`LSP_UNAVAILABLE — …`），跳转失败则是
+  // 一个带 code/detail 的 Error：两种形状都要认。
+  if (typeof failure === 'string') return /^LSP_UNAVAILABLE\b/.test(failure)
+  const code = typeof failure?.code === 'string' ? failure.code : ''
+  if (code !== 'LSP_UNAVAILABLE') return false
+  const detail = String(failure?.detail ?? failure?.message ?? '')
+  return detail === '' || /no LSP provider/i.test(detail)
+}
+
+/**
+ * 把一次「没有服务」的失败变成设置引导：记下状态并返回条目。
+ *
+ * 只对目录里有的语言返回条目；其它语言维持原来的提示（不假装支持）。
+ */
+function ideLspSetupHint(store, path, failure) {
+  if (!ideLspNoProvider(failure)) return undefined
+  const lang = ideLangOf(path)
+  const entry = ideLspServerOfLang(lang)
+  if (entry === undefined) return undefined
+  if (store !== undefined) store.setLspKnown(lang, 'missing')
+  return entry
+}
+
+/** 引导占位符替换：<node>/<prefix> 用文字说明，不让 AI 照着占位符原样抄。 */
+function ideLspGuide(entry, action) {
+  const template = ideGuideText(action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  if (template === '') return ''
+  const serverId = (entry.serverIds ?? [entry.id]).join('`、`')
+  return template
+    .replaceAll('{{LANGUAGE}}', entry.languages)
+    .replaceAll('{{SERVER}}', entry.server)
+    .replaceAll('{{LICENSE}}', entry.license)
+    .replaceAll('{{START}}', entry.start)
+    .replaceAll('{{INSTALL}}', entry.install)
+    .replaceAll('{{REMOVE}}', entry.remove)
+    .replaceAll('{{PROBE}}', entry.probe)
+    .replaceAll('{{BIN}}', entry.bin)
+    .replaceAll('{{EXTS}}', entry.exts)
+    .replaceAll('{{EXT_HINT}}', entry.extHint)
+    .replaceAll('{{SERVER_ID}}', serverId)
+    .replaceAll('{{SERVER_YAML}}', entry.yaml.replaceAll('<node>', '<node 绝对路径>').replaceAll('<prefix>', '<npm 全局前缀>'))
+    .replaceAll('{{NOTE}}', entry.note)
+}
+
+/** 条目在设置页的状态：已连接 / 未配置 / 未检测。 */
+function ideLspStateOf(entry, known) {
+  const states = entry.langs.map((lang) => (known ?? {})[lang]).filter((value) => value !== undefined)
+  if (states.includes('ok')) return 'ok'
+  if (states.length > 0 && states.every((value) => value === 'missing')) return 'missing'
+  return ''
+}
+
+/** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
+function IdeLspServersGroup({ tr, store }) {
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const [open, setOpen] = React.useState(false)
+  const [guide, setGuide] = React.useState(null)
+  const [copyState, setCopyState] = React.useState('')
+  const known = state.lspKnown ?? {}
+  const openGuide = (entry, action) => {
+    setGuide({ id: entry.id, action })
+    setCopyState('')
+  }
+  const copyGuide = (entry, action) => {
+    const text = ideLspGuide(entry, action)
+    if (text === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${text}`) ? 'done' : 'failed')
+  }
+  const stateText = (entry) => {
+    const status = ideLspStateOf(entry, known)
+    if (status === 'ok') return tr('settingsLspOk')
+    if (status === 'missing') return tr('settingsLspMissing')
+    return tr('settingsLspUnknown')
+  }
+  return h('div', { key: 'lsp', className: 'iw-settings-maven' }, [
+    h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsLspGroup')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: 'iw-gesture-chip',
+        title: tr('settingsLspHint'),
+        onClick: () => setOpen(!open),
+      }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
+    ]),
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    open
+      ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
+        key: entry.id,
+        className: 'iw-lsp-row',
+      }, [
+        h('div', { key: 'head', className: 'iw-lsp-head' }, [
+          h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
+          h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
+          h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+          h('button', {
+            key: 'install',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => openGuide(entry, 'install'),
+          }, tr('settingsLspInstall')),
+          h('button', {
+            key: 'remove',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => openGuide(entry, 'remove'),
+          }, tr('settingsLspRemove')),
+        ]),
+        h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
+        guide !== null && guide.id === entry.id
+          ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
+            h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
+              h('button', {
+                key: 'copy',
+                type: 'button',
+                className: 'iw-btn primary',
+                onClick: () => copyGuide(entry, guide.action),
+              }, `${tr('settingsLspCopy')}（${guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall')}）`),
+              h('button', {
+                key: 'close',
+                type: 'button',
+                className: 'iw-btn',
+                onClick: () => { setGuide(null); setCopyState('') },
+              }, tr('settingsLspClose')),
+            ]),
+            copyState === '' ? null : h('div', {
+              key: 'status',
+              className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+              role: 'status',
+            }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
+            h('textarea', {
+              key: 'text',
+              className: 'iw-lsp-guide-text',
+              readOnly: true,
+              rows: 8,
+              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action)}`,
+              onFocus: (event) => event.target.select(),
+            }),
+          ])
+          : null,
+      ])))
+      : null,
+  ])
+}
+
+/**
+ * 点到没有服务器的语言时弹出的安装引导。
+ *
+ * 和未装 LSP 的引导页同一个套路：按钮复制给 AI，复制不了就给全文手动复制——
+ * 失败提示不能只写在横幅上（对话框会盖住它）。
+ */
+function IdeLspPromptDialog({ tr, store, state, onClose }) {
+  const [copyState, setCopyState] = React.useState('')
+  const [showManual, setShowManual] = React.useState(false)
+  const prompt = state.lspPrompt ?? null
+  if (prompt === null) return null
+  const entry = IDE_LSP_SERVERS.find((item) => item.id === prompt.id)
+  if (entry === undefined) return null
+  const guide = ideLspGuide(entry, 'install')
+  const copy = () => {
+    if (guide === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${guide}`) ? 'done' : 'failed')
+  }
+  const close = () => {
+    setCopyState('')
+    setShowManual(false)
+    onClose()
+  }
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: close,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('lspPromptTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, `${tr('lspPromptTitle')}: ${entry.languages}`),
+    h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('lspPromptBody'))),
+    h('ol', { key: 'steps', className: 'iw-setup-steps' }, [
+      h('li', { key: 's1' }, [
+        tr('lspPromptStepGuide'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('button', {
+          key: 'copy',
+          type: 'button',
+          className: 'iw-btn primary',
+          onClick: copy,
+        }, tr('lspPromptCopy'))),
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('setupGuideCopied') : tr('setupGuideFailed')),
+        copyState === 'done' && showManual !== true ? h('button', {
+          key: 'show',
+          type: 'button',
+          className: 'iw-setup-linkish',
+          onClick: () => setShowManual(true),
+        }, tr('setupGuideShow')) : null,
+        copyState === 'failed' || showManual === true ? h('textarea', {
+          key: 'manual',
+          className: 'iw-setup-manual',
+          readOnly: true,
+          rows: 6,
+          value: `${tr('lspGuidePrefix')}\n\n${guide}`,
+          onFocus: (event) => event.target.select(),
+        }) : null,
+      ]),
+      h('li', { key: 's2' }, tr('lspPromptStepSettings')),
+    ]),
+    h('div', { key: 'actions', className: 'iw-setup-actions' }, [
+      h('button', { key: 'close', type: 'button', className: 'iw-btn primary', onClick: close }, tr('setupClose')),
+    ]),
+  ]))
 }
 
 // ---- 59-gesture-settings.js ----------------------------------------------
@@ -11328,6 +11928,8 @@ function IdeWorkspaceSettingsSection(props) {
           ]),
           h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsJarBudgetHint')),
         ]),
+        // 语言服务：每行一个服务器，状态来自实际查询；安装/卸载给的是给 AI 的引导。
+        h(IdeLspServersGroup, { key: 'lspservers', tr, store }),
         // 悬浮卡自己的那一组：启用、跟随、脱离、详细过程、默认大小，跟其它设置分开。
         h('div', { key: 'floatgroup', className: 'iw-settings-group' }, tr('settingsFloatGroup')),
         // The floating card is on by default; this is where it is turned off.
@@ -12074,6 +12676,8 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
     timeline?.mark(operation === 'goToDefinition' ? 'lsp' : operation, ideNow() - started)
+    // 服务器回答了（哪怕空结果），说明这个语言是接上的；设置页据此显示「已连接」。
+    store.setLspKnown(ideLangOf(tabPath), 'ok')
     return result.locations ?? []
   }
 
@@ -12838,7 +13442,10 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   const run = async (operation, label) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
-      .then((value) => value.locations ?? [])
+      .then((value) => {
+        store.setLspKnown(ideLangOf(tabPath), 'ok')
+        return value.locations ?? []
+      })
       .catch((error) => {
         // The server states why; the banner is the only place that reason can
         // reach the reader, so keep the first one verbatim.

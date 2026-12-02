@@ -21,6 +21,8 @@ console.log('\nguides: 两份引导都在包里，并带着 AI 需要的步骤')
 const read = (name) => readFileSync(join(here, '..', 'docs', 'guides', name), 'utf8')
 const navigation = read('navigation.md')
 const install = read('install.md')
+const lspInstall = read('lsp-install.md')
+const lspRemove = read('lsp-remove.md')
 const bundle = readFileSync(join(here, '..', 'client.js'), 'utf8')
 
 check(navigation.length > 2000 && install.length > 1000, 'both guides are substantial',
@@ -32,6 +34,23 @@ check(bundle.includes('dsh-lsp-java'), 'the inlined navigation guide names dsh-l
 check(!bundle.includes('download.jetbrains.com'), 'the guide no longer downloads the JetBrains server')
 check(!bundle.includes('intellij-server-271'), 'the guide no longer names IntelliJ server archives')
 check(bundle.includes('--system-path='), 'the guide tells the AI to delete the old IntelliJ flags')
+
+// 语言服务的安装/卸载引导：模板随包发出，运行时按条目替换占位符。
+check(lspInstall.length > 1000 && lspRemove.length > 600, 'both language-server guides are substantial',
+  `${lspInstall.length} / ${lspRemove.length} bytes`)
+check(bundle.includes('# 给 AI：在 DSH 里安装'), 'the bundle carries the language-server install guide')
+check(bundle.includes('# 给 AI：从 DSH 卸载'), 'the bundle carries the language-server remove guide')
+for (const [needle, label] of [
+  ['cordis.patch.yml', 'install: writes the patch file'],
+  ['extensionToLanguage', 'install: shows the extension mapping'],
+  ['{{SERVER_YAML}}', 'install: leaves a slot for the servers snippet'],
+  ['≥ 22.22.2', 'install: states the Node floor'],
+  ['dsh-lsp-java', 'install: warns Java is owned by dsh-lsp-java'],
+  ['{{SERVER_ID}}', 'remove: names the server entries to delete'],
+  ['{{REMOVE}}', 'remove: leaves a slot for the removal command'],
+]) {
+  check((label.startsWith('remove') ? lspRemove : lspInstall).includes(needle), `language guide: ${label}`)
+}
 
 // 导航引导：AI 要照着装的每一步都得在（服务器现在是 dsh-lsp-java 这个 npm 包）。
 for (const [needle, label] of [

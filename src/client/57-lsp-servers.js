@@ -1,0 +1,462 @@
+/**
+ * 语言服务目录：设置页里「语言服务」那一段，以及「点了没有服务的语言」时的引导。
+ *
+ * 每个条目描述「一个服务器能覆盖的语言」：许可、启动方式、扩展名映射，以及
+ * 接线用的 `servers` 片段。安装/卸载的文字来自 `docs/guides/lsp-install.md`
+ * 与 `docs/guides/lsp-remove.md`（构建时内联成 `IDE_GUIDES`），这里只做占位符
+ * 替换——引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml →
+ * 重启 DSH → 验证」。
+ */
+const IDE_LSP_SERVERS = [
+  {
+    id: 'typescript',
+    languages: 'TypeScript / JavaScript',
+    langs: ['ts', 'js'],
+    server: 'typescript-language-server',
+    license: 'Apache-2.0',
+    start: 'typescript-language-server --stdio',
+    install: 'npm install -g typescript typescript-language-server',
+    remove: 'npm uninstall -g typescript typescript-language-server',
+    probe: 'typescript-language-server --version',
+    exts: '.ts .tsx .js .jsx .mjs .cjs',
+    extHint: '.ts / .tsx / .js',
+    bin: 'typescript-language-server',
+    yaml: [
+      'typescript:',
+      '  command: <node>',
+      "  args: ['<prefix>/typescript-language-server/lib/cli.mjs', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.ts': typescript",
+      "    '.tsx': typescriptreact",
+      "    '.js': javascript",
+      "    '.jsx': javascriptreact",
+      "    '.mjs': javascript",
+      "    '.cjs': javascript",
+    ].join('\n'),
+    note: 'Node ≥ 22.22.2（DSH 自带 24.x 没问题）。`<node>` 换成 DSH 正在用的 node 绝对路径，`<prefix>` 换成 `npm prefix -g`。',
+  },
+  {
+    id: 'python',
+    languages: 'Python',
+    langs: ['py'],
+    server: 'pyright',
+    license: 'MIT',
+    start: 'pyright-langserver --stdio',
+    install: 'npm install -g pyright',
+    remove: 'npm uninstall -g pyright',
+    probe: 'pyright --version',
+    exts: '.py .pyi',
+    extHint: '.py',
+    bin: 'pyright-langserver',
+    yaml: [
+      'python:',
+      '  command: <node>',
+      "  args: ['<prefix>/pyright/dist/pyright-langserver.js', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.py': python",
+      "    '.pyi': python",
+    ].join('\n'),
+    note: '不需要项目配置也能跳转；`<node>`/`<prefix>` 同 TypeScript。想换成更严的分支（basedpyright）时把包名换掉即可。',
+  },
+  {
+    id: 'go',
+    languages: 'Go',
+    langs: ['go'],
+    server: 'gopls',
+    license: 'BSD-3-Clause',
+    start: 'gopls',
+    install: 'go install golang.org/x/tools/gopls@latest',
+    remove: 'rm -f "$(go env GOPATH)/bin/gopls"',
+    probe: 'gopls version',
+    exts: '.go',
+    extHint: '.go',
+    bin: 'gopls',
+    yaml: [
+      'go:',
+      '  command: gopls',
+      '  args: []',
+      '  extensionToLanguage:',
+      "    '.go': go",
+    ].join('\n'),
+    note: '需要项目里有 `go.mod`；第一次查询会建索引，可能要几十秒。`gopls` 要能通过 `command` 找到（放在 PATH 上，或写 `go env GOPATH`/bin 的绝对路径）。',
+  },
+  {
+    id: 'cpp',
+    languages: 'C / C++',
+    langs: ['c', 'cpp'],
+    server: 'clangd',
+    license: 'Apache-2.0（LLVM exception）',
+    start: 'clangd --background-index',
+    install: 'macOS: brew install llvm\nLinux: sudo apt install clangd\nWindows: 下载 LLVM 官方安装包（勾选 clangd / clang-tools）',
+    remove: 'macOS: brew uninstall llvm\nLinux: sudo apt remove clangd\nWindows: 在「应用」里卸载 LLVM',
+    probe: 'clangd --version',
+    exts: '.c .h .cpp .cc .cxx .hpp',
+    extHint: '.c / .cpp',
+    bin: 'clangd',
+    yaml: [
+      'cpp:',
+      '  command: clangd',
+      "  args: ['--background-index']",
+      '  extensionToLanguage:',
+      "    '.c': c",
+      "    '.h': c",
+      "    '.cpp': cpp",
+      "    '.cc': cpp",
+      "    '.cxx': cpp",
+      "    '.hpp': cpp",
+    ].join('\n'),
+    note: '尽量提供 `compile_commands.json`（CMake 加 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`），否则只能做文件内跳转。`.h` 统一归 C。',
+  },
+  {
+    id: 'shell',
+    languages: 'Shell',
+    langs: ['sh'],
+    server: 'bash-language-server',
+    license: 'MIT',
+    start: 'bash-language-server start',
+    install: 'npm install -g bash-language-server',
+    remove: 'npm uninstall -g bash-language-server',
+    probe: 'bash-language-server --version',
+    exts: '.sh .bash .zsh',
+    extHint: '.sh',
+    bin: 'bash-language-server',
+    yaml: [
+      'shell:',
+      '  command: <node>',
+      "  args: ['<prefix>/bash-language-server/out/server.js', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.sh': shellscript",
+      "    '.bash': shellscript",
+      "    '.zsh': shellscript",
+    ].join('\n'),
+    note: 'LSP 语言 id 是 `shellscript`。别名、source 进来的函数可能识别不到。',
+  },
+  {
+    id: 'sql',
+    languages: 'SQL',
+    langs: ['sql'],
+    server: 'sqls',
+    license: 'MIT',
+    start: 'sqls',
+    install: 'go install github.com/sqls-server/sqls@latest',
+    remove: 'rm -f "$(go env GOPATH)/bin/sqls"',
+    probe: 'sqls --version',
+    exts: '.sql',
+    extHint: '.sql',
+    bin: 'sqls',
+    yaml: [
+      'sql:',
+      '  command: sqls',
+      '  args: []',
+      '  extensionToLanguage:',
+      "    '.sql': sql",
+    ].join('\n'),
+    note: 'sqls 需要它自己的配置文件（通常是 `~/.config/sqls/config.yml`）才有跨库/跨表跳转；没配置时只能文件内。',
+  },
+  {
+    id: 'data',
+    languages: 'YAML / JSON / HTML / CSS',
+    langs: ['yaml', 'json', 'html', 'css'],
+    server: 'yaml-language-server + vscode-langservers-extracted',
+    license: 'MIT',
+    start: 'yaml-language-server --stdio',
+    install: 'npm install -g yaml-language-server vscode-langservers-extracted',
+    remove: 'npm uninstall -g yaml-language-server vscode-langservers-extracted',
+    probe: 'yaml-language-server --version',
+    exts: '.yaml .yml .json .jsonc .html .htm .css .scss .less',
+    extHint: '.yaml / .json / .html / .css',
+    bin: 'yaml-language-server',
+    serverIds: ['yaml', 'json', 'html', 'css'],
+    yaml: [
+      'yaml:',
+      '  command: <node>',
+      "  args: ['<prefix>/yaml-language-server/bin/yaml-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.yaml': yaml",
+      "    '.yml': yaml",
+      'json:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-json-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.json': json",
+      "    '.jsonc': jsonc",
+      'html:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-html-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.html': html",
+      "    '.htm': html",
+      'css:',
+      '  command: <node>',
+      "  args: ['<prefix>/vscode-langservers-extracted/bin/vscode-css-language-server', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.css': css",
+      "    '.scss': scss",
+      "    '.less': less",
+    ].join('\n'),
+    note: '四个服务器各管一类扩展名，可以只保留你用的那几个。`<node>`/`<prefix>` 同 TypeScript。',
+  },
+  {
+    id: 'markdown',
+    languages: 'Markdown',
+    langs: ['md'],
+    server: 'marksman',
+    license: 'MIT',
+    start: 'marksman server',
+    install: 'macOS / Linux: brew install marksman\nWindows: 从 GitHub Releases 下载 zip，把 marksman.exe 放进 PATH',
+    remove: 'macOS / Linux: brew uninstall marksman\nWindows: 删除 marksman.exe',
+    probe: 'marksman --version',
+    exts: '.md .markdown',
+    extHint: '.md',
+    bin: 'marksman',
+    yaml: [
+      'markdown:',
+      '  command: marksman',
+      "  args: ['server']",
+      '  extensionToLanguage:',
+      "    '.md': markdown",
+      "    '.markdown': markdown",
+    ].join('\n'),
+    note: '单二进制，不需要 Node。',
+  },
+]
+
+/** 用一个语言 id 找它对应的服务器条目。 */
+function ideLspServerOfLang(lang) {
+  if (typeof lang !== 'string' || lang === '') return undefined
+  return IDE_LSP_SERVERS.find((entry) => entry.langs.includes(lang))
+}
+
+/**
+ * 这次失败是不是「没有服务器处理这个扩展名」。
+ *
+ * 宿主把 `LspError` 的 code 原样透传：整个 seam 没挂载是 `lsp-unavailable`
+ * （引导页负责），而「有 seam、但没 provider 接这个文件」是 `LSP_UNAVAILABLE`，
+ * 后者的 message 以 `no LSP provider handles` 开头。browse 只回传 code 字符串，
+ * 没有 message，这时按 code 认。
+ */
+function ideLspNoProvider(failure) {
+  // browse 把多次失败折成一行文字（`LSP_UNAVAILABLE — …`），跳转失败则是
+  // 一个带 code/detail 的 Error：两种形状都要认。
+  if (typeof failure === 'string') return /^LSP_UNAVAILABLE\b/.test(failure)
+  const code = typeof failure?.code === 'string' ? failure.code : ''
+  if (code !== 'LSP_UNAVAILABLE') return false
+  const detail = String(failure?.detail ?? failure?.message ?? '')
+  return detail === '' || /no LSP provider/i.test(detail)
+}
+
+/**
+ * 把一次「没有服务」的失败变成设置引导：记下状态并返回条目。
+ *
+ * 只对目录里有的语言返回条目；其它语言维持原来的提示（不假装支持）。
+ */
+function ideLspSetupHint(store, path, failure) {
+  if (!ideLspNoProvider(failure)) return undefined
+  const lang = ideLangOf(path)
+  const entry = ideLspServerOfLang(lang)
+  if (entry === undefined) return undefined
+  if (store !== undefined) store.setLspKnown(lang, 'missing')
+  return entry
+}
+
+/** 引导占位符替换：<node>/<prefix> 用文字说明，不让 AI 照着占位符原样抄。 */
+function ideLspGuide(entry, action) {
+  const template = ideGuideText(action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  if (template === '') return ''
+  const serverId = (entry.serverIds ?? [entry.id]).join('`、`')
+  return template
+    .replaceAll('{{LANGUAGE}}', entry.languages)
+    .replaceAll('{{SERVER}}', entry.server)
+    .replaceAll('{{LICENSE}}', entry.license)
+    .replaceAll('{{START}}', entry.start)
+    .replaceAll('{{INSTALL}}', entry.install)
+    .replaceAll('{{REMOVE}}', entry.remove)
+    .replaceAll('{{PROBE}}', entry.probe)
+    .replaceAll('{{BIN}}', entry.bin)
+    .replaceAll('{{EXTS}}', entry.exts)
+    .replaceAll('{{EXT_HINT}}', entry.extHint)
+    .replaceAll('{{SERVER_ID}}', serverId)
+    .replaceAll('{{SERVER_YAML}}', entry.yaml.replaceAll('<node>', '<node 绝对路径>').replaceAll('<prefix>', '<npm 全局前缀>'))
+    .replaceAll('{{NOTE}}', entry.note)
+}
+
+/** 条目在设置页的状态：已连接 / 未配置 / 未检测。 */
+function ideLspStateOf(entry, known) {
+  const states = entry.langs.map((lang) => (known ?? {})[lang]).filter((value) => value !== undefined)
+  if (states.includes('ok')) return 'ok'
+  if (states.length > 0 && states.every((value) => value === 'missing')) return 'missing'
+  return ''
+}
+
+/** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
+function IdeLspServersGroup({ tr, store }) {
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const [open, setOpen] = React.useState(false)
+  const [guide, setGuide] = React.useState(null)
+  const [copyState, setCopyState] = React.useState('')
+  const known = state.lspKnown ?? {}
+  const openGuide = (entry, action) => {
+    setGuide({ id: entry.id, action })
+    setCopyState('')
+  }
+  const copyGuide = (entry, action) => {
+    const text = ideLspGuide(entry, action)
+    if (text === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${text}`) ? 'done' : 'failed')
+  }
+  const stateText = (entry) => {
+    const status = ideLspStateOf(entry, known)
+    if (status === 'ok') return tr('settingsLspOk')
+    if (status === 'missing') return tr('settingsLspMissing')
+    return tr('settingsLspUnknown')
+  }
+  return h('div', { key: 'lsp', className: 'iw-settings-maven' }, [
+    h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsLspGroup')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: 'iw-gesture-chip',
+        title: tr('settingsLspHint'),
+        onClick: () => setOpen(!open),
+      }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
+    ]),
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    open
+      ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
+        key: entry.id,
+        className: 'iw-lsp-row',
+      }, [
+        h('div', { key: 'head', className: 'iw-lsp-head' }, [
+          h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
+          h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
+          h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+          h('button', {
+            key: 'install',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => openGuide(entry, 'install'),
+          }, tr('settingsLspInstall')),
+          h('button', {
+            key: 'remove',
+            type: 'button',
+            className: 'iw-btn',
+            onClick: () => openGuide(entry, 'remove'),
+          }, tr('settingsLspRemove')),
+        ]),
+        h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
+        guide !== null && guide.id === entry.id
+          ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
+            h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
+              h('button', {
+                key: 'copy',
+                type: 'button',
+                className: 'iw-btn primary',
+                onClick: () => copyGuide(entry, guide.action),
+              }, `${tr('settingsLspCopy')}（${guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall')}）`),
+              h('button', {
+                key: 'close',
+                type: 'button',
+                className: 'iw-btn',
+                onClick: () => { setGuide(null); setCopyState('') },
+              }, tr('settingsLspClose')),
+            ]),
+            copyState === '' ? null : h('div', {
+              key: 'status',
+              className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+              role: 'status',
+            }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
+            h('textarea', {
+              key: 'text',
+              className: 'iw-lsp-guide-text',
+              readOnly: true,
+              rows: 8,
+              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action)}`,
+              onFocus: (event) => event.target.select(),
+            }),
+          ])
+          : null,
+      ])))
+      : null,
+  ])
+}
+
+/**
+ * 点到没有服务器的语言时弹出的安装引导。
+ *
+ * 和未装 LSP 的引导页同一个套路：按钮复制给 AI，复制不了就给全文手动复制——
+ * 失败提示不能只写在横幅上（对话框会盖住它）。
+ */
+function IdeLspPromptDialog({ tr, store, state, onClose }) {
+  const [copyState, setCopyState] = React.useState('')
+  const [showManual, setShowManual] = React.useState(false)
+  const prompt = state.lspPrompt ?? null
+  if (prompt === null) return null
+  const entry = IDE_LSP_SERVERS.find((item) => item.id === prompt.id)
+  if (entry === undefined) return null
+  const guide = ideLspGuide(entry, 'install')
+  const copy = () => {
+    if (guide === '') {
+      setCopyState('failed')
+      return
+    }
+    setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${guide}`) ? 'done' : 'failed')
+  }
+  const close = () => {
+    setCopyState('')
+    setShowManual(false)
+    onClose()
+  }
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: close,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('lspPromptTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, `${tr('lspPromptTitle')}: ${entry.languages}`),
+    h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('lspPromptBody'))),
+    h('ol', { key: 'steps', className: 'iw-setup-steps' }, [
+      h('li', { key: 's1' }, [
+        tr('lspPromptStepGuide'),
+        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('button', {
+          key: 'copy',
+          type: 'button',
+          className: 'iw-btn primary',
+          onClick: copy,
+        }, tr('lspPromptCopy'))),
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('setupGuideCopied') : tr('setupGuideFailed')),
+        copyState === 'done' && showManual !== true ? h('button', {
+          key: 'show',
+          type: 'button',
+          className: 'iw-setup-linkish',
+          onClick: () => setShowManual(true),
+        }, tr('setupGuideShow')) : null,
+        copyState === 'failed' || showManual === true ? h('textarea', {
+          key: 'manual',
+          className: 'iw-setup-manual',
+          readOnly: true,
+          rows: 6,
+          value: `${tr('lspGuidePrefix')}\n\n${guide}`,
+          onFocus: (event) => event.target.select(),
+        }) : null,
+      ]),
+      h('li', { key: 's2' }, tr('lspPromptStepSettings')),
+    ]),
+    h('div', { key: 'actions', className: 'iw-setup-actions' }, [
+      h('button', { key: 'close', type: 'button', className: 'iw-btn primary', onClick: close }, tr('setupClose')),
+    ]),
+  ]))
+}

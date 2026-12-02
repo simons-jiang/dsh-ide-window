@@ -617,6 +617,13 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
       onCheck: checkSetup,
       onClose: closeSetup,
     }),
+    h(IdeLspPromptDialog, {
+      key: 'lspprompt',
+      tr,
+      store,
+      state,
+      onClose: () => store.setLspPrompt(null),
+    }),
     h('div', { key: 'body', className: 'iw-body' }, [
       state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
       state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
