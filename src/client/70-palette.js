@@ -666,7 +666,33 @@ function IdePalette({ store, tr, actions, onClose }) {
           ideLogRecord('warn', 'palette', 'symbol search failed', found.error)
           setSearchError(found.error)
         }
-        const rows = found.ok === true ? found.matches : []
+        let rows = found.ok === true ? found.matches : []
+        // Windows 上带扩展名过滤的查询可能一条都匹配不到（同样的正则在不带
+        // `--glob` 时能命中）。声明形状本身已经把范围收得很窄，去掉过滤再问一次。
+        if (rows.length === 0 && pattern !== '') {
+          const retry = await ideGrepQuery(root, pattern, { caseSensitive: true })
+          if (cancelled) return
+          ideLogRecord('warn', 'palette', 'symbol search empty with extensions, retried without', retry.ok === true ? retry.matches.length : retry.error)
+          if (retry.ok === true) {
+            rows = retry.matches
+            if (rows.length > 0) setSearchError('')
+          } else {
+            setSearchError(retry.error)
+          }
+          // 最后一道：连不带过滤的正则都空了，就用纯文本命中再在客户端筛声明。
+          // 文本搜索是可用的（用户能看到文本结果），这条路保证符号不至于整块消失。
+          if (rows.length === 0) {
+            const plain = await ideGrepQuery(root, needle)
+            if (cancelled) return
+            if (plain.ok === true) {
+              rows = plain.matches
+              if (rows.length > 0) setSearchError('')
+              ideLogRecord('warn', 'palette', 'symbol search fell back to a plain text query', rows.length)
+            } else {
+              setSearchError(plain.error)
+            }
+          }
+        }
         const collected = []
         const seen = new Set()
         for (const row of rows) {
@@ -800,17 +826,24 @@ function IdePalette({ store, tr, actions, onClose }) {
             : searchError === ''
               ? tr('paletteEmpty')
               : `${tr('paletteSearchFailed')}: ${searchError}`)
-          : entries.map((entry, index) => h('button', {
-            key: entry.key,
-            type: 'button',
-            className: index === active ? 'iw-palette-row active' : 'iw-palette-row',
-            onMouseEnter: () => setCursor(index),
-            onClick: () => runEntry(entry),
-          }, [
-            h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.kind}`)),
-            h('span', { key: 'l', className: 'iw-palette-label' }, entry.label),
-            entry.detail === '' ? null : h('span', { key: 'd', className: 'iw-palette-detail' }, entry.detail),
-          ]))),
+          : [
+            ...entries.map((entry, index) => h('button', {
+              key: entry.key,
+              type: 'button',
+              className: index === active ? 'iw-palette-row active' : 'iw-palette-row',
+              onMouseEnter: () => setCursor(index),
+              onClick: () => runEntry(entry),
+            }, [
+              h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.kind}`)),
+              h('span', { key: 'l', className: 'iw-palette-label' }, entry.label),
+              entry.detail === '' ? null : h('span', { key: 'd', className: 'iw-palette-detail' }, entry.detail),
+            ])),
+            // 部分来源失败时也要说一声：只剩文本结果可能并不是真的没有符号。
+            searchError === '' ? null : h('div', {
+              key: 'search-error',
+              className: 'iw-hint',
+            }, `${tr('paletteSearchFailed')}: ${searchError}`),
+          ]),
       h('div', { key: 'hint', className: 'iw-palette-hint' }, tr('paletteHint')),
     ]),
   ])
