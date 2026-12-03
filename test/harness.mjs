@@ -3903,6 +3903,24 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   }
 }
 
+// ---- markdown 里的 mermaid 图 ----
+{
+  const kinds = grabSource('IDE_MERMAID_KINDS', '74-float.js')
+  const isMermaid = new Function(`
+    ${kinds}
+    ${grabSource('ideIsMermaidFence', '74-float.js')}
+    return ideIsMermaidFence
+  `)()
+  check(isMermaid('mermaid', 'flowchart TD\nA --> B'), 'a mermaid fence is recognised')
+  check(isMermaid('flowchart TD', 'A --> B'), 'a diagram keyword as info string is recognised')
+  check(isMermaid('', 'sequenceDiagram\nA->>B: hi'), 'a diagram keyword on the first line is recognised')
+  check(!isMermaid('java', 'class A { }'), 'java is not a diagram')
+  check(!isMermaid('', 'hello\nworld'), 'plain text is not a diagram')
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(bundleText.includes('ideMermaid') && bundleText.includes('iw-float-md-mermaid'),
+    'the bundle carries the mermaid renderer')
+}
+
 // ---- 语言服务目录：设置页的「语言服务」与「点了没服务的语言」的引导 ----
 {
   const lspInstallTemplate = readFileSync(new URL('../docs/guides/lsp-install.md', import.meta.url), 'utf8')

@@ -2365,6 +2365,31 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-md-link:hover { text-decoration: underline; }
 /* Shaped like the conversation's block: 16px corners, a 42px header with the
    block name on the left and wrap/copy on the right, 11px/19px SF Mono body. */
+/* mermaid 图：和代码块同样的圆角/描边，宽度撑满，装不下就横向滚动。 */
+.iw-float-md-mermaid {
+  margin: 8px 0;
+  padding: 10px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  overflow: auto;
+}
+.iw-float-md-mermaid-svg svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.iw-float-md-mermaid-status {
+  padding: 6px 4px;
+  color: var(--dsw-alias-label-tertiary, #7b8492);
+  font-size: 12px;
+}
+.iw-float-md-mermaid-note {
+  margin-bottom: 6px;
+  color: var(--dsw-alias-label-tertiary, #7b8492);
+  font-size: 11.5px;
+}
 .iw-float-md-codeblock {
   margin: 8px 0;
   border-radius: 16px;
@@ -3455,7 +3480,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-viewer-name { flex: 1 1 auto; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Markdown files render as a document in the code view. */
-.iw-md { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; padding: 6px 18px 24px; }
+.iw-md { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; padding: 6px 28px 28px; }
 .iw-md-bar {
   display: flex;
   align-items: center;
@@ -3466,7 +3491,8 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-secondary, inherit);
 }
 .iw-md-bar { justify-content: flex-end; }
-.iw-md-body { max-width: 860px; width: 100%; }
+/* 预览跟随窗口宽度：固定 860px 会在宽窗口右侧留一大块空白（用户实测反馈）。 */
+.iw-md-body { max-width: none; width: 100%; }
 .iw-md-body .iw-float-md { font-size: 14px; line-height: 1.7; }
 .iw-md-body .iw-float-md-h1 { font-size: 22px; margin: 18px 0 10px; }
 .iw-md-body .iw-float-md-h2 { font-size: 18px; margin: 16px 0 8px; }

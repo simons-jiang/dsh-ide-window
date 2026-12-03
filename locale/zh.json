@@ -578,5 +578,7 @@
   "setupLanguageOtherHint": "目前开箱支持 Java、TypeScript/JavaScript、Python、Go、C/C++、Shell、SQL 与 Web（HTML/CSS/JSON）。其他语言可以稍后在「设置 → 代码工作区 → 语言服务」里看看有没有对应的服务器；没有也能继续浏览和搜索。",
   "setupLanguagePlaceholder": "请选择语言",
   "setupServerNoteJava": "这个引导会安装 dsh-lsp-java（只读 npm 包），不需要账号或授权。包说明：",
-  "setupServerNote": "这个引导会安装 {server}（{license}），不需要账号或授权。"
+  "setupServerNote": "这个引导会安装 {server}（{license}），不需要账号或授权。",
+  "floatMermaidLoading": "正在渲染图表…",
+  "floatMermaidFailed": "图表没能渲染，先按代码显示（首次渲染需要联网加载 mermaid）。"
 }

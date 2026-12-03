@@ -251,7 +251,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **交付文件卡**（`[data-presented-file]`）：点卡片进工作区；卡片自己的操作按钮**不拦**
 - 视图持久化：每个工作区记标签/激活项/展开目录/树宽/树可见性（≤3 个）
 - 大文件保护：>60000 行或超字节上限时截断提示
-- **Markdown 文件预览**：`.md/.markdown/.mdx` 打开即渲染（`IdeFloatMarkdown` 复用），顶部只有「预览 / 源码」两个按钮（**文件名不在这里重复**，面包屑已经写着）；判定是纯函数 `ideIsMarkdownPath`（有用例）。行内代码的底色取 `--dsw-alias-markdown-inline-code`，**10 套主题都把它定义成 `var(--dsw-alias-bg-layer-3)`**，所以工作区里不会出现「白底白字」
+- **Markdown 文件预览**：`.md/.markdown/.mdx` 打开即渲染（`IdeFloatMarkdown` 复用），顶部只有「预览 / 源码」两个按钮（**文件名不在这里重复**，面包屑已经写着）；判定是纯函数 `ideIsMarkdownPath`（有用例）。**内容跟随窗口宽度**：`.iw-md-body` 不能写死 `max-width`（旧版 860px，宽窗口右侧留一大块空白，用户实测反馈），现在是 `width: 100%; max-width: none`，`.iw-md` 左右留 28px；表格本身就是 `width: 100%`，会一起铺满。
+- **mermaid 图**：```mermaid（或 info string 直接写 `flowchart TD` / `sequenceDiagram` 等）渲染成 SVG，不再把 `flowchart TD` 当源码显示。`ideIsMermaidFence` 认 `IDE_MERMAID_KINDS` 里的 diagram 关键字；`IdeFloatMermaid` 首次渲染时用 `import()` 从 jsDelivr 取 `mermaid@11`（约 1.6 MB，**不进插件包**，失败自动试 `fastly.jsdelivr.net`），取不到或语法错就退回代码块并显示 `floatMermaidFailed` 提示。配色按 `.iw-root[data-dsh-theme]` 查 `IDE_THEMES.mode` 决定 `dark`/`default`（**不要读 CSS 变量**：切主题时样式表是异步加载的，会读到旧底色把深色图画白）；换主题用 MutationObserver 监听属性变化重画。行内代码的底色取 `--dsw-alias-markdown-inline-code`，**10 套主题都把它定义成 `var(--dsw-alias-bg-layer-3)`**，所以工作区里不会出现「白底白字」
 
 ### 4.2 语义导航（LSP：dsh-lsp-java）
 

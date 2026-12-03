@@ -1734,6 +1734,128 @@ function ideFloatFileUrl(path) {
   }
 }
 
+/** mermaid 的几种写法：info string 可能直接是 diagram 关键字（```flowchart TD）。 */
+const IDE_MERMAID_KINDS = [
+  'mermaid', 'flowchart', 'graph', 'sequencediagram', 'classdiagram', 'statediagram',
+  'statediagram-v2', 'erdiagram', 'gantt', 'pie', 'journey', 'gitgraph', 'mindmap',
+  'timeline', 'quadrantchart', 'xychart-beta', 'sankey-beta', 'block-beta', 'packet-beta',
+  'requirementdiagram', 'c4context', 'architecture-beta',
+]
+
+/** 这个代码块是不是一张 mermaid 图（info string 或正文第一行认 diagram 关键字）。 */
+function ideIsMermaidFence(lang, text) {
+  const info = String(lang ?? '').trim().toLowerCase()
+  if (info !== '') return IDE_MERMAID_KINDS.includes(info.split(/\s+/)[0])
+  const head = String(text ?? '').trim().split('\n')[0].trim().toLowerCase()
+  return IDE_MERMAID_KINDS.includes(head.split(/\s+/)[0])
+}
+
+/** 首次渲染图才去取 mermaid（1.6 MB，不放进插件包）；失败后允许重试。 */
+const IDE_MERMAID_CDN = [
+  'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs',
+  'https://fastly.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs',
+]
+let ideMermaidPending = null
+let ideMermaidSeq = 0
+
+function ideMermaid() {
+  if (ideMermaidPending === null) {
+    ideMermaidPending = (async () => {
+      let lastError = null
+      for (const url of IDE_MERMAID_CDN) {
+        try {
+          const module = await import(url)
+          const mermaid = module?.default ?? module?.mermaid ?? module
+          if (typeof mermaid?.render === 'function') return mermaid
+          lastError = new Error('mermaid export missing')
+        } catch (error) {
+          lastError = error
+        }
+      }
+      throw lastError ?? new Error('mermaid unavailable')
+    })().catch((error) => {
+      ideMermaidPending = null
+      throw error
+    })
+  }
+  return ideMermaidPending
+}
+
+/**
+ * 深色主题就用 mermaid 的 dark，浅色用 default。
+ *
+ * 先看 `.iw-root` 上的主题 id（切换主题时样式表是异步加载的，此时读 CSS 变量
+ * 还是旧值，会把深色图画成白底）；只有「跟随 DSH」时才去读页面底色。
+ */
+function ideMermaidTheme() {
+  try {
+    const root = document.querySelector('.iw-root')
+    const themeId = root?.getAttribute('data-dsh-theme') ?? ''
+    if (themeId !== '') {
+      const entry = IDE_THEMES.find((item) => item.id === themeId)
+      if (entry !== undefined) return entry.mode === 'dark' ? 'dark' : 'default'
+    }
+    const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i.exec(getComputedStyle(document.body).backgroundColor)
+    if (rgb !== null) {
+      const sum = Number(rgb[1]) * 299 + Number(rgb[2]) * 587 + Number(rgb[3]) * 114
+      return sum / 1000 < 140 ? 'dark' : 'default'
+    }
+  } catch (error) {
+    // 读不到就按深色，至少不会是白底黑字压在浅字上。
+  }
+  return 'dark'
+}
+
+/** 一张 mermaid 图：取不到库或画不出来就退回代码块，不让预览空掉。 */
+function IdeFloatMermaid({ code, tr }) {
+  const [svg, setSvg] = useState('')
+  const [failed, setFailed] = useState(false)
+  // 换主题后要重画：mermaid 的配色是渲染时定死的，不重画就会白底图配深色页面。
+  const [themeTick, setThemeTick] = useState(0)
+  React.useEffect(() => {
+    if (typeof MutationObserver !== 'function') return undefined
+    const bump = () => setThemeTick((value) => value + 1)
+    const observer = new MutationObserver(bump)
+    const root = document.querySelector('.iw-root')
+    if (root !== null) observer.observe(root, { attributes: true, attributeFilter: ['data-dsh-theme', 'style', 'class'] })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-theme', 'class', 'style'] })
+    return () => observer.disconnect()
+  }, [])
+  React.useEffect(() => {
+    let cancelled = false
+    setSvg('')
+    setFailed(false)
+    const run = async () => {
+      try {
+        const mermaid = await ideMermaid()
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: ideMermaidTheme(),
+          fontFamily: 'inherit',
+        })
+        const id = `iw-mermaid-${ideMermaidSeq}`
+        ideMermaidSeq += 1
+        const result = await mermaid.render(id, String(code ?? ''))
+        if (!cancelled) setSvg(typeof result?.svg === 'string' ? result.svg : '')
+      } catch (error) {
+        if (!cancelled) setFailed(true)
+      }
+    }
+    void run()
+    return () => { cancelled = true }
+  }, [code, themeTick])
+  if (failed) {
+    return h('div', { className: 'iw-float-md-mermaidoff' }, [
+      h('div', { key: 'note', className: 'iw-float-md-mermaid-note' }, tr('floatMermaidFailed')),
+      h(IdeFloatCodeBlock, { key: 'code', code, lang: 'mermaid', tr }),
+    ])
+  }
+  return h('div', { className: 'iw-float-md-mermaid' }, svg === ''
+    ? h('div', { key: 'status', className: 'iw-float-md-mermaid-status' }, tr('floatMermaidLoading'))
+    : h('div', { key: 'svg', className: 'iw-float-md-mermaid-svg', dangerouslySetInnerHTML: { __html: svg } }))
+}
+
 /**
  * 一张 markdown 图：加载不出来就换成一行提示。
  *
@@ -2068,7 +2190,10 @@ function IdeFloatMarkdown({ text, tr }) {
   const cellClass = (align) => (align === '' || align === undefined ? undefined : `iw-float-md-${align}`)
   return h('div', { className: 'iw-float-md' }, blocks.map((block, index) => {
     const key = `b${index}`
-    if (block.type === 'code') return h(IdeFloatCodeBlock, { key, code: block.text, lang: block.lang, tr })
+    if (block.type === 'code') {
+      if (ideIsMermaidFence(block.lang, block.text)) return h(IdeFloatMermaid, { key, code: block.text, tr })
+      return h(IdeFloatCodeBlock, { key, code: block.text, lang: block.lang, tr })
+    }
     if (block.type === 'heading') return h('div', { key, className: `iw-float-md-h iw-float-md-h${block.level}` }, ideFloatInline(block.text, key, tr))
     if (block.type === 'hr') return h('div', { key, className: 'iw-float-md-hr' })
     if (block.type === 'quote') return h('blockquote', { key, className: 'iw-float-md-quote' }, ideFloatInline(block.text, key, tr))

@@ -578,5 +578,7 @@
   "setupLanguageOtherHint": "Java, TypeScript/JavaScript, Python, Go, C/C++, Shell, SQL and Web (HTML/CSS/JSON) are supported out of the box. For anything else, check “Settings → Code Workspace → Language servers” later; browsing and search keep working without one.",
   "setupLanguagePlaceholder": "Choose a language",
   "setupServerNoteJava": "The guide installs dsh-lsp-java (a read-only npm package) — no account or licence needed. Package page: ",
-  "setupServerNote": "The guide installs {server} ({license}); no account or licence is needed."
+  "setupServerNote": "The guide installs {server} ({license}); no account or licence is needed.",
+  "floatMermaidLoading": "Rendering diagram…",
+  "floatMermaidFailed": "The diagram could not be rendered; showing its source instead (the first render loads mermaid from the network)."
 }

@@ -585,6 +585,8 @@ window.__ModuleLoader__.load({
     "setupLanguagePlaceholder": "Choose a language",
     "setupServerNoteJava": "The guide installs dsh-lsp-java (a read-only npm package) — no account or licence needed. Package page: ",
     "setupServerNote": "The guide installs {server} ({license}); no account or licence is needed.",
+    "floatMermaidLoading": "Rendering diagram…",
+    "floatMermaidFailed": "The diagram could not be rendered; showing its source instead (the first render loads mermaid from the network).",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1163,6 +1165,8 @@ window.__ModuleLoader__.load({
     "setupLanguagePlaceholder": "请选择语言",
     "setupServerNoteJava": "这个引导会安装 dsh-lsp-java（只读 npm 包），不需要账号或授权。包说明：",
     "setupServerNote": "这个引导会安装 {server}（{license}），不需要账号或授权。",
+    "floatMermaidLoading": "正在渲染图表…",
+    "floatMermaidFailed": "图表没能渲染，先按代码显示（首次渲染需要联网加载 mermaid）。",
   }
   const IDE_GUIDES = {
     "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
@@ -3541,6 +3545,31 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-md-link:hover { text-decoration: underline; }
 /* Shaped like the conversation's block: 16px corners, a 42px header with the
    block name on the left and wrap/copy on the right, 11px/19px SF Mono body. */
+/* mermaid 图：和代码块同样的圆角/描边，宽度撑满，装不下就横向滚动。 */
+.iw-float-md-mermaid {
+  margin: 8px 0;
+  padding: 10px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  overflow: auto;
+}
+.iw-float-md-mermaid-svg svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.iw-float-md-mermaid-status {
+  padding: 6px 4px;
+  color: var(--dsw-alias-label-tertiary, #7b8492);
+  font-size: 12px;
+}
+.iw-float-md-mermaid-note {
+  margin-bottom: 6px;
+  color: var(--dsw-alias-label-tertiary, #7b8492);
+  font-size: 11.5px;
+}
 .iw-float-md-codeblock {
   margin: 8px 0;
   border-radius: 16px;
@@ -4631,7 +4660,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-viewer-name { flex: 1 1 auto; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Markdown files render as a document in the code view. */
-.iw-md { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; padding: 6px 18px 24px; }
+.iw-md { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow-y: auto; padding: 6px 28px 28px; }
 .iw-md-bar {
   display: flex;
   align-items: center;
@@ -4642,7 +4671,8 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-secondary, inherit);
 }
 .iw-md-bar { justify-content: flex-end; }
-.iw-md-body { max-width: 860px; width: 100%; }
+/* 预览跟随窗口宽度：固定 860px 会在宽窗口右侧留一大块空白（用户实测反馈）。 */
+.iw-md-body { max-width: none; width: 100%; }
 .iw-md-body .iw-float-md { font-size: 14px; line-height: 1.7; }
 .iw-md-body .iw-float-md-h1 { font-size: 22px; margin: 18px 0 10px; }
 .iw-md-body .iw-float-md-h2 { font-size: 18px; margin: 16px 0 8px; }
@@ -20234,6 +20264,128 @@ function ideFloatFileUrl(path) {
   }
 }
 
+/** mermaid 的几种写法：info string 可能直接是 diagram 关键字（```flowchart TD）。 */
+const IDE_MERMAID_KINDS = [
+  'mermaid', 'flowchart', 'graph', 'sequencediagram', 'classdiagram', 'statediagram',
+  'statediagram-v2', 'erdiagram', 'gantt', 'pie', 'journey', 'gitgraph', 'mindmap',
+  'timeline', 'quadrantchart', 'xychart-beta', 'sankey-beta', 'block-beta', 'packet-beta',
+  'requirementdiagram', 'c4context', 'architecture-beta',
+]
+
+/** 这个代码块是不是一张 mermaid 图（info string 或正文第一行认 diagram 关键字）。 */
+function ideIsMermaidFence(lang, text) {
+  const info = String(lang ?? '').trim().toLowerCase()
+  if (info !== '') return IDE_MERMAID_KINDS.includes(info.split(/\s+/)[0])
+  const head = String(text ?? '').trim().split('\n')[0].trim().toLowerCase()
+  return IDE_MERMAID_KINDS.includes(head.split(/\s+/)[0])
+}
+
+/** 首次渲染图才去取 mermaid（1.6 MB，不放进插件包）；失败后允许重试。 */
+const IDE_MERMAID_CDN = [
+  'https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs',
+  'https://fastly.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs',
+]
+let ideMermaidPending = null
+let ideMermaidSeq = 0
+
+function ideMermaid() {
+  if (ideMermaidPending === null) {
+    ideMermaidPending = (async () => {
+      let lastError = null
+      for (const url of IDE_MERMAID_CDN) {
+        try {
+          const module = await import(url)
+          const mermaid = module?.default ?? module?.mermaid ?? module
+          if (typeof mermaid?.render === 'function') return mermaid
+          lastError = new Error('mermaid export missing')
+        } catch (error) {
+          lastError = error
+        }
+      }
+      throw lastError ?? new Error('mermaid unavailable')
+    })().catch((error) => {
+      ideMermaidPending = null
+      throw error
+    })
+  }
+  return ideMermaidPending
+}
+
+/**
+ * 深色主题就用 mermaid 的 dark，浅色用 default。
+ *
+ * 先看 `.iw-root` 上的主题 id（切换主题时样式表是异步加载的，此时读 CSS 变量
+ * 还是旧值，会把深色图画成白底）；只有「跟随 DSH」时才去读页面底色。
+ */
+function ideMermaidTheme() {
+  try {
+    const root = document.querySelector('.iw-root')
+    const themeId = root?.getAttribute('data-dsh-theme') ?? ''
+    if (themeId !== '') {
+      const entry = IDE_THEMES.find((item) => item.id === themeId)
+      if (entry !== undefined) return entry.mode === 'dark' ? 'dark' : 'default'
+    }
+    const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/i.exec(getComputedStyle(document.body).backgroundColor)
+    if (rgb !== null) {
+      const sum = Number(rgb[1]) * 299 + Number(rgb[2]) * 587 + Number(rgb[3]) * 114
+      return sum / 1000 < 140 ? 'dark' : 'default'
+    }
+  } catch (error) {
+    // 读不到就按深色，至少不会是白底黑字压在浅字上。
+  }
+  return 'dark'
+}
+
+/** 一张 mermaid 图：取不到库或画不出来就退回代码块，不让预览空掉。 */
+function IdeFloatMermaid({ code, tr }) {
+  const [svg, setSvg] = useState('')
+  const [failed, setFailed] = useState(false)
+  // 换主题后要重画：mermaid 的配色是渲染时定死的，不重画就会白底图配深色页面。
+  const [themeTick, setThemeTick] = useState(0)
+  React.useEffect(() => {
+    if (typeof MutationObserver !== 'function') return undefined
+    const bump = () => setThemeTick((value) => value + 1)
+    const observer = new MutationObserver(bump)
+    const root = document.querySelector('.iw-root')
+    if (root !== null) observer.observe(root, { attributes: true, attributeFilter: ['data-dsh-theme', 'style', 'class'] })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-dsh-theme', 'class', 'style'] })
+    return () => observer.disconnect()
+  }, [])
+  React.useEffect(() => {
+    let cancelled = false
+    setSvg('')
+    setFailed(false)
+    const run = async () => {
+      try {
+        const mermaid = await ideMermaid()
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: ideMermaidTheme(),
+          fontFamily: 'inherit',
+        })
+        const id = `iw-mermaid-${ideMermaidSeq}`
+        ideMermaidSeq += 1
+        const result = await mermaid.render(id, String(code ?? ''))
+        if (!cancelled) setSvg(typeof result?.svg === 'string' ? result.svg : '')
+      } catch (error) {
+        if (!cancelled) setFailed(true)
+      }
+    }
+    void run()
+    return () => { cancelled = true }
+  }, [code, themeTick])
+  if (failed) {
+    return h('div', { className: 'iw-float-md-mermaidoff' }, [
+      h('div', { key: 'note', className: 'iw-float-md-mermaid-note' }, tr('floatMermaidFailed')),
+      h(IdeFloatCodeBlock, { key: 'code', code, lang: 'mermaid', tr }),
+    ])
+  }
+  return h('div', { className: 'iw-float-md-mermaid' }, svg === ''
+    ? h('div', { key: 'status', className: 'iw-float-md-mermaid-status' }, tr('floatMermaidLoading'))
+    : h('div', { key: 'svg', className: 'iw-float-md-mermaid-svg', dangerouslySetInnerHTML: { __html: svg } }))
+}
+
 /**
  * 一张 markdown 图：加载不出来就换成一行提示。
  *
@@ -20568,7 +20720,10 @@ function IdeFloatMarkdown({ text, tr }) {
   const cellClass = (align) => (align === '' || align === undefined ? undefined : `iw-float-md-${align}`)
   return h('div', { className: 'iw-float-md' }, blocks.map((block, index) => {
     const key = `b${index}`
-    if (block.type === 'code') return h(IdeFloatCodeBlock, { key, code: block.text, lang: block.lang, tr })
+    if (block.type === 'code') {
+      if (ideIsMermaidFence(block.lang, block.text)) return h(IdeFloatMermaid, { key, code: block.text, tr })
+      return h(IdeFloatCodeBlock, { key, code: block.text, lang: block.lang, tr })
+    }
     if (block.type === 'heading') return h('div', { key, className: `iw-float-md-h iw-float-md-h${block.level}` }, ideFloatInline(block.text, key, tr))
     if (block.type === 'hr') return h('div', { key, className: 'iw-float-md-hr' })
     if (block.type === 'quote') return h('blockquote', { key, className: 'iw-float-md-quote' }, ideFloatInline(block.text, key, tr))
