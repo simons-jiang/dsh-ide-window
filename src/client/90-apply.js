@@ -131,6 +131,8 @@ function apply(ctx) {
     sidebarRight: { current: undefined },
   }
   const store = ideCreateStore(refs)
+  // 字体设置和主题一样对外发布一次：后加载的插件读 localStorage 就能同步。
+  idePublishFont(ideFontSnapshot(store.getState()))
 
   let bound
   try {

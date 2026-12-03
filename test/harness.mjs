@@ -749,6 +749,18 @@ function sourceFunction(name, file = undefined) {
   check(stack.ideFontStack('  ').includes('ui-monospace'), 'a blank family uses the system monospace stack')
   check(stack.ideFontStack('JetBrains Mono').startsWith('"JetBrains Mono", '), 'a chosen family is quoted and put first')
   check(!stack.ideFontStack('Bad"; color: red').includes(';'), 'css metacharacters are stripped from a family name')
+  const coreSource = readFileSync(new URL('../src/client/10-core.js', import.meta.url), 'utf8')
+  const applySource = readFileSync(new URL('../src/client/90-apply.js', import.meta.url), 'utf8')
+  const fontSetters = (coreSource.match(/idePublishFont\(ideFontSnapshot\(state\)\)/g) ?? []).length
+  check(fontSetters === 4, 'every font setter publishes the change', String(fontSetters))
+  check(applySource.includes('idePublishFont(ideFontSnapshot(store.getState()))'),
+    'the font contract is published once at start-up')
+  const fontBundle = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(fontBundle.includes("'dsh-ide:font'") && fontBundle.includes('idePublishFont'),
+    'the bundle carries the shared font event')
+  for (const variable of ['--iw-font-mono', '--iw-font-size', '--iw-font-line-height', '--iw-tree-font-size']) {
+    check(fontBundle.includes(variable), 'the shared font contract exposes ' + variable)
+  }
   const familiesSource = grabSource('IDE_FONT_FAMILIES', '59-gesture-settings.js')
   const families = new Function(`${familiesSource}\nreturn IDE_FONT_FAMILIES`)()
   const familyNames = families.map((item) => item.name)

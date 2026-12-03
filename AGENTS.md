@@ -190,6 +190,17 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 
 改主题文件的选择器或键名 = 改接口，必须同步改 `dsh-git-window`（它的 `src/client/05-theme.js` 只读这三样）。对方没装本插件时样式请求 404，它保持自己的 token 外观，不会报错。
 
+**字体设置也走同样的「发布、别人只读」契约**（`idePublishFont`，10-core）：
+
+| 通道 | 形状 | 用途 |
+|---|---|---|
+| `localStorage['dsh-ide:font']` | JSON `{ family, size, lineHeight, treeSize }` | 后加载的插件启动时读取 |
+| `window` 事件 `dsh-ide:font` | `detail` 同上 | 同页立即同步 |
+| `:root` 上的 CSS 变量 | `--iw-font-mono` / `--iw-font-size` / `--iw-font-line-height` / `--iw-tree-font-size` | 只靠样式跟随的插件直接用 |
+
+- 每次 `setCodeFontSize` / `setCodeFontFamily` / `setCodeLineHeight` / `setTreeFontSize` 都会发布一次，插件 `apply()` 时再发布一次初始值（后加载的插件才有东西可读）；`family` 是原始字体名（空 = 系统等宽），`lineHeight` 是倍数，`--iw-font-line-height` 是换算后的像素值。
+- 和主题一样**只有本插件写这三个通道**；`dsh-git-window` 只读。加字段时三处一起加，别只改 event。
+
 ### 3.4 用到的 DSH 槽位
 
 | 槽 | 用途 |

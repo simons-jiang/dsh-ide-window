@@ -6510,6 +6510,62 @@ function ideFontStack(family) {
   return '"' + name + '", ' + IDE_FONT_STACK_FALLBACK
 }
 
+/**
+ * 字体设置的共享契约（和主题的 `dsh-theme` 一样，只有本插件写、别的插件读）。
+ *
+ * - `localStorage['dsh-ide:font']`：JSON `{ family, size, lineHeight, treeSize }`，
+ *   后加载的插件启动时就能读到；
+ * - `window` 事件 `dsh-ide:font`：同一页面里的监听者立即同步；
+ * - `:root` 上的 CSS 变量：`--iw-font-mono` / `--iw-font-size` /
+ *   `--iw-font-line-height` / `--iw-tree-font-size`，别的插件想直接用样式跟随
+ *   时可以只读变量，不必自己拼字族栈。
+ *
+ * 字族按 `ideFontStack` 的规则拼（空 = 系统等宽栈），行高是换算后的像素值。
+ */
+const IDE_FONT_SHARED_KEY = 'dsh-ide:font'
+const IDE_FONT_SHARED_EVENT = 'dsh-ide:font'
+
+/** 当前字体设置（发布出去的那份数据）。 */
+function ideFontSnapshot(state) {
+  return {
+    family: typeof state?.codeFontFamily === 'string' ? state.codeFontFamily : '',
+    size: Number.isFinite(state?.codeFontSize) ? state.codeFontSize : 12.5,
+    lineHeight: Number.isFinite(state?.codeLineHeight) ? state.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT,
+    treeSize: Number.isFinite(state?.treeFontSize) ? state.treeFontSize : 14.5,
+  }
+}
+
+/** 发布字体：存储给后加载的插件，事件给同页监听者，变量给纯 CSS 跟随。 */
+function idePublishFont(snapshot) {
+  const detail = {
+    family: typeof snapshot?.family === 'string' ? snapshot.family : '',
+    size: Number.isFinite(snapshot?.size) ? snapshot.size : 12.5,
+    lineHeight: Number.isFinite(snapshot?.lineHeight) ? snapshot.lineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT,
+    treeSize: Number.isFinite(snapshot?.treeSize) ? snapshot.treeSize : 14.5,
+  }
+  try {
+    globalThis.localStorage?.setItem(IDE_FONT_SHARED_KEY, JSON.stringify(detail))
+  } catch {
+    /* 关了存储的浏览器就没法共享，同页事件仍然有效 */
+  }
+  try {
+    const root = globalThis.document?.documentElement
+    if (root !== undefined && root !== null && root.style !== undefined) {
+      root.style.setProperty('--iw-font-mono', ideFontStack(detail.family))
+      root.style.setProperty('--iw-font-size', `${detail.size}px`)
+      root.style.setProperty('--iw-font-line-height', `${ideCodeLineHeightPx(detail.size, detail.lineHeight)}px`)
+      root.style.setProperty('--iw-tree-font-size', `${detail.treeSize}px`)
+    }
+  } catch {
+    /* 变量只是给别的插件省事，失败不影响本插件自己的样式 */
+  }
+  try {
+    globalThis.dispatchEvent?.(new CustomEvent(IDE_FONT_SHARED_EVENT, { detail }))
+  } catch {
+    /* CustomEvent 在面板浏览器里一定有；没有就当没人监听 */
+  }
+}
+
 /** 代码行高的默认倍数与可调范围（设置里的「行高」）。 */
 const IDE_CODE_LINE_HEIGHT_DEFAULT = 1.6
 const IDE_CODE_LINE_HEIGHT_MIN = 1
@@ -7891,6 +7947,7 @@ function ideCreateStore(refs) {
       const codeFontSize = Math.min(24, Math.max(10, Math.round(size * 2) / 2))
       ideWritePrefs({ codeFontSize })
       patch({ codeFontSize })
+      idePublishFont(ideFontSnapshot(state))
     },
     /** Change the editor font family; an empty string means the system monospace stack. */
     setCodeFontFamily: (family) => {
@@ -7898,6 +7955,7 @@ function ideCreateStore(refs) {
       if (state.codeFontFamily === codeFontFamily) return
       ideWritePrefs({ codeFontFamily })
       patch({ codeFontFamily })
+      idePublishFont(ideFontSnapshot(state))
     },
     /** Change the editor line height (multiplier), clamped and rounded to 0.1. */
     setCodeLineHeight: (lineHeight) => {
@@ -7905,12 +7963,14 @@ function ideCreateStore(refs) {
       if (state.codeLineHeight === ratio) return
       ideWritePrefs({ codeLineHeight: ratio })
       patch({ codeLineHeight: ratio })
+      idePublishFont(ideFontSnapshot(state))
     },
     /** Change the file tree font size, clamped to a readable range. */
     setTreeFontSize: (size) => {
       const treeFontSize = Math.min(24, Math.max(10, Math.round(size * 2) / 2))
       ideWritePrefs({ treeFontSize })
       patch({ treeFontSize })
+      idePublishFont(ideFontSnapshot(state))
     },
     setJumpEnabled: (jumpEnabled) => {
       ideWritePrefs({ jumpEnabled })
@@ -23071,6 +23131,8 @@ function apply(ctx) {
     sidebarRight: { current: undefined },
   }
   const store = ideCreateStore(refs)
+  // 字体设置和主题一样对外发布一次：后加载的插件读 localStorage 就能同步。
+  idePublishFont(ideFontSnapshot(store.getState()))
 
   let bound
   try {
