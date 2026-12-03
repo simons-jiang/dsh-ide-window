@@ -299,11 +299,12 @@ function locateRipgrep() {
  * leaves a trailing `\r` on every row. JavaScript's `$` does not match before
  * a `\r`, so keeping it made every single line unparsable: Search Everywhere
  * reported 「没有匹配项」 for any workspace checked out with CRLF line endings
- * while `.txt` files written with LF still matched. Strip the carriage return
- * before matching; the text itself is trimmed below either way.
+ * while `.txt` files written with LF still matched. Strip every trailing
+ * carriage return before matching: one comes from ripgrep's own line ending,
+ * and a CRLF checkout can leave a second one from the matched line's own `\r`.
  */
 export function parseGrepLine(line, root) {
-  const clean = line.endsWith('\r') ? line.slice(0, -1) : line
+  const clean = line.replace(/\r+$/u, '')
   const match = /^(.*?):(\d+):(\d+):(.*)$/.exec(clean)
   if (match === null) return undefined
   const [, raw, lineText, , text] = match
@@ -1016,6 +1017,7 @@ function grepWorkspace(payload) {
     // The binary resolved but could not start (permissions, a broken install).
     // An empty result from the fallback beats an error the user cannot act on.
     child.on('error', (error) => {
+      if (settled) return
       logEvent('warn', 'grep', `ripgrep failed to start: ${error.message}`, binary)
       finish(undefined, grepFallback(payload))
     })
@@ -1025,6 +1027,11 @@ function grepWorkspace(payload) {
     // it keeps Search Everywhere usable instead of turning every query into
     // `grep-failed`.
     child.on('close', (code) => {
+      // The match cap sends SIGTERM ourselves, so this handler also runs after
+      // a truncated search has already resolved. Scanning then would burn the
+      // host event loop (`grepFallback` is synchronous) for results nobody
+      // reads, and log a fallback that never happened.
+      if (settled) return
       if (code === 0 || code === 1) finish()
       else {
         logEvent('warn', 'grep', `ripgrep exited with ${code}; using the Node scan`, stderr.trim().slice(0, 500))

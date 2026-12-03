@@ -32,6 +32,12 @@ check(crlf?.path === 'src/pkg/A.java' && crlf?.line === 2 && crlf?.text === 'voi
 const colon = parseGrepLine('./docs/url.md:7:9: see http://example.com/a\r', 'C:/ws')
 check(colon?.text === 'see http://example.com/a', 'colons inside the matched text survive', String(colon?.text))
 
+// 文件本身是 CRLF：匹配行自己带一个 `\r`，Windows 的管道结尾再带一个。
+const doubled = parseGrepLine('./src/pkg/A.java:2:3:  void findMe() {}\r\r', 'C:/ws')
+check(doubled !== undefined, 'a CRLF file on a CRLF pipe still parses')
+check(doubled?.path === 'src/pkg/A.java' && doubled?.text === 'void findMe() {}',
+  'every trailing carriage return is stripped', JSON.stringify(doubled))
+
 check(parseGrepLine('no line or column here', 'C:/ws') === undefined,
   'a row without vimgrep columns is not a match')
 
