@@ -292,9 +292,19 @@ function locateRipgrep() {
   return undefined
 }
 
-/** One `--vimgrep` line: `path:line:column:text`. */
-function parseGrepLine(line, root) {
-  const match = /^(.*?):(\d+):(\d+):(.*)$/.exec(line)
+/**
+ * One `--vimgrep` line: `path:line:column:text`.
+ *
+ * ripgrep on Windows writes CRLF into a pipe, so splitting the stream on `\n`
+ * leaves a trailing `\r` on every row. JavaScript's `$` does not match before
+ * a `\r`, so keeping it made every single line unparsable: Search Everywhere
+ * reported 「没有匹配项」 for any workspace checked out with CRLF line endings
+ * while `.txt` files written with LF still matched. Strip the carriage return
+ * before matching; the text itself is trimmed below either way.
+ */
+export function parseGrepLine(line, root) {
+  const clean = line.endsWith('\r') ? line.slice(0, -1) : line
+  const match = /^(.*?):(\d+):(\d+):(.*)$/.exec(clean)
   if (match === null) return undefined
   const [, raw, lineText, , text] = match
   // rg searches `.` from the workspace root, so every hit arrives as `./a/b`
