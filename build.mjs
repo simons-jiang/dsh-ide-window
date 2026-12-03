@@ -16,6 +16,16 @@ const pkg = JSON.parse(await readFile(join(here, 'package.json'), 'utf8'))
 const sourceDir = join(here, 'src', 'client')
 const files = (await readdir(sourceDir)).filter((name) => name.endsWith('.js')).sort()
 
+/**
+ * Windows 的 `core.autocrlf=true` 会把源文件与引导文档检出成 CRLF；原样拼进
+ * bundle 后，同一个 `client.js` 在 Windows 上比 mac 上多出几万个 `\r`（引导
+ * 文档里的换行还会变成 JSON 字符串里的 `\r\n`，git 无法按行归一化）。统一成
+ * LF，`node build.mjs` 才能在任何平台上产出字节一致的产物。
+ */
+function toLf(text) {
+  return text.replace(/\r\n?/gu, '\n')
+}
+
 /** Strip the display metadata the Plugin Manager reads. */
 async function dictionary(locale) {
   const document = JSON.parse(await readFile(join(here, 'locale', `${locale}.json`), 'utf8'))
@@ -35,7 +45,7 @@ async function dictionary(locale) {
 async function guides() {
   const entries = []
   for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md'], ['lsp-install', 'lsp-install.md'], ['lsp-remove', 'lsp-remove.md']]) {
-    const text = await readFile(join(here, 'docs', 'guides', file), 'utf8')
+    const text = toLf(await readFile(join(here, 'docs', 'guides', file), 'utf8'))
     entries.push(`    ${JSON.stringify(id)}: ${JSON.stringify(text)},`)
   }
   return `  const IDE_GUIDES = {\n${entries.join('\n')}\n  }`
@@ -43,7 +53,7 @@ async function guides() {
 
 const fragments = []
 for (const name of files) {
-  const text = await readFile(join(sourceDir, name), 'utf8')
+  const text = toLf(await readFile(join(sourceDir, name), 'utf8'))
   fragments.push(`// ---- ${name} ${'-'.repeat(Math.max(0, 68 - name.length))}\n${text.trim()}\n`)
 }
 

@@ -11,7 +11,7 @@
  * including the rename/copy pair whose second field has no status prefix.
  */
 import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine } from '../index.js'
-import { macPlatform, windowsPlatform } from '../platform/index.js'
+import { macPlatform, windowsPlatform, platform } from '../platform/index.js'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -205,7 +205,9 @@ check(relativize('C:\\ws', 'D:\\other\\A.java', windowsPlatform) === 'D:\\other\
   // 同一套 asar / asar.unpacked 相对路径要先能直接命中，不必每次都遍历。
   const installRoot = join(base, 'resources')
   const firstBase = ripgrepBases(installRoot)[0]
-  check(firstBase === join(installRoot, 'app.asar.unpacked', 'dsh', 'node_modules'),
+  // `ripgrepBases` 用正斜杠拼路径（Windows 也接受），和 `join` 的原生分隔符
+  // 不同；比较前先归一化，否则这条断言只在 macOS 上成立。
+  check(platform.toPosix(firstBase) === platform.toPosix(join(installRoot, 'app.asar.unpacked', 'dsh', 'node_modules')),
     'the unpacked DSH layout is the first candidate', firstBase)
   check(existsSync(join(firstBase, '@vscode', 'ripgrep-win32-x64', 'bin', 'rg.exe')),
     'the per-user install layout resolves without a tree walk')
