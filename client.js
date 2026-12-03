@@ -22148,7 +22148,9 @@ function apply(ctx) {
     // 引用格式（com.x.Y#member）本身就是一段可读文本，不插 @路径 芯片。
     if (reference !== '') {
       const current = store.getState()
-      const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true
+      // 只有卡片真正展开（不是收成小球）时，引用才进卡片草稿；收起时用户看的
+      // 是对话，引用应该落到当前对话框里。
+      const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true && current.floatCollapsed !== true
       if (floatVisible) {
         store.setFloatInsert({ text: reference, at: Date.now() })
         store.setNotice(`${translate('referenceInserted')}: ${reference}`)
@@ -22172,7 +22174,7 @@ function apply(ctx) {
     // With the card open, the reference belongs in the card's draft: jumping to
     // the conversation would take the user away from what they were reading.
     const current = store.getState()
-    const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true
+    const floatVisible = current.floatOpen === true && current.floatEnabled !== false && current.floatClosed !== true && current.floatCollapsed !== true
     if (floatVisible && mention !== '') {
       store.setFloatInsert({ text: `${mention}${suffix}`, at: Date.now() })
       store.setNotice(`${translate('referenceInserted')}: ${mention}`)
