@@ -243,10 +243,15 @@ function ideClassName(path) {
 function ideSymbolPattern(query) {
   const name = String(query ?? '').trim()
   if (!/^[A-Za-z_$][\w$]{0,63}$/.test(name)) return ''
-  // The identifier is case-insensitive, the surrounding shapes are not: with a
-  // global `(?i)` the leading-type rule would treat `return` as a type and call
-  // `return bill;` a declaration.
-  const typed = `(?i:${name})`
+  // The identifier is case-insensitive, the surrounding shapes are not: a
+  // global `(?i)` would make the leading-type rule treat `return` as a type and
+  // call `return bill;` a declaration. Inline flags are not portable across
+  // ripgrep builds (Windows rejects them), so spell the identifier as letter
+  // classes instead; the same pattern then also compiles in JavaScript for the
+  // no-ripgrep fallback.
+  const typed = [...name].map((char) => /[A-Za-z]/.test(char)
+    ? `[${char.toLowerCase()}${char.toUpperCase()}]`
+    : char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('')
   const modifiers = '(?:(?:public|private|protected|static|final|abstract|synchronized|native|transient|volatile|default|sealed|non-sealed)\\s+)*'
   const type = '(?:[A-Z][\\w$]*(?:<[^>]*>)?(?:\\[\\])*|void|int|long|short|byte|char|boolean|float|double)'
   return [

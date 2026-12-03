@@ -858,13 +858,11 @@ function sourceFunction(name, file = undefined) {
     'no signature falls back to the first declaration')
   check(palette.ideClassName('src/main/java/com/x/OrderService.java') === 'OrderService', 'the class name is the file name', palette.ideClassName('src/main/java/com/x/OrderService.java'))
 
-  // 符号：声明形状的 ripgrep 模式（JS 侧去掉内联 (?i) 后按 'i' 校验）
-  const patternFor = (name) => palette.ideSymbolPattern(name).replace(/\(\?i:/g, '(?:')
+  // 符号：声明形状的 ripgrep 模式；标识符用字母类实现大小写不敏感，
+  // 周围形状保持大小写敏感，所以 JS 直接用同一份模式校验，不再加 'i'。
+  const patternFor = (name) => palette.ideSymbolPattern(name)
   const pattern = patternFor('operat')
-  // The ripgrep pattern scopes case-insensitivity to the identifier; the JS
-  // approximation makes that group plain and applies the flag for the fixtures.
-  const asJs = pattern.replace(/\(\?i:/g, '(?:')
-  const matches = (line) => new RegExp(asJs, 'i').test(line)
+  const matches = (line) => new RegExp(pattern).test(line)
   check(pattern !== '', 'an identifier prefix yields a pattern', pattern.slice(0, 40))
   check(palette.ideSymbolPattern('a.b.C') === '', 'a package name is not a symbol query', palette.ideSymbolPattern('a.b.C'))
   check(matches('    private Long operatorId;'), 'a typed field is a declaration', 'field')
