@@ -15,37 +15,40 @@
  * and checks that every file defines the same token set.
  */
 
-/** Registry for the switcher: `mode` decides the group, the file name is `id`. */
+/**
+ * Registry for the switcher: `mode` decides the group, the file name is `id`,
+ * and `accent` is the palette's primary colour used by the switcher dot.
+ */
 const IDE_THEMES = [
-  { id: 'material-oceanic', mode: 'dark' },
-  { id: 'material-palenight', mode: 'dark' },
-  { id: 'dracula', mode: 'dark' },
-  { id: 'monokai-pro', mode: 'dark' },
-  { id: 'night-owl', mode: 'dark' },
-  { id: 'material-darker', mode: 'dark' },
-  { id: 'material-deep-ocean', mode: 'dark' },
-  { id: 'material-forest', mode: 'dark' },
-  { id: 'material-volcano', mode: 'dark' },
-  { id: 'material-space', mode: 'dark' },
-  { id: 'arc-dark', mode: 'dark' },
-  { id: 'github-dark', mode: 'dark' },
-  { id: 'atom-one-dark', mode: 'dark' },
-  { id: 'solarized-dark', mode: 'dark' },
-  { id: 'moonlight', mode: 'dark' },
-  { id: 'synthwave-84', mode: 'dark' },
-  { id: 'horizon-neo', mode: 'dark' },
-  { id: 'cobalt2', mode: 'dark' },
-  { id: 'shades-of-purple', mode: 'dark' },
-  { id: 'winter-is-coming', mode: 'dark' },
-  { id: 'noctis', mode: 'dark' },
-  { id: 'material-light', mode: 'light' },
-  { id: 'github-light', mode: 'light' },
-  { id: 'atom-one-light', mode: 'light' },
-  { id: 'solarized-light', mode: 'light' },
-  { id: 'intellij-light', mode: 'light' },
-  { id: 'material-sky-blue', mode: 'light' },
-  { id: 'material-sandy-beach', mode: 'light' },
-  { id: 'horizon-bright', mode: 'light' },
+  { id: 'material-oceanic', mode: 'dark', accent: '#4b6eaf' },
+  { id: 'material-palenight', mode: 'dark', accent: '#c792ea' },
+  { id: 'dracula', mode: 'dark', accent: '#bd93f9' },
+  { id: 'monokai-pro', mode: 'dark', accent: '#ffd866' },
+  { id: 'night-owl', mode: 'dark', accent: '#82aaff' },
+  { id: 'material-darker', mode: 'dark', accent: '#ff9800' },
+  { id: 'material-deep-ocean', mode: 'dark', accent: '#84ffff' },
+  { id: 'material-forest', mode: 'dark', accent: '#ffcc80' },
+  { id: 'material-volcano', mode: 'dark', accent: '#00bcd4' },
+  { id: 'material-space', mode: 'dark', accent: '#ad9bf6' },
+  { id: 'arc-dark', mode: 'dark', accent: '#5294e2' },
+  { id: 'github-dark', mode: 'dark', accent: '#f9826c' },
+  { id: 'atom-one-dark', mode: 'dark', accent: '#2979ff' },
+  { id: 'solarized-dark', mode: 'dark', accent: '#d33682' },
+  { id: 'moonlight', mode: 'dark', accent: '#74a0f1' },
+  { id: 'synthwave-84', mode: 'dark', accent: '#f92aad' },
+  { id: 'horizon-neo', mode: 'dark', accent: '#25b0bc' },
+  { id: 'cobalt2', mode: 'dark', accent: '#ff9d00' },
+  { id: 'shades-of-purple', mode: 'dark', accent: '#ff9d00' },
+  { id: 'winter-is-coming', mode: 'dark', accent: '#219fd5' },
+  { id: 'noctis', mode: 'dark', accent: '#40d4e7' },
+  { id: 'material-light', mode: 'light', accent: '#1e88e5' },
+  { id: 'github-light', mode: 'light', accent: '#0969da' },
+  { id: 'atom-one-light', mode: 'light', accent: '#4078f2' },
+  { id: 'solarized-light', mode: 'light', accent: '#268bd2' },
+  { id: 'intellij-light', mode: 'light', accent: '#3574f0' },
+  { id: 'material-sky-blue', mode: 'light', accent: '#00c6e0' },
+  { id: 'material-sandy-beach', mode: 'light', accent: '#53c7f0' },
+  { id: 'horizon-bright', mode: 'light', accent: '#1d8991' },
 ]
 
 /**
@@ -197,7 +200,11 @@ function IdeThemePopup({ store, themeId, tr }) {
       pick(theme.id)
     },
   }, [
-    h('span', { key: 'dot', className: `iw-theme-dot iw-theme-dot--${theme.id}` }),
+    h('span', {
+      key: 'dot',
+      className: 'iw-theme-dot',
+      style: { background: theme.accent },
+    }),
     h('span', { key: 'name', className: 'iw-theme-name' }, ideThemeLabel(tr, theme.id)),
     themeId === theme.id ? h('span', { key: 'check', className: 'iw-theme-check' }, '✓') : null,
   ])

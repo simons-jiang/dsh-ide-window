@@ -27,15 +27,20 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const themeDir = join(root, 'themes')
 const manifest = JSON.parse(readFileSync(join(themeDir, 'index.json'), 'utf8'))
 const clientSource = readFileSync(join(root, 'src', 'client', '12-theme.js'), 'utf8')
-const registry = [...clientSource.matchAll(/\{ id: '([a-z0-9-]+)', mode: '(dark|light)' \}/g)]
-  .map((match) => ({ id: match[1], mode: match[2] }))
+const registry = [...clientSource.matchAll(/\{ id: '([a-z0-9-]+)', mode: '(dark|light)', accent: '(#[0-9a-fA-F]{6})' \}/g)]
+  .map((match) => ({ id: match[1], mode: match[2], accent: match[3] }))
 
 // ① 清单与客户端注册表一致
 check(registry.length === 29, '客户端登记了 29 个主题', String(registry.length))
 check(
-  JSON.stringify(registry) === JSON.stringify(manifest),
+  JSON.stringify(registry.map((theme) => ({ id: theme.id, mode: theme.mode }))) === JSON.stringify(manifest),
   'themes/index.json 与客户端注册表一致',
   JSON.stringify({ registry: registry.map((theme) => theme.id), manifest: manifest.map((theme) => theme.id) }),
+)
+check(
+  registry.every((theme) => /^#[0-9a-f]{6}$/i.test(theme.accent)),
+  '每个主题都登记了主色（切换器色点用）',
+  JSON.stringify(registry.filter((theme) => !/^#[0-9a-f]{6}$/i.test(theme.accent))),
 )
 check(manifest.filter((theme) => theme.mode === 'dark').length === 21, '深色主题 21 个', String(manifest.filter((theme) => theme.mode === 'dark').length))
 check(manifest.filter((theme) => theme.mode === 'light').length === 8, '浅色主题 8 个', String(manifest.filter((theme) => theme.mode === 'light').length))

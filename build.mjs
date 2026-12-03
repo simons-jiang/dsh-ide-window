@@ -51,6 +51,12 @@ async function guides() {
   return `  const IDE_GUIDES = {\n${entries.join('\n')}\n  }`
 }
 
+/**
+ * 字体样式单独放 `src/client/font.css`：它不参与片段拼接，由这里读成常量
+ * `IDE_FONT_CSS`，再由 `00-css.js` 拼进样式表。改字体只改那个文件。
+ */
+const fontCss = toLf(await readFile(join(sourceDir, 'font.css'), 'utf8'))
+
 const fragments = []
 for (const name of files) {
   const text = toLf(await readFile(join(sourceDir, name), 'utf8'))
@@ -70,6 +76,8 @@ window.__ModuleLoader__.load({
 ${await dictionary('en')}
 ${await dictionary('zh')}
 ${await guides()}
+
+    const IDE_FONT_CSS = ${JSON.stringify(fontCss)}
 
 ${fragments.join('\n')}
     // 'shortcuts' is read directly at apply time (the plugin contributes two

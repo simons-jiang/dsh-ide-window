@@ -225,16 +225,46 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
 const IDE_USAGE_POPUP_WIDTH = 500
 
 /** 代码片段按语言分词，弹层里的关键字/字符串/注释和编辑器同一个配色。 */
-function ideUsageSnippet(text, path) {
+function ideUsageSnippet(text, path, needle = '') {
   if (typeof text !== 'string' || text === '') return ''
   const runs = ideTokenizeTracked(text, ideLangOf(path), 0).runs
-  return runs.map((run, index) => (run.cls === ''
-    ? run.text
-    : h('span', { key: index, className: run.cls }, run.text)))
+  const word = String(needle ?? '').trim()
+  if (word === '') {
+    return runs.map((run, index) => (run.cls === ''
+      ? run.text
+      : h('span', { key: index, className: run.cls }, run.text)))
+  }
+  // 被查的名字在片段里整词命中：加粗 + 品牌色底，调用点一眼可见；
+  // 命中片段保留原来的语法色类，颜色不变、只强调。
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`\\b${escaped}\\b`, 'g')
+  const nodes = []
+  runs.forEach((run, runIndex) => {
+    let cursor = 0
+    pattern.lastIndex = 0
+    let match = pattern.exec(run.text)
+    while (match !== null) {
+      if (match.index > cursor) {
+        const piece = run.text.slice(cursor, match.index)
+        nodes.push(run.cls === '' ? piece : h('span', { key: `${runIndex}:${cursor}`, className: run.cls }, piece))
+      }
+      nodes.push(h('span', {
+        key: `${runIndex}:${match.index}:hit`,
+        className: run.cls === '' ? 'iw-usage-hit' : `iw-usage-hit ${run.cls}`,
+      }, match[0]))
+      cursor = match.index + match[0].length
+      match = pattern.exec(run.text)
+    }
+    if (cursor < run.text.length) {
+      const piece = run.text.slice(cursor)
+      nodes.push(run.cls === '' ? piece : h('span', { key: `${runIndex}:${cursor}`, className: run.cls }, piece))
+    }
+  })
+  return nodes
 }
 
 /** One row of the usage popup. */
-function IdeUsageRow({ item, kind, onPick }) {
+function IdeUsageRow({ item, kind, onPick, needle }) {
   return h('button', {
     type: 'button',
     className: `iw-usage${kind === 'def' ? ' def' : ''}`,
@@ -243,12 +273,12 @@ function IdeUsageRow({ item, kind, onPick }) {
   }, [
     h('span', { key: 'f', className: 'iw-usage-file' }, `${ideBasename(item.path)} ${item.line}`),
     item.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${item.uses}`) : null,
-    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path)),
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path, needle)),
   ])
 }
 
 /** One titled group inside the popup: implementations, then callers. */
-function IdeUsageSection({ section, onPick }) {
+function IdeUsageSection({ section, onPick, needle }) {
   return h('div', { className: 'iw-pop-section' }, [
     h('div', { key: 'h', className: 'iw-pop-section-head' }, section.title),
     section.tree === undefined
@@ -257,13 +287,14 @@ function IdeUsageSection({ section, onPick }) {
         item,
         kind: section.key === 'callers' ? 'use' : 'def',
         onPick,
+        needle,
       }))
-      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick }),
+      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick, needle }),
   ])
 }
 
 /** 用法树的一行：行号 + 代码片段（类/方法已经在树上，不再重复文件名）。 */
-function IdeUsageTreeRow({ row, depth, onPick }) {
+function IdeUsageTreeRow({ row, depth, onPick, needle }) {
   return h('button', {
     type: 'button',
     className: 'iw-usage iw-usage-tree-row',
@@ -273,13 +304,13 @@ function IdeUsageTreeRow({ row, depth, onPick }) {
   }, [
     h('span', { key: 'ln', className: 'iw-usage-ln' }, String(row.line)),
     row.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${row.uses}`) : null,
-    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(row.snippet, row.path)),
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(row.snippet, row.path, needle)),
   ])
 }
 
 /** 树的展开/折叠节点：模块 / 包 / 类 / 方法，点一下展开或收起。 */
-function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle }) {
-  if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick })
+function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) {
+  if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick, needle })
   const open = !collapsed.has(node.key)
   return h('div', { className: `iw-usage-group iw-usage-group-${node.kind}` }, [
     h('button', {
@@ -302,13 +333,14 @@ function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle }) {
         onPick,
         collapsed,
         onToggle,
+        needle,
       })))
       : null,
   ])
 }
 
 /** 用法树本身：默认全展开，收起状态只记展开过又被点掉的节点。 */
-function IdeUsageTree({ tree, onPick }) {
+function IdeUsageTree({ tree, onPick, needle }) {
   const [collapsed, setCollapsed] = React.useState(() => new Set())
   const toggle = (key) => setCollapsed((previous) => {
     const next = new Set(previous)
@@ -321,6 +353,7 @@ function IdeUsageTree({ tree, onPick }) {
     node,
     depth: 0,
     onPick,
+    needle,
     collapsed,
     onToggle: toggle,
   })))
@@ -437,7 +470,7 @@ function IdeUsagePopup({ popup, onPick, onClose, store, tr }) {
     }),
     h('div', { key: 'body', className: 'iw-pop-body' }, total === 0
       ? h('div', { key: 'none', className: 'iw-hint' }, popup.empty ?? '')
-      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick }))),
+      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick, needle: popup.name }))),
   ])
 }
 

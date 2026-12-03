@@ -878,6 +878,40 @@ function ideWatch(remote, face, sessionId, absolutePath, onFrame, onError) {
   }
 }
 
+/** 代码字族的兜底栈：与 `font.css` 里的默认值保持一致。 */
+const IDE_FONT_STACK_FALLBACK = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
+
+/**
+ * 代码字族：用户选（或输入）的字体排在最前，后面跟等宽兜底栈。
+ *
+ * 字体名只保留 CSS 字体名允许的字符（引号、分号、花括号等会破坏 inline style），
+ * 空值 = 系统默认等宽。与 `font.css` 的 `--iw-font-mono` 默认值同源。
+ */
+function ideFontStack(family) {
+  // 引号 / 分号 / 反斜杠会破坏 CSS 值；字体名本身允许中文与空格。
+  const name = String(family ?? '').replace(/[\u0022\u0027;\\]/g, '').trim().slice(0, 80)
+  if (name === '') return IDE_FONT_STACK_FALLBACK
+  return '"' + name + '", ' + IDE_FONT_STACK_FALLBACK
+}
+
+/** 代码行高的默认倍数与可调范围（设置里的「行高」）。 */
+const IDE_CODE_LINE_HEIGHT_DEFAULT = 1.6
+const IDE_CODE_LINE_HEIGHT_MIN = 1
+const IDE_CODE_LINE_HEIGHT_MAX = 3
+
+/**
+ * 代码行高（px）：字号 × 行高倍数。
+ *
+ * 倍数越界时夹回范围，结果取整到像素；字号缺失按 12.5 算，保证首屏也能画。
+ */
+function ideCodeLineHeightPx(fontSize, lineHeight) {
+  const size = Number.isFinite(fontSize) ? fontSize : 12.5
+  const ratio = Number.isFinite(lineHeight)
+    ? Math.min(IDE_CODE_LINE_HEIGHT_MAX, Math.max(IDE_CODE_LINE_HEIGHT_MIN, lineHeight))
+    : IDE_CODE_LINE_HEIGHT_DEFAULT
+  return Math.max(1, Math.round(size * ratio))
+}
+
 /**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
@@ -953,6 +987,10 @@ function ideCreateStore(refs) {
     screenshot: null,
     /** Editor and tree font sizes, in px, shared by the whole workspace. */
     codeFontSize: Number.isFinite(prefs.codeFontSize) ? prefs.codeFontSize : 12.5,
+    /** 行高倍数（1.0–3.0，默认 1.6）——像素值由 `ideCodeLineHeightPx` 算。 */
+    codeLineHeight: Number.isFinite(prefs.codeLineHeight) ? prefs.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT,
+    /** 代码字族名（空 = 系统默认等宽）；与兜底栈一起由 `ideFontStack` 拼。 */
+    codeFontFamily: typeof prefs.codeFontFamily === 'string' ? prefs.codeFontFamily : '',
     treeFontSize: Number.isFinite(prefs.treeFontSize) ? prefs.treeFontSize : 14.5,
     /**
      * Maven repository used for dependency sources. Empty means "ask the Host",
@@ -2237,6 +2275,20 @@ function ideCreateStore(refs) {
       const codeFontSize = Math.min(24, Math.max(10, Math.round(size * 2) / 2))
       ideWritePrefs({ codeFontSize })
       patch({ codeFontSize })
+    },
+    /** Change the editor font family; an empty string means the system monospace stack. */
+    setCodeFontFamily: (family) => {
+      const codeFontFamily = String(family ?? '').trim().slice(0, 80)
+      if (state.codeFontFamily === codeFontFamily) return
+      ideWritePrefs({ codeFontFamily })
+      patch({ codeFontFamily })
+    },
+    /** Change the editor line height (multiplier), clamped and rounded to 0.1. */
+    setCodeLineHeight: (lineHeight) => {
+      const ratio = Math.min(IDE_CODE_LINE_HEIGHT_MAX, Math.max(IDE_CODE_LINE_HEIGHT_MIN, Math.round(lineHeight * 10) / 10))
+      if (state.codeLineHeight === ratio) return
+      ideWritePrefs({ codeLineHeight: ratio })
+      patch({ codeLineHeight: ratio })
     },
     /** Change the file tree font size, clamped to a readable range. */
     setTreeFontSize: (size) => {

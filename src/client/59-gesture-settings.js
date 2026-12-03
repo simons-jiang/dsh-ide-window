@@ -1,4 +1,116 @@
 /**
+ * 设置里可选的等宽字体（IDEA 字体页常见的那一组）。
+ *
+ * `url` 是 woff2 下载地址（开源字体，来自 jsDelivr 的 fontsource 包）：系统里没装
+ * 的字体按需下载，下载过就留在浏览器缓存里；没有下载源（系统自带、不可再分发）
+ * 的字体只在系统里真的装了时才列出来，避免出现「选了没反应」。
+ */
+const IDE_FONT_FAMILIES = [
+  { name: 'JetBrains Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.3.0/files/jetbrains-mono-latin-400-normal.woff2' },
+  { name: 'Fira Code', url: 'https://cdn.jsdelivr.net/npm/@fontsource/fira-code@5.3.0/files/fira-code-latin-400-normal.woff2' },
+  { name: 'Source Code Pro', url: 'https://cdn.jsdelivr.net/npm/@fontsource/source-code-pro@5.3.1/files/source-code-pro-latin-400-normal.woff2' },
+  { name: 'Cascadia Code', url: 'https://cdn.jsdelivr.net/npm/@fontsource/cascadia-code@5.3.0/files/cascadia-code-latin-400-normal.woff2' },
+  { name: 'IBM Plex Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.3.0/files/ibm-plex-mono-latin-400-normal.woff2' },
+  { name: 'DejaVu Sans Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/dejavu-mono@5.3.0/files/dejavu-mono-latin-400-normal.woff2' },
+  { name: 'Ubuntu Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/ubuntu-mono@5.3.0/files/ubuntu-mono-latin-400-normal.woff2' },
+  { name: 'Consolas', url: '' },
+  { name: 'Menlo', url: '' },
+  { name: 'Monaco', url: '' },
+  { name: 'SF Mono', url: '' },
+  { name: 'Lucida Console', url: '' },
+  { name: 'Andale Mono', url: '' },
+  { name: 'Courier New', url: '' },
+]
+
+/** 已经通过 FontFace 注册过的下载字体（同一个页面只下载一次）。 */
+const ideFontLoaded = new Set()
+
+/** 按需下载一个 woff2 并注册成可用的字族；失败返回 false。 */
+async function ideLoadWebFont(name, url) {
+  if (ideFontLoaded.has(name)) return true
+  for (const source of [url, url.replace('cdn.jsdelivr.net', 'fastly.jsdelivr.net')]) {
+    try {
+      const response = await fetch(source, { mode: 'cors' })
+      if (!response.ok) continue
+      const buffer = await response.arrayBuffer()
+      const face = new FontFace(name, buffer)
+      await face.load()
+      globalThis.document?.fonts?.add(face)
+      ideFontLoaded.add(name)
+      // 装好之后再问「有没有这个字体」才是真的。
+      ideFontInstalledCache.delete(name)
+      return true
+    } catch {
+      /* 换下一个镜像再试 */
+    }
+  }
+  return false
+}
+
+/** <select> 里「自定义…」的哨兵值（真正的字体名存在偏好里）。 */
+const IDE_FONT_CUSTOM = '__custom__'
+
+/** 字族是否真的存在：用 canvas 量字宽，与一个不存在的哨兵字体比较。 */
+const ideFontInstalledCache = new Map()
+
+function ideFontInstalled(family) {
+  const name = String(family ?? '').trim()
+  if (name === '') return true
+  if (ideFontInstalledCache.has(name)) return ideFontInstalledCache.get(name)
+  let installed = false
+  try {
+    const context = globalThis.document?.createElement?.('canvas')?.getContext?.('2d')
+    if (context !== null && context !== undefined) {
+      const sample = 'mmmmmmmmmmlli'
+      context.font = '72px "__dsh_missing_font__"'
+      const base = context.measureText(sample).width
+      context.font = `72px "${name}", "__dsh_missing_font__"`
+      installed = Math.abs(context.measureText(sample).width - base) > 0.1
+    }
+  } catch {
+    installed = false
+  }
+  ideFontInstalledCache.set(name, installed)
+  return installed
+}
+
+/** 设置里的字体预览：样例代码用编辑器同款字号与行高，调一下就能看到效果。 */
+function IdeFontPreview({ tr, size, lineHeight, family }) {
+  const pixel = ideCodeLineHeightPx(size, lineHeight)
+  const row = (key, runs) => h('div', { key }, runs)
+  return h('div', { className: 'iw-font-preview' }, [
+    h('div', { key: 'h', className: 'iw-font-preview-head' }, `${tr('settingsFontPreview')} · ${size} / ${Number(lineHeight).toFixed(1)}`),
+    h('div', {
+      key: 'code',
+      className: 'iw-font-preview-code',
+      style: { fontFamily: ideFontStack(family), fontSize: `${size}px`, lineHeight: `${pixel}px` },
+    }, [
+      row('l1', [
+        h('span', { key: 'a', className: 'iw-kw' }, 'public '),
+        h('span', { key: 'b', className: 'iw-kw' }, 'class '),
+        h('span', { key: 'c', className: 'iw-type' }, 'Demo'),
+        ' {',
+      ]),
+      row('l2', [
+        '    ',
+        h('span', { key: 'a', className: 'iw-kw' }, 'private '),
+        h('span', { key: 'b', className: 'iw-type' }, 'String'),
+        ' name = ',
+        h('span', { key: 'c', className: 'iw-str' }, '"dsh"'),
+        ';',
+      ]),
+      row('l3', [
+        '    ',
+        h('span', { key: 'a', className: 'iw-kw' }, 'public '),
+        h('span', { key: 'b', className: 'iw-type' }, 'void'),
+        h('span', { key: 'c', className: 'iw-fn' }, ' run'),
+        '() {}',
+      ]),
+    ]),
+  ])
+}
+
+/**
  * The settings row that edits every code-workspace shortcut.
  *
  * The rows are **generated** from `IDE_SHORTCUTS`: add a shortcut to that table
@@ -175,7 +287,75 @@ function IdeWorkspaceSettingsSection(props) {
   })
 
   const codeSize = Number.isFinite(state.codeFontSize) ? state.codeFontSize : 12.5
+  const lineHeight = Number.isFinite(state.codeLineHeight) ? state.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
+  const fontFamily = typeof state.codeFontFamily === 'string' ? state.codeFontFamily : ''
+  const knownFamily = IDE_FONT_FAMILIES.some((item) => item.name === fontFamily)
+  // 「自定义…」是本地状态：选过别的字体再回来，还要能续用自己输入的名字。
+  const [customFamilyOpen, setCustomFamilyOpen] = React.useState(fontFamily !== '' && !knownFamily)
+  const customMode = customFamilyOpen || (fontFamily !== '' && !knownFamily)
+  const familyInstalled = ideFontInstalled(fontFamily)
+  const visibleFamilies = IDE_FONT_FAMILIES.filter((item) => item.url !== '' || ideFontInstalled(item.name))
+  // 字体列表用自绘菜单：原生 <select> 的弹出层在部分环境里点不出来。
+  const [fontMenu, setFontMenu] = React.useState(null)
+  const [fontStatus, setFontStatus] = React.useState({ state: '', name: '' })
+  const fontButtonRef = React.useRef(null)
+  const fontMenuOpen = fontMenu !== null
+  const toggleFontMenu = () => {
+    if (fontMenu !== null) {
+      setFontMenu(null)
+      return
+    }
+    const rect = fontButtonRef.current?.getBoundingClientRect()
+    if (rect === undefined) return
+    setFontMenu({
+      top: Math.round(rect.bottom + 4),
+      left: Math.round(rect.left),
+      width: Math.max(Math.round(rect.width), 300),
+    })
+  }
+  const pickFamily = async (value) => {
+    setFontMenu(null)
+    setFontStatus({ state: '', name: '' })
+    if (value === IDE_FONT_CUSTOM) {
+      setCustomFamilyOpen(true)
+      return
+    }
+    setCustomFamilyOpen(false)
+    const entry = IDE_FONT_FAMILIES.find((item) => item.name === value)
+    if (value !== '' && entry !== undefined && entry.url !== '' && !ideFontInstalled(value)) {
+      setFontStatus({ state: 'loading', name: value })
+      const loaded = await ideLoadWebFont(value, entry.url)
+      if (!loaded) {
+        setFontStatus({ state: 'failed', name: value })
+        return
+      }
+      setFontStatus({ state: '', name: '' })
+    }
+    store.setCodeFontFamily(value)
+  }
+  React.useEffect(() => {
+    if (fontMenu === null) return undefined
+    const close = () => setFontMenu(null)
+    const onDown = (event) => {
+      const hit = event.target?.closest?.('.iw-font-menu, .iw-settings-select')
+      if (hit !== null && hit !== undefined) return
+      close()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    globalThis.addEventListener('pointerdown', onDown, true)
+    globalThis.addEventListener('keydown', onKey, true)
+    globalThis.addEventListener('scroll', close, true)
+    globalThis.addEventListener('resize', close)
+    return () => {
+      globalThis.removeEventListener('pointerdown', onDown, true)
+      globalThis.removeEventListener('keydown', onKey, true)
+      globalThis.removeEventListener('scroll', close, true)
+      globalThis.removeEventListener('resize', close)
+    }
+  }, [fontMenu])
   const floatWidth = Number.isFinite(state.floatDefaultWidth) ? state.floatDefaultWidth : IDE_FLOAT_DEFAULT_WIDTH
   const floatHeight = Number.isFinite(state.floatDefaultHeight) ? state.floatDefaultHeight : IDE_FLOAT_DEFAULT_HEIGHT
   const floatRows = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
@@ -204,30 +384,73 @@ function IdeWorkspaceSettingsSection(props) {
       }, tr('ksReset')),
     ]),
   ])
-  const stepper = (key, label, value, set) => h('div', { key, className: 'iw-gesture-row' }, [
-    h('span', { key: 'l', className: 'iw-gesture-label' }, label),
-    h('span', { key: 's', className: 'iw-gesture-right' }, [
-      h('button', {
-        key: 'minus',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        onClick: () => set(value - 0.5),
-      }, '−'),
-      h('span', { key: 'v', className: 'iw-gesture-keys' }, `${value} px`),
-      h('button', {
-        key: 'plus',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        onClick: () => set(value + 0.5),
-      }, '+'),
-      h('button', {
-        key: 'reset',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        disabled: key === 'code' ? codeSize === 12.5 : treeSize === 14.5,
-        onClick: () => set(key === 'code' ? 12.5 : 14.5),
-      }, tr('ksReset')),
-    ]),
+  const stepper = (key, label, value, set, options = {}) => {
+    const step = Number.isFinite(options.step) ? options.step : 0.5
+    const fallback = Number.isFinite(options.fallback) ? options.fallback : (key === 'tree' ? 14.5 : 12.5)
+    const text = typeof options.format === 'function' ? options.format(value) : `${value} px`
+    const clamp = (next) => {
+      if (Number.isFinite(options.min)) return Math.max(options.min, next)
+      return next
+    }
+    return h('div', { key, className: 'iw-gesture-row' }, [
+      h('span', { key: 'l', className: 'iw-gesture-label' }, label),
+      h('span', { key: 's', className: 'iw-gesture-right' }, [
+        h('button', {
+          key: 'minus',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          onClick: () => set(clamp(value - step)),
+        }, '−'),
+        h('span', { key: 'v', className: 'iw-gesture-keys' }, text),
+        h('button', {
+          key: 'plus',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          onClick: () => set(value + step),
+        }, '+'),
+        h('button', {
+          key: 'reset',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          disabled: value === fallback,
+          onClick: () => set(fallback),
+        }, tr('ksReset')),
+      ]),
+    ])
+  }
+
+  // 菜单必须渲染在所有控件之后（同一层叠上下文里后出现的在上），
+  // 否则后面的「代码字号 / 行高」行会盖在它上面。
+  const fontMenuNode = fontMenu === null ? null : h('div', {
+    key: 'fontmenu',
+    className: 'iw-font-menu',
+    role: 'listbox',
+    style: { top: `${fontMenu.top}px`, left: `${fontMenu.left}px`, width: `${fontMenu.width}px` },
+  }, [
+    h('button', {
+      key: 'system',
+      type: 'button',
+      className: `iw-font-option${fontFamily === '' ? ' on' : ''}`,
+      onClick: () => pickFamily(''),
+    }, tr('settingsFontSystem')),
+    ...visibleFamilies.map((entry) => h('button', {
+      key: entry.name,
+      type: 'button',
+      className: `iw-font-option${fontFamily === entry.name ? ' on' : ''}`,
+      onClick: () => pickFamily(entry.name),
+    }, [
+      h('span', { key: 'n' }, entry.name),
+      ideFontInstalled(entry.name) ? null : h('span', {
+        key: 'm',
+        className: 'iw-font-option-missing',
+      }, entry.url === '' ? tr('settingsFontMissing') : tr('settingsFontDownloadable')),
+    ])),
+    h('button', {
+      key: 'custom',
+      type: 'button',
+      className: `iw-font-option${customMode ? ' on' : ''}`,
+      onClick: () => pickFamily(IDE_FONT_CUSTOM),
+    }, tr('settingsFontCustom')),
   ])
 
   return h(React.Fragment, null, [
@@ -266,14 +489,64 @@ function IdeWorkspaceSettingsSection(props) {
           h('button', {
             key: 'b',
             type: 'button',
-            className: 'iw-gesture-chip',
+            className: `iw-gesture-chip iw-settings-fold${fontsOpen ? ' active' : ''}`,
+            title: tr('settingsFontHint'),
+            'aria-expanded': fontsOpen,
             onClick: () => setFontsOpen(!fontsOpen),
-          }, fontsOpen ? tr('settingsCollapse') : `${codeSize} / ${treeSize} px`),
+          }, [
+            h('span', { key: 't' }, fontsOpen ? tr('settingsCollapse') : tr('settingsFontEdit')),
+            h('span', { key: 'c', className: `iw-settings-fold-caret${fontsOpen ? ' open' : ''}` }),
+          ]),
         ]),
         fontsOpen
-          ? h('div', { key: 'fontbody', className: 'iw-settings-body' }, [
-            stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next)),
-            stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next)),
+          ? h('div', { key: 'fontbody', className: 'iw-settings-body iw-font-settings' }, [
+            h('div', { key: 'controls', className: 'iw-font-settings-controls' }, [
+              h('div', { key: 'family', className: 'iw-font-family' }, [
+                h('span', { key: 'l', className: 'iw-font-family-label' }, tr('settingsFontFamily')),
+                h('button', {
+                  key: 's',
+                  ref: fontButtonRef,
+                  type: 'button',
+                  className: 'iw-settings-select',
+                  title: tr('settingsFontFamilyHint'),
+                  'aria-haspopup': 'listbox',
+                  'aria-expanded': fontMenuOpen,
+                  onClick: toggleFontMenu,
+                }, [
+                  h('span', { key: 'v', className: 'iw-settings-select-value' },
+                    customMode ? (fontFamily === '' ? tr('settingsFontCustom') : fontFamily) : (fontFamily === '' ? tr('settingsFontSystem') : fontFamily)),
+                  h('span', { key: 'c', className: 'iw-settings-select-caret' }),
+                ]),
+              ]),
+
+              fontStatus.state === 'loading'
+                ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloading', { name: fontStatus.name }))
+                : fontStatus.state === 'failed'
+                  ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloadFailed', { name: fontStatus.name }))
+                  : fontFamily !== '' && !familyInstalled
+                    ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontNotInstalled', { name: fontFamily }))
+                    : null,
+              customMode ? h('div', { key: 'custom', className: 'iw-font-family' }, [
+                h('span', { key: 'l', className: 'iw-font-family-label' }, ''),
+                h('input', {
+                  key: 'i',
+                  className: 'iw-settings-input',
+                  type: 'text',
+                  spellCheck: false,
+                  placeholder: tr('settingsFontCustomPlaceholder'),
+                  value: fontFamily,
+                  onChange: (event) => store.setCodeFontFamily(event.target.value),
+                }),
+              ]) : null,
+              stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next), { min: 10 }),
+              stepper('line', tr('settingsCodeLineHeight'), lineHeight, (next) => store.setCodeLineHeight(next), {
+                step: 0.1,
+                fallback: IDE_CODE_LINE_HEIGHT_DEFAULT,
+                format: (value) => Number(value).toFixed(1),
+              }),
+              stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next), { fallback: 14.5 }),
+            ]),
+            h(IdeFontPreview, { key: 'preview', tr, size: codeSize, lineHeight, family: fontFamily }),
           ])
           : null,
         h('div', { key: 'maven', className: 'iw-settings-maven' }, [
@@ -420,6 +693,7 @@ function IdeWorkspaceSettingsSection(props) {
         // Dependency sources come from a Maven repository; the Host detects the
         // usual places, and this field covers repositories kept anywhere else.
     ]),
+    fontMenuNode,
   ])
 }
 

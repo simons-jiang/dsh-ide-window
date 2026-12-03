@@ -726,6 +726,69 @@ function sourceFunction(name, file = undefined) {
   check(globs(['java']).every((part) => !part.includes('!')), 'the scoping can only narrow, never negate', JSON.stringify(globs(['java'])))
 }
 
+// ---- 字体与行高 -----------------------------------------------------------
+{
+  const source = [
+    grabSource('IDE_CODE_LINE_HEIGHT_DEFAULT', '10-core.js'),
+    grabSource('IDE_CODE_LINE_HEIGHT_MIN', '10-core.js'),
+    grabSource('IDE_CODE_LINE_HEIGHT_MAX', '10-core.js'),
+    sourceFunction('ideCodeLineHeightPx', '10-core.js'),
+  ].join('\n')
+  const font = new Function(`${source}\nreturn { ideCodeLineHeightPx }`)()
+  check(font.ideCodeLineHeightPx(12.5, 1.6) === 20, 'the default size and line height make a 20px row')
+  check(font.ideCodeLineHeightPx(14, 1.2) === 17, 'a compact line height rounds to whole pixels')
+  check(font.ideCodeLineHeightPx(12.5, 99) === 38, 'a line height above the range is clamped to 3x')
+  check(font.ideCodeLineHeightPx(12.5, 0.1) === 13, 'a line height below the range is clamped to 1x')
+  check(font.ideCodeLineHeightPx(undefined, undefined) === 20, 'missing values fall back to the defaults')
+  const stackSource = [
+    grabSource('IDE_FONT_STACK_FALLBACK', '10-core.js'),
+    sourceFunction('ideFontStack', '10-core.js'),
+  ].join('\n')
+  const stack = new Function(`${stackSource}\nreturn { ideFontStack }`)()
+  check(stack.ideFontStack('').includes('ui-monospace'), 'an empty family uses the system monospace stack')
+  check(stack.ideFontStack('  ').includes('ui-monospace'), 'a blank family uses the system monospace stack')
+  check(stack.ideFontStack('JetBrains Mono').startsWith('"JetBrains Mono", '), 'a chosen family is quoted and put first')
+  check(!stack.ideFontStack('Bad"; color: red').includes(';'), 'css metacharacters are stripped from a family name')
+  const familiesSource = grabSource('IDE_FONT_FAMILIES', '59-gesture-settings.js')
+  const families = new Function(`${familiesSource}\nreturn IDE_FONT_FAMILIES`)()
+  const familyNames = families.map((item) => item.name)
+  check(new Set(familyNames).size === familyNames.length, 'font names are unique')
+  check(families.every((item) => item.name !== ''), 'every font entry has a name')
+  check(families.every((item) => item.url === '' || (item.url.startsWith('https://cdn.jsdelivr.net/') && item.url.endsWith('.woff2'))),
+    'downloadable fonts point at a woff2 on the CDN', JSON.stringify(families.filter((item) => item.url !== '').map((item) => item.name)))
+  check(stack.ideFontStack('Bad"; color: red').startsWith('"Bad color: red", '), 'a family with a quote is cleaned before quoting')
+}
+
+// ---- 弹窗拖动 -------------------------------------------------------------
+{
+  const source = [
+    grabSource('IDE_DRAG_DIALOGS', '15-drag.js'),
+    grabSource('IDE_DRAG_HANDLES', '15-drag.js'),
+    sourceFunction('ideDragTarget', '15-drag.js'),
+  ].join('\n')
+  const drag = new Function(`${source}\nreturn { ideDragTarget, handles: IDE_DRAG_HANDLES, dialogs: IDE_DRAG_DIALOGS, buttonSelector: 'button, input, textarea, select, a, .iw-palette-row' }`)()
+  const node = (options) => ({
+    insideHandle: options.handle === true,
+    insideDialog: options.dialog !== false,
+    button: options.button === true,
+    closest(selector) {
+      if (selector === drag.handles) return this.insideHandle ? this : null
+      if (selector === drag.dialogs) return this.insideDialog ? this : null
+      if (selector === drag.buttonSelector) return this.button ? this : null
+      return null
+    },
+  })
+  const head = node({ handle: true })
+  check(drag.ideDragTarget({ target: head })?.handle === head, 'the popup header is a drag handle')
+  check(drag.ideDragTarget({ target: node({ handle: true, button: true }) }) === undefined,
+    'a button inside the header is not a drag handle')
+  check(drag.ideDragTarget({ target: node({ handle: false }) }) === undefined,
+    'a click outside a drag handle is ignored')
+  check(drag.ideDragTarget({ target: head })?.dialog === head,
+    'the enclosing dialog is resolved from the handle')
+  check(drag.ideDragTarget({ target: null }) === undefined, 'a null target is ignored')
+}
+
 // ---- the palette's 「类」 and 「符号」 sources ----------------------------------
 {
   const source = [
@@ -734,6 +797,18 @@ function sourceFunction(name, file = undefined) {
     sourceFunction('ideIsCodePath', '70-palette.js'),
     sourceFunction('ideFqnOf', '70-palette.js'),
     sourceFunction('ideCodeReferenceOf', '70-palette.js'),
+    grabSource('IDE_API_MAPPINGS', '70-palette.js'),
+    sourceFunction('ideApiAnnotationName', '70-palette.js'),
+    sourceFunction('ideAnnotationTextAt', '70-palette.js'),
+    sourceFunction('ideApiAnnotationAt', '70-palette.js'),
+    sourceFunction('ideApiFeignAt', '70-palette.js'),
+    sourceFunction('ideApiPathsOf', '70-palette.js'),
+    sourceFunction('ideApiVerbOf', '70-palette.js'),
+    sourceFunction('ideApiMethodAfter', '70-palette.js'),
+    sourceFunction('ideApiJoinPath', '70-palette.js'),
+    sourceFunction('ideApiEndpointsOf', '70-palette.js'),
+    sourceFunction('ideApiMatches', '70-palette.js'),
+    sourceFunction('ideApiRank', '70-palette.js'),
     sourceFunction('ideClassName', '70-palette.js'),
     sourceFunction('ideSymbolPattern', '70-palette.js'),
     sourceFunction('ideSymbolOfLine', '70-palette.js'),
@@ -750,6 +825,7 @@ function sourceFunction(name, file = undefined) {
   const palette = new Function(`${source}\nreturn {
     ideIsCodePath, ideFqnOf, ideCodeReferenceOf, ideClassName, ideSymbolPattern, ideSymbolOfLine,
     ideMatchRank, ideFileRank, ideSymbolRank, ideActionRank, idePaletteEntries,
+    ideApiEndpointsOf, ideApiMatches, ideApiRank,
   }`)()
 
   check(palette.ideIsCodePath('src/A.java') === true, 'a Java file is code', String(palette.ideIsCodePath('src/A.java')))
@@ -764,6 +840,84 @@ function sourceFunction(name, file = undefined) {
   check(palette.ideFqnOf('src/test/java/com/x/OrderServiceTest.java') === 'com.x.OrderServiceTest',
     'a test source root is recognised too', palette.ideFqnOf('src/test/java/com/x/OrderServiceTest.java'))
   check(palette.ideFqnOf('pkg/a/B.java') === 'pkg.a.B', 'a path without a source root keeps its shape', palette.ideFqnOf('pkg/a/B.java'))
+
+  // API 视图：Spring 的类级前缀 + 方法注解，多行注解与数组路径也要认。
+  const controllerLines = [
+    '@RestController',
+    '@RequestMapping("/web/v1/after-sale")',
+    'public class AfterSaleController {',
+    '    @PostMapping("/page")',
+    '    public DataResponse page(@RequestBody Req req) {',
+    '        return null;',
+    '    }',
+    '    @GetMapping({"/detail", "list"})',
+    '    public DataResponse detail() {',
+    '        return null;',
+    '    }',
+    '    @PutMapping(',
+    '        "/multi"',
+    '    )',
+    '    public DataResponse multi() {',
+    '        return null;',
+    '    }',
+    '    @RequestMapping(value = "/x", method = RequestMethod.PUT)',
+    '    public DataResponse x() {',
+    '        return null;',
+    '    }',
+    '}',
+  ]
+  const endpoints = palette.ideApiEndpointsOf(controllerLines)
+  check(endpoints.length === 5, 'five endpoints are parsed', JSON.stringify(endpoints))
+  check(endpoints.some((item) => item.verb === 'POST' && item.path === '/web/v1/after-sale/page' && item.name === 'page'),
+    'a class prefix and a method path are joined', JSON.stringify(endpoints[0]))
+  check(endpoints.some((item) => item.verb === 'GET' && item.path === '/web/v1/after-sale/detail'),
+    'an array path is expanded')
+  check(endpoints.some((item) => item.verb === 'GET' && item.path === '/web/v1/after-sale/list'),
+    'a relative array entry is joined with a slash')
+  check(endpoints.some((item) => item.verb === 'PUT' && item.path === '/web/v1/after-sale/multi'),
+    'a wrapped annotation is read to its closing paren')
+  check(endpoints.some((item) => item.verb === 'PUT' && item.path === '/web/v1/after-sale/x'),
+    'RequestMapping reads its RequestMethod verb')
+  check(palette.ideApiMatches({ verb: 'POST', path: '/web/v1/after-sale/page', name: 'page' }, '/after-sale/page'),
+    'a path fragment matches an endpoint')
+  check(!palette.ideApiMatches({ verb: 'POST', path: '/web/v1/after-sale/page', name: 'page' }, '/nowhere'),
+    'an absent fragment does not match')
+  check(palette.ideApiRank({ verb: 'GET', path: '/a/page', name: 'page' }, '/a/page')
+    > palette.ideApiRank({ verb: 'GET', path: '/a/page', name: 'page' }, 'page'),
+    'an exact path outranks a name match')
+
+  // Feign：`@FeignClient(path = ...)` 是整组的公共前缀，`name` 是服务名不是路径。
+  const feignLines = [
+    '@FeignClient(name = "bluewhale-order-service",',
+    '        contextId = "bluewhalePaymentClient",',
+    '        path = "/bluewhale-order/inner/v1/payment",',
+    '        configuration = OpenFeignUserContentConfig.class)',
+    'public interface PaymentClient {',
+    '    @PostMapping("/yeepay/aggpay/order")',
+    '    DataResponse<YeepayAggpayOrderCreateResp> createYeepayOrder(',
+    '            @RequestBody @Valid YeepayAggpayOrderCreateReq req);',
+    '}',
+  ]
+  const feignEndpoints = palette.ideApiEndpointsOf(feignLines)
+  check(feignEndpoints.length === 1, 'a Feign interface yields one endpoint', JSON.stringify(feignEndpoints))
+  check(feignEndpoints[0]?.path === '/bluewhale-order/inner/v1/payment/yeepay/aggpay/order',
+    'the FeignClient path is used as the prefix', feignEndpoints[0]?.path)
+  check(feignEndpoints[0]?.feign === true, 'a Feign endpoint is marked as such')
+  check(feignEndpoints[0]?.client === 'bluewhale-order-service', 'the Feign service name is recorded')
+  check(feignEndpoints[0]?.verb === 'POST', 'a Feign method keeps its HTTP verb')
+
+  // Feign + 类级 @RequestMapping：两层前缀叠加。
+  const feignWithMapping = palette.ideApiEndpointsOf([
+    '@FeignClient(name = "svc")',
+    '@RequestMapping("/v1")',
+    'public interface X {',
+    '    @GetMapping("/y")',
+    '    Resp y();',
+    '}',
+  ])
+  check(feignWithMapping.length === 1 && feignWithMapping[0].path === '/v1/y',
+    'a class-level RequestMapping stacks on the Feign path', JSON.stringify(feignWithMapping))
+  check(feignWithMapping[0]?.feign === true, 'the stacked endpoint is still a Feign call')
   // IDEA 的「复制引用」：com.x.Y / com.x.Y#member，只对源码文件有意义。
   check(palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', '') === 'com.x.Order',
     'a source file reference is its FQN', palette.ideCodeReferenceOf('m/src/main/java/com/x/Order.java', ''))

@@ -40,6 +40,8 @@ check(lspInstall.length > 1000 && lspRemove.length > 600, 'both language-server 
   `${lspInstall.length} / ${lspRemove.length} bytes`)
 check(bundle.includes('# 给 AI：在 DSH 里安装'), 'the bundle carries the language-server install guide')
 check(bundle.includes('# 给 AI：从 DSH 卸载'), 'the bundle carries the language-server remove guide')
+check(bundle.includes('--iw-font-mono') && bundle.includes('.iw-font-preview-code'),
+  'the inlined font stylesheet (src/client/font.css) is in the bundle')
 for (const [needle, label] of [
   ['cordis.patch.yml', 'install: writes the patch file'],
   ['extensionToLanguage', 'install: shows the extension mapping'],

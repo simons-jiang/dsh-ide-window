@@ -20,12 +20,15 @@
  */
 
 /** Palette categories, in tab order. The merged view is the default. */
-const IDE_PALETTE_CATEGORIES = ['all', 'class', 'symbol', 'files', 'text', 'actions']
+const IDE_PALETTE_CATEGORIES = ['all', 'class', 'api', 'symbol', 'files', 'text', 'actions']
 
 /** Largest number of rows each source contributes. */
 const IDE_PALETTE_FILES = 40
 const IDE_PALETTE_SYMBOL = 60
 const IDE_PALETTE_TEXT = 60
+/** API 视图最多读几个 controller 文件（每个文件解析一次）。 */
+const IDE_PALETTE_API_FILES = 60
+const IDE_PALETTE_API = 60
 
 /**
  * 组词刚结束多久内的回车仍算输入法的（毫秒）。
@@ -280,6 +283,199 @@ function ideSymbolOfLine(line, query) {
   return { name, kind: 'field' }
 }
 
+/** Spring 的映射注解 → HTTP 动词；`RequestMapping` 的动词从 `method=` 里读。 */
+const IDE_API_MAPPINGS = [
+  ['GetMapping', 'GET'],
+  ['PostMapping', 'POST'],
+  ['PutMapping', 'PUT'],
+  ['DeleteMapping', 'DELETE'],
+  ['PatchMapping', 'PATCH'],
+  ['RequestMapping', ''],
+]
+
+/** 一行是不是映射注解的开头；是就返回注解名。 */
+function ideApiAnnotationName(line) {
+  const trimmed = String(line ?? '').trim()
+  const found = /^@(Get|Post|Put|Delete|Patch|Request)Mapping\b/.exec(trimmed)
+  return found === null ? undefined : `${found[1]}Mapping`
+}
+
+/**
+ * 从注解开始往下拼到括号配平（Spring 的注解常常换行写）。
+ *
+ * @returns `{ name, text, span }` 或 undefined。
+ */
+/** 从 `index` 行开始拼一个注解（括号没配平就续行，最多 6 行）；不是该注解返回 undefined。 */
+function ideAnnotationTextAt(lines, index, name) {
+  const list = Array.isArray(lines) ? lines : []
+  const trimmed = String(list[index] ?? '').trim()
+  if (!new RegExp(`^@${name}\\b`).test(trimmed)) return undefined
+  let text = ''
+  let span = 1
+  for (let offset = 0; offset < 6 && index + offset < list.length; offset += 1) {
+    const part = String(list[index + offset] ?? '').trim()
+    text = offset === 0 ? part : `${text} ${part}`
+    span = offset + 1
+    let balance = 0
+    for (const char of text) {
+      if (char === '(') balance += 1
+      else if (char === ')') balance -= 1
+    }
+    // 没有括号的注解（`@GetMapping` 单独一行）到这一行就结束。
+    if (!text.includes('(') || balance <= 0) break
+  }
+  return { text, span }
+}
+
+function ideApiAnnotationAt(lines, index) {
+  const list = Array.isArray(lines) ? lines : []
+  const name = ideApiAnnotationName(list[index])
+  if (name === undefined) return undefined
+  const found = ideAnnotationTextAt(list, index, name)
+  return found === undefined ? undefined : { name, text: found.text, span: found.span }
+}
+
+/** Feign 客户端注解：它的 `path` 是整组接口的公共前缀。 */
+function ideApiFeignAt(lines, index) {
+  return ideAnnotationTextAt(lines, index, 'FeignClient')
+}
+
+/** 注解里的路径字面量；`produces = "application/json"` 这类值不算路径。 */
+function ideApiPathsOf(text) {
+  const found = []
+  const regex = /["']([^"']*)["']/g
+  let match
+  while ((match = regex.exec(String(text ?? ''))) !== null) {
+    const value = match[1]
+    // `produces = "application/json"` / `consumes = "text/plain"` 是媒体类型，
+    // 不是路径；路径可以以 `/` 开头，也可以是相对的（`"list"`）。
+    if (value === '' || /\s/.test(value) || /^[\w.+-]+\/[\w.+-]+$/.test(value)) continue
+    found.push(value)
+  }
+  return found
+}
+
+/** 注解对应的动词；`@RequestMapping` 读 `method = RequestMethod.X`，没有就是 ANY。 */
+function ideApiVerbOf(name, text) {
+  const known = IDE_API_MAPPINGS.find((pair) => pair[0] === name)
+  if (known === undefined) return undefined
+  if (known[1] !== '') return known[1]
+  const found = /method\s*=\s*(?:RequestMethod\.)?([A-Z]+)/.exec(String(text ?? ''))
+  return found === null ? '' : found[1]
+}
+
+/** 从注解后面找方法声明（跳过其他注解、注释与空行）。 */
+function ideApiMethodAfter(lines, index) {
+  const list = Array.isArray(lines) ? lines : []
+  for (let offset = 0; offset < 6 && index + offset < list.length; offset += 1) {
+    const line = String(list[index + offset] ?? '')
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('@') || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) continue
+    const found = /([A-Za-z_$][\w$]*)\s*\(/.exec(line)
+    if (found === null) continue
+    const name = found[1]
+    if (['if', 'for', 'while', 'switch', 'return', 'new', 'catch'].includes(name)) continue
+    return { name, line: index + offset + 1 }
+  }
+  return undefined
+}
+
+/** 拼接类级前缀与方法级路径，保证单个前缀斜杠。 */
+function ideApiJoinPath(base, sub) {
+  const join = (value) => String(value ?? '').trim().replace(/\/{2,}/g, '/')
+  const left = join(base).replace(/\/+$/, '')
+  const right = join(sub)
+  if (left === '' && right === '') return '/'
+  if (left === '') return right.startsWith('/') ? right : `/${right}`
+  if (right === '') return left
+  return `${left}${right.startsWith('/') ? '' : '/'}${right}`
+}
+
+/**
+ * 一份 Java 文件里的接口端点：类上的 `@RequestMapping` + 方法上的映射注解。
+ *
+ * 返回 `{ verb, path, name, line, methodLine }`；`line` 是注解行，`methodLine`
+ * 是方法声明行（跳转落在这里）。
+ */
+function ideApiEndpointsOf(lines) {
+  const list = Array.isArray(lines) ? lines : []
+  const endpoints = []
+  const classIndex = list.findIndex((line) => {
+    const trimmed = String(line ?? '').trim()
+    if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return false
+    return /\b(?:class|interface|enum|record)\s+[A-Za-z_$]/.test(line)
+  })
+  let base = ''
+  let feign = false
+  let client = ''
+  for (let index = 0; index < (classIndex < 0 ? 0 : classIndex); index += 1) {
+    const mapping = ideApiAnnotationAt(list, index)
+    if (mapping !== undefined && mapping.name === 'RequestMapping') {
+      const paths = ideApiPathsOf(mapping.text)
+      if (paths.length > 0) base = paths[0]
+      index += mapping.span - 1
+      continue
+    }
+    const feignAt = ideApiFeignAt(list, index)
+    if (feignAt === undefined) continue
+    // Feign 客户端的 `path` 与类级 `@RequestMapping` 会叠加在前缀上；
+    // `name`/`value` 只是服务名，不是路径。
+    feign = true
+    const nameMatch = /(?:name|value)\s*=\s*"([^"]+)"/.exec(feignAt.text)
+    client = nameMatch === null ? '' : nameMatch[1]
+    const pathMatch = /path\s*=\s*"([^"]*)"/.exec(feignAt.text)
+    if (pathMatch !== null && pathMatch[1] !== '') base = ideApiJoinPath(pathMatch[1], base)
+    index += feignAt.span - 1
+  }
+  for (let index = classIndex < 0 ? 0 : classIndex; index < list.length; index += 1) {
+    const annotation = ideApiAnnotationAt(list, index)
+    if (annotation === undefined) continue
+    const verb = ideApiVerbOf(annotation.name, annotation.text)
+    index += annotation.span - 1
+    if (verb === undefined) continue
+    const method = ideApiMethodAfter(list, index + 1)
+    if (method === undefined) continue
+    const paths = ideApiPathsOf(annotation.text)
+    const candidates = paths.length > 0 ? paths : ['']
+    for (const candidate of candidates) {
+      endpoints.push({
+        verb: verb === '' ? 'ANY' : verb,
+        path: ideApiJoinPath(base, candidate),
+        name: method.name,
+        line: index - annotation.span + 2,
+        methodLine: method.line,
+        feign,
+        client,
+      })
+    }
+  }
+  return endpoints
+}
+
+/** 查询命中某个端点：路径、方法名或 `动词 路径` 里包含查询词。 */
+function ideApiMatches(endpoint, query) {
+  const needle = String(query ?? '').trim().toLowerCase()
+  if (needle === '') return true
+  const path = String(endpoint?.path ?? '').toLowerCase()
+  const name = String(endpoint?.name ?? '').toLowerCase()
+  return path.includes(needle) || name.includes(needle) || `${String(endpoint?.verb ?? '').toLowerCase()} ${path}`.includes(needle)
+}
+
+/** 接口端点的匹配度：路径完全相等 > 后缀 > 前缀 > 包含 > 方法名。 */
+function ideApiRank(endpoint, query) {
+  const needle = String(query ?? '').trim().toLowerCase()
+  if (needle === '') return 0
+  const path = String(endpoint?.path ?? '').toLowerCase()
+  const name = String(endpoint?.name ?? '').toLowerCase()
+  if (path === needle) return 100
+  if (path.endsWith(needle)) return 90
+  if (path.startsWith(needle)) return 85
+  if (path.includes(needle)) return 70
+  if (name.startsWith(needle)) return 50
+  if (name.includes(needle)) return 40
+  return 0
+}
+
 /**
  * Turn one typed expression into the file queries that can actually match.
  *
@@ -439,7 +635,7 @@ function ideRankRows(rows, rankOf) {
  * the symbol results already list — 「所有」 must never be narrower than 「文本」.
  * The dedicated tabs still list everything their own way.
  */
-function idePaletteEntries({ category, classes, symbols, files, text, actions, query = '' }) {
+function idePaletteEntries({ category, classes, api = [], symbols, files, text, actions, query = '' }) {
   const needle = String(query).trim()
   const merged = category === 'all'
   const entries = []
@@ -449,11 +645,24 @@ function idePaletteEntries({ category, classes, symbols, files, text, actions, q
       entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path, line: item.line })
     }
   }
+  if (merged || category === 'api') {
+    for (const item of ideRankRows(api, (row) => ideApiRank(row, needle))) {
+      entries.push({
+        key: `i:${item.file}:${item.methodLine}:${item.path}`,
+        kind: 'api',
+        label: `${item.verb} ${item.path}`,
+        detail: `${ideClassName(item.file)}#${item.name}${item.feign === true ? ' · Feign' : ''}`,
+        path: item.file,
+        line: item.methodLine,
+      })
+    }
+  }
   if (merged || category === 'symbol') {
     for (const item of ideRankRows(symbols, (row) => ideSymbolRank(row, needle))) {
       entries.push({
         key: `s:${item.path}:${item.line}`,
         kind: 'symbol',
+        symbolKind: item.kind,
         label: item.name,
         detail: item.fqn,
         path: item.path,
@@ -567,6 +776,7 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState([])
   const [classes, setClasses] = useState([])
+  const [api, setApi] = useState([])
   const [symbols, setSymbols] = useState([])
   const [text, setText] = useState([])
   // 搜索失败要看得见：Windows 上曾经因为拿不到 ripgrep，弹窗只显示「没有匹配项」，
@@ -603,6 +813,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     if (needle === '') {
       setFiles([])
       setClasses([])
+      setApi([])
       setSymbols([])
       setText([])
       setBusy(false)
@@ -614,6 +825,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     // the text that is in the box right now.
     setFiles([])
     setClasses([])
+    setApi([])
     setSymbols([])
     setText([])
     setSearchError('')
@@ -621,6 +833,7 @@ function IdePalette({ store, tr, actions, onClose }) {
       const root = store.getState().rootPath
       const wantsFiles = category === 'all' || category === 'files'
       const wantsClasses = category === 'all' || category === 'class'
+      const wantsApi = category === 'all' || category === 'api'
       const wantsSymbols = category === 'all' || category === 'symbol'
       const wantsText = category === 'all' || category === 'text'
       if (wantsFiles || wantsClasses) {
@@ -662,6 +875,33 @@ function IdePalette({ store, tr, actions, onClose }) {
             name: ideClassName(match.path),
             fqn: match.member === undefined ? ideFqnOf(match.path) : `${ideFqnOf(match.path)}#${match.member}`,
           })))
+      }
+      if (wantsApi && root !== '') {
+        const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', { extensions: ['java'], caseSensitive: true })
+        if (cancelled) return
+        const paths = []
+        const seenPaths = new Set()
+        if (found.ok === true) {
+          for (const match of found.matches) {
+            if (seenPaths.has(match.path)) continue
+            seenPaths.add(match.path)
+            paths.push(match.path)
+            if (paths.length >= IDE_PALETTE_API_FILES) break
+          }
+        }
+        const collected = []
+        for (const filePath of paths) {
+          const lines = await store.readLines(filePath)
+          if (cancelled) return
+          if (!Array.isArray(lines)) continue
+          for (const endpoint of ideApiEndpointsOf(lines)) {
+            if (!ideApiMatches(endpoint, needle)) continue
+            collected.push({ ...endpoint, file: filePath })
+            if (collected.length >= IDE_PALETTE_API) break
+          }
+          if (collected.length >= IDE_PALETTE_API) break
+        }
+        setApi(collected)
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
@@ -744,8 +984,8 @@ function IdePalette({ store, tr, actions, onClose }) {
     [actions, needle, tr],
   )
   const entries = useMemo(
-    () => idePaletteEntries({ category, classes, symbols, files, text, actions: visibleActions, query }),
-    [category, classes, symbols, files, text, visibleActions, query],
+    () => idePaletteEntries({ category, classes, api, symbols, files, text, actions: visibleActions, query }),
+    [category, classes, api, symbols, files, text, visibleActions, query],
   )
   const active = entries.length === 0 ? 0 : Math.min(cursor, entries.length - 1)
 
@@ -763,6 +1003,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     onMouseDown: onClose,
   }, [
     h('div', { key: 'box', className: 'iw-palette', onMouseDown: (event) => event.stopPropagation() }, [
+      h('div', { key: 'drag', className: 'iw-palette-handle', title: tr('paletteDragHint') }),
       h('input', {
         key: 'input',
         ref: inputRef,
@@ -839,7 +1080,7 @@ function IdePalette({ store, tr, actions, onClose }) {
               onMouseEnter: () => setCursor(index),
               onClick: () => runEntry(entry),
             }, [
-              h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.kind}`)),
+              h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.symbolKind ?? entry.kind}`)),
               h('span', { key: 'l', className: 'iw-palette-label' }, entry.label),
               entry.detail === '' ? null : h('span', { key: 'd', className: 'iw-palette-detail' }, entry.detail),
             ])),

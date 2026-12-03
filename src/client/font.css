@@ -1,0 +1,54 @@
+/*
+ * 代码工作区的字体样式：代码区、文件树、设置里的预览。
+ *
+ * 以后调字体（字族栈、字号、行高、缩进）只改这个文件；`00-css.js` 只管布局
+ * 与配色。字号 / 行高由 store 的偏好算成 CSS 变量，在 `.iw-root` 上设置：
+ *   --iw-code-font-size / --iw-code-line-height / --iw-tree-font-size
+ *
+ * 这个文件由 `build.mjs` 内联成 `IDE_FONT_CSS`，拼进客户端的样式表；它不参与
+ * 片段拼接，所以加进来不需要动任何 JavaScript 片段。
+ */
+.iw-root {
+  --iw-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+.iw-code {
+  font-family: var(--iw-font-mono);
+  font-size: var(--iw-code-font-size, 12.5px);
+  line-height: var(--iw-code-line-height, 20px);
+  tab-size: 4;
+}
+.iw-row {
+  font-size: var(--iw-tree-font-size, 14.5px);
+}
+
+/* 设置里的预览：和编辑器共用字族 / 字号 / 行高，调一下就能看到效果。 */
+.iw-font-settings {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.iw-font-settings-controls {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.iw-font-preview {
+  flex: 0 0 auto;
+  width: 220px;
+  max-height: 168px;
+  overflow: hidden;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: var(--dsw-radius-md, 8px);
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-font-preview-head {
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, inherit);
+}
+.iw-font-preview-code {
+  font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace);
+  white-space: pre;
+  overflow: hidden;
+}

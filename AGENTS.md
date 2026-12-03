@@ -56,7 +56,8 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | `05-shortcut-registry.js` | **所有快捷键的唯一登记处** `IDE_SHORTCUTS` |
 | `06-platform.js` | **客户端平台层**：`toPosix/toNative`、`isAbsolutePath`、手势选项与按键文案（`apply()` 里按 `ctx.shortcuts.platform` 换实例） |
 | `07-log.js` | **客户端日志**：100 条环形缓冲 `ideLogRecord/ideLogSnapshot`，供「复制诊断信息」上报 |
-| `10-core.js` | store（`useSyncExternalStore` 订阅）、偏好持久化、标签页/历史/视图状态 |
+| `10-core.js` | store（`useSyncExternalStore` 订阅）、偏好持久化、标签页/历史/视图状态、字体行高换算 `ideCodeLineHeightPx` |
+| `15-drag.js` | **弹窗拖动**：全局监听 `.iw-pop-head` / `.iw-palette-handle` / `.iw-setup-title`，`transform` 移动 + 视口夹取 |
 | `12-theme.js` | **配色主题**：注册表（29 套）、`<link id="iw-theme-link">` 切换、状态栏切换器；主题同时提供 9 个语法色变量（含形参色 `--iw-syn-param`）与 10 个括号层级色 `--iw-br-0..9`；对外发布主题（见 3.6） |
 | `20-tree.js` | 文件树（展开、筛选、拖宽、`⌘P` 定位） |
 | `30-code.js` | 代码视图（行渲染、符号点击、跳转、右键菜单挂载） |
@@ -71,6 +72,7 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 | `70-palette.js` | Search Everywhere（所有/类/符号/文件/文本/操作，默认所有） |
 | `72-screenshot.js` | **截图编辑器**：宿主按设备像素抓屏 → 铺满窗口显示 → 拖框选区（无预设）→ 选框下方浮动条（矩形/文字/撤销 | 截图/截图并跳转会话）→ 裁切导出（原始像素、≤1 MB）；含 macOS 授权引导 |
 | `90-apply.js` | 全部注册（槽位、快捷键、命令、设置项）+ `enter()/openPanel()` |
+| `font.css` | **字体专用样式**（代码区 / 文件树 / 设置预览）：由 `build.mjs` 内联成 `IDE_FONT_CSS` 拼进样式表，不参与片段拼接；改字体只改这里 |
 
 ### 3.1.1 语法着色（`ideTokenize`）
 
@@ -110,7 +112,9 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 - `tools/gen-material-themes.mjs <源目录>`：Material 的 json+xml → 主题
 - `tools/gen-vscode-themes.mjs <源目录>`：VS Code 主题 json（JSONC，可能需要去注释）→ 主题
 
-源文件**不入库**（上百 KB×20+），生成脚本头部写着仓库路径；新增主题 = 往 `SCHEMES/THEMES` 表里加一行 + 重新生成 + 在 `themes/index.json`、`IDE_THEMES`、`locale/{zh,en}.json`（`theme_<id 下划线>`）各加一条 + 改 `test/theme.mjs` 的三个计数。**仍未收录**：Prism Dark、Omni、Islands Dark——Material 只做了移植，仓库里没有它们的配色源。
+源文件**不入库**（上百 KB×20+），生成脚本头部写着仓库路径；新增主题 = 往 `SCHEMES/THEMES` 表里加一行 + 重新生成 + 在 `themes/index.json`、`IDE_THEMES`、`locale/{zh,en}.json`（`theme_<id 下划线>`）各加一条 + 改 `test/theme.mjs` 的三个计数。
+
+**主题切换器（`IdeThemeSwitcher`）每个主题前面有一个 15px 圆点，颜色就是该主题的 `accent`**（`IDE_THEMES` 里的字段，取主题文件的主色；主色本身太暗的主题如 Horizon / Noctis / Shades of Purple 用它的 function 色）。圆点用 inline `background` 上色，**不要**再回到「每个主题一条 `.iw-theme-dot--xxx` 背景规则」，那样只有底色、看起来非黑即白（用户实测反馈）；行高 30px、字号 13px、选中行给圆点加一圈品牌色描边。`test/theme.mjs` 会断言每个主题都登记了合法的 `#rrggbb`。**仍未收录**：Prism Dark、Omni、Islands Dark——Material 只做了移植，仓库里没有它们的配色源。
 
 **主题变量（9 个语法色）**：`--iw-syn-keyword / string / number / comment / annotation / type / function / punct / param`，外加 10 个括号色 `--iw-br-0..9`。旧版本的 `--iw-syn-field` 已随路线 1 回滚删除。
 
@@ -269,6 +273,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，横幅/提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
 - **用法计数口径**：服务器按「出现次数」返回（`X x = new X()` 一行两处），弹层列表按行合并（`ideLocationKey` = `path:line`），标题和弹层头部显示的是**出现次数**（`引用 (23)`），行尾对同一行多处标 `×2`。`ideUsageRows()` 负责合并与计数，`ideWithSnippets()` 必须把 `uses` 带过去；声明行本身不计入用法（被点的那一行跳过）。类型/字段场景标题用「引用」（`tabUsages`），方法场景仍是「调用方」（`tabCallers`）。
 - **用法弹层可缩放、可 Esc、片段高亮**：右下角拖拽调整大小（默认 500×340，范围 360–1200 × 180–900），松手存偏好 `usageWidth`/`usageHeight`，下次打开沿用；Esc 关闭（弹层 `onKeyDown` + window 捕获双保险，`stopPropagation` 防止下层再处理）；行内代码片段走 `ideUsageSnippet()` 按 `ideLangOf(path)` 分词渲染 `.iw-*` 颜色类——不要再直接渲染纯文本，否则关键字没有高亮。
+- **被查的符号在片段里加粗高亮**：`ideUsageSnippet(text, path, needle)` 按整词（`\b`）把 `needle`（弹层的 `popup.name`）切成 `.iw-usage-hit`，**加粗 700 + 正文主色（`--dsw-alias-label-primary`）**；命中片段保留原语法色类（`iw-usage-hit iw-fn`）以便其他样式生效。**不要铺背景色/描边**——用户明确说色块看着脏；弹层、用法树（调用链）两条路都传 `needle`，所以平铺列表与树都强调。
 - **调用方列表里不能出现声明行**：`findReferences` 会把声明一起返回（接口自己的签名行、另一个类的 override 签名行），契约合并（点实现方法时顺带问接口）会把它们混进 references；生成调用方前用 `ideReferenceIsDeclaration` 按行判断并剔除（形状同 `类型 名字(`），否则弹出层会出现「接口 selectPage 是实现的调用方」这种明显错误的行
 - **用量兜底（LSP 无结果时）**：调用方只认同名**调用**（排除声明行）、非静态方法只认 `接收者.名字(` 且接收者的**声明类型**必须是本类/本接口（大写类名当接收者的静态/工具类调用 `OrderConverter.toDifferenceResp(…)` 也算本类）（`ideContractNames` 把实现类与其接口都算作 owner，所以实现方法也能找到持有接口的调用方），Java 文件限定；实现方按 `implements 接口` 找类，再在类里找该方法的声明。分节标题都带「（文本匹配）」，不冒充语义结果；三条查询全部失败时提示 `lspFailed`，不再谎报「没有已知调用点」
   - **同文件的裸调用也算**（`advance(id)` 这种）：私有方法只有本文件能调，别处同名裸调用是本类自己的方法；重载靠**实参个数 vs 形参个数**区分（`ideParenIndex` / `ideArityAt`），读不准就保留。语义查询偶尔回空（项目模型未就绪）时，这条兜底能直接把调用方补出来
@@ -297,6 +302,31 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 复制引用的尾部 `#L<行> <符号>` 来自 `state.lastSymbol`——每一次符号手势（双击/⌘+单击/⌥+单击）和符号右键都会写它，所以快捷键与右键菜单产出**同一条引用**；符号属于别的文件时只给文件路径，不瞎带行号（`ideReferenceSuffix` 是纯函数，有用例）
   - 打开表走 `ideDataWindowOpenEntity`，与文件树菜单同一个实现：`@TableName` 解析、数据窗口未安装/无表名等提示都一致；jar 源码标签页给「依赖源码不是工作区文件」的提示
 - **复制引用回对话**：**只有悬浮卡真正展开时**才插进卡片草稿（`floatCollapsed === false`）；收起成小球或不可见时一律回对话、把引用追加到**当前对话框**的草稿末尾（已有文本/附件不动，插的是真芯片）：输入框是 Lexical，`@` 从菜单选候选才变芯片，所以按人打字顺序逐段输入（Tab 进目录、末段回车），每步核对候选；对不上就退化成纯文本 `@相对路径`，绝不选错文件
+
+### 4.1.1 弹窗拖动
+
+`src/client/15-drag.js`：**所有浮层对话都能拖标题栏挪位置**（Usage 弹层、调用链、差异/历史/分支选择器、Search Everywhere、LSP 安装引导弹窗）。
+
+- 抓手是标题栏：`.iw-pop-head`（弹层）、`.iw-palette-handle`（Search Everywhere 顶部 8px 的条）、`.iw-setup-title`（引导弹窗标题）；
+- 全局只在 `IdePanel` 挂载时绑一次 `pointerdown`（捕获阶段），拖动用 `transform` 叠加、不改布局；`WeakMap` 记每个浮层的偏移，浮层卸载即回收，重开回到原位；
+- 位置夹在视口内（四周 8px），拖不丢；拖动开始 `preventDefault`，不会选中文本，也不会顺手把弹层当成「点空白」关掉；
+- **按钮、输入框、文本域、下拉、链接、列表行都不算抓手**（`ideDragTarget` 里排除），所以输入、关闭、点结果照常；
+- 新增一个弹层 = 给它一个 `.iw-pop-head` 样式（或把类名加进 `IDE_DRAG_HANDLES`），别的不用改。菜单（`.iw-menu`）是瞬态的，**不要**做成可拖动。
+
+### 4.1.2 字体设置（设置 → 代码工作区 → 字体）
+
+- 配置行按钮只有 **「设置 ▾」**（展开后「收起 ▴」），不展示当前字号（信息在展开区里）；倒三角用 CSS 画（14×8 的 `border` 三角形，`transform: rotate(180deg)` 翻转），别用 10px 的 `▾` 字形——太小。`title` 提示「点开设置字体、字号、行高，右侧可实时预览」。
+- 点开后有**字体选择**：自绘菜单列 14 个常见等宽字体（JetBrains Mono、Fira Code、Source Code Pro、Hack、Cascadia Code、Consolas、Menlo、Monaco、SF Mono、DejaVu Sans Mono、Ubuntu Mono、Lucida Console、Andale Mono、Courier New，对齐 IDEA 字体页常见选择）+ **系统默认等宽** + **自定义…**（输入任意字体名）。选择存 `codeFontFamily`。
+- **不要用原生 `<select>`**：用户实测在 DSH 里点它弹不出列表（原生弹出层在嵌在 Electron/对话框里时会被吞掉）。现用自绘菜单：触发按钮 `.iw-settings-select`（按钮 + 三角形）、列表 `.iw-font-menu`（`position: fixed` 在按钮下方、不透明 `bg-layer-1`、`z-index: 140`）、选项 `.iw-font-option`；菜单必须渲染在**所有控件之后**（否则后面「代码字号/行高」行会盖在它上面），点空白 / Esc / 滚动 / 缩放都关闭。
+- **字体是否装了要查出来**：`ideFontInstalled(family)` 用 canvas 量 `mmmmmmmmmmlli` 的宽度、和一个不存在的哨兵字族比较（**不要用 `document.fonts.check`**——未安装的系统字体它也返回 true）。
+- **没装的字体按需下载**：`IDE_FONT_FAMILIES` 每项是 `{ name, url }`；开源字体带 jsDelivr 的 fontsource woff2（JetBrains Mono / Fira Code / Source Code Pro / Cascadia Code / IBM Plex Mono / DejaVu Sans Mono / Ubuntu Mono），`ideLoadWebFont` 用 `FontFace` 下载并注册（失败自动试 `fastly.jsdelivr.net` 镜像），成功前不动当前字体。菜单里这些标「（可下载）」，点击即下载；下载失败给橙色提示并保持原选择。
+- **没有下载源的字体只在系统里装了才出现**（Consolas / Menlo / Monaco / SF Mono / Lucida Console / Andale Mono / Courier New）：`visibleFamilies = 已安装 ∪ 有 url`。用户明确要求「找不到下载源的就别展示」，避免出现选了没反应的条目。
+- 字号/行高/文件树字号三行照旧：**代码字号**（10–24px，0.5 步进）、**行高**（倍数 1.0–3.0，0.1 步进，默认 1.6）、**文件树字号**（10–24px）；每行都有「恢复默认」，值存在 `localStorage` 的偏好里（`codeFontSize` / `codeLineHeight` / `treeFontSize`）。`.iw-gesture-chip { white-space: nowrap }`，否则「恢复默认」在窄列里折成两行。
+- 展开区右侧是**实时预览**：样例代码用编辑器同款字族、字号与行高（`IdeFontPreview`），改任一值立刻反映；颜色取当前主题的语法色，不另造颜色。
+- 行高存的是**倍数**，像素值由 `ideCodeLineHeightPx(字号, 倍数)` 算（夹回 1–3、四舍五入到像素），`40-panel` 把它写成 `--iw-code-line-height`；预览用同一个函数，所以两边永远一致。
+- 字族由 `ideFontStack(名字)` 拼成 `"名字", ui-monospace, …`（空 = 纯系统等宽栈；名字里的引号/分号/反斜杠会被清掉，避免破坏 CSS），`40-panel` 写成 `--iw-font-mono`；**设置弹窗不在 `.iw-root` 内**，预览必须自己 inline 带上 `fontFamily`，不能只靠变量。
+- **字体相关的 CSS 全部在 `src/client/font.css`**：代码区字族/字号/行高、文件树字号、预览样式。`build.mjs` 把它内联成 `IDE_FONT_CSS`，`00-css.js` 用 `${IDE_FONT_CSS}` 拼进样式表——**不要**再把 `font-family`/`font-size`/`line-height` 写回 `00-css.js`，以后加字体只改 `font.css`。
+- 改字号/行高的入口：`store.setCodeFontSize`、`store.setCodeLineHeight`、`store.setTreeFontSize`；`test/harness.mjs` 有 `ideCodeLineHeightPx` 的边界用例，`test/guide.mjs` 断言 bundle 里真的带上了 `font.css` 的内容。
 
 ### 4.2.1 截图编辑器
 
@@ -335,7 +365,9 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 ### 4.3 搜索
 - **Windows 上搜索必须能用**：`resolveRipgrep` 按「Electron 解包目录（`resources/app.asar.unpacked/dsh|/node_modules`）→ asar 目录 → 单文件运行时旁挂 `<exe>-rg(.exe)` → Windows 专用目录（`%APPDATA%\npm\node_modules`、`%LOCALAPPDATA%\Programs\DeepSeek Harness\resources`、`%ProgramFiles%\DeepSeek Harness\resources`）→ 在这些根下 `findRipgrepUnder` 有界遍历（深度 ≤8、≤20000 个目录项，找到即缓存）→ PATH 里的 `rg`」顺序找二进制并缓存；**找不到或起不来时不再报 503，而是走 `grepFallback`**（Node 自己扫工作区：跳过 `.git/node_modules/target/build/out/dist/.idea` 等，≤4000 文件、单文件 ≤1 MB、命中上限同 rg，实测 1900 文件的仓库 111ms）。rg 输出的路径统一 `platform.toPosix` 并去掉 `./`/`.\`（Windows 反斜杠曾让结果对不上），`relativize` 对相对路径也回 POSIX。搜索失败时弹窗空态显示错误码（`paletteSearchFailed`），不再只写「没有匹配项」。
 - **粘贴引用直接定位**：搜索框接受 `com.x.Y#member` / `com.x.Y#member(java.lang.String, java.lang.Long)` —— `idePaletteFileQueries` 把包名换成路径查询、`#` 后面拆出成员名和参数，`ideMemberLine` 读文件按声明挑重载（参数个数 + 简单类型名匹配），结果行带上成员行号，回车/点击直接跳到那个方法（类结果会显示 `com.x.Y#member`）；没带签名时落到第一个声明。
-- **Search Everywhere**：双击 Shift / 工具栏放大镜 / 快捷键打开，六分类（所有 / 类 / 符号 / 文件 / 文本 / 操作），**默认「所有」**——`类` = 文件即类（`ideFqnOf` 出全限定名）；`符号` = 声明形状的 ripgrep 前缀搜索（`ideSymbolPattern`：类/接口/枚举/record、字段、方法、常量、`function/const/def`），**是文本启发式不是符号索引**，局部变量可能混入；`所有` = 类 → 符号 → 文件（非源码）→ 文本（**含源码文件**，仅去掉与符号行完全相同的行）→ 操作；**结果按匹配度排序**（符号 `ideSymbolRank`、文件 `ideFileRank`、文本 `ideMatchRank`、命令 `ideActionRank`）
+- **Search Everywhere 的「API」分类**：查 Spring 接口端点——先用 rg 找含 `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping/@PatchMapping/@RequestMapping` 的 Java 文件，再逐文件解析（`ideApiEndpointsOf`：类上的 `@RequestMapping` 当前缀，方法注解的路径可数组、可换行、可用相对路径，`@RequestMapping` 读 `method = RequestMethod.X`），路径与方法名都参与匹配；结果行是 `POST /web/v1/after-sale/page`，副标题 `Controller#方法`，回车跳到**方法声明行**（`ideApiRank` 让路径完全相等的排最前）。`所有` 视图里 API 排在「类」之后。**Feign 客户端也算端点**：`@FeignClient(path = "…")` 的 `path` 并进前缀（`name`/`value` 是服务名，不是路径），与类级 `@RequestMapping` 叠加；这类行副标题带 `· Feign`，方便区分「提供方」和「调用方」。
+- **Search Everywhere 的分类名**：`符号` 这一页改叫「方法」（tab 文案 `paletteTab_symbol`），行内标签按实际类型显示 类 / 方法 / 字段 / API（`entry.symbolKind`）；分类顺序：所有 / 类 / API / 方法 / 文件 / 文本 / 操作。
+- **Search Everywhere**：双击 Shift / 工具栏放大镜 / 快捷键打开，七分类（所有 / 类 / API / 方法 / 文件 / 文本 / 操作），**默认「所有」**——`类` = 文件即类（`ideFqnOf` 出全限定名）；`符号` = 声明形状的 ripgrep 前缀搜索（`ideSymbolPattern`：类/接口/枚举/record、字段、方法、常量、`function/const/def`），**是文本启发式不是符号索引**，局部变量可能混入；`所有` = 类 → 符号 → 文件（非源码）→ 文本（**含源码文件**，仅去掉与符号行完全相同的行）→ 操作；**结果按匹配度排序**（符号 `ideSymbolRank`、文件 `ideFileRank`、文本 `ideMatchRank`、命令 `ideActionRank`）
 - 样式用 DSH 菜单 token；`⌘P` 聚焦文件树筛选框
 
 ### 4.3.1 文件内查找

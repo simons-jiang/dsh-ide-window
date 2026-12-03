@@ -198,7 +198,6 @@ const IDE_CSS = `
   align-items: center;
   gap: 5px;
   height: var(--iw-row-height, 27px);
-  font-size: var(--iw-tree-font-size, 14.5px);
   padding-right: 8px;
   white-space: nowrap;
   cursor: pointer;
@@ -341,10 +340,6 @@ const IDE_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: var(--iw-code-font-size, 12.5px);
-  line-height: var(--iw-code-line-height, 20px);
-  tab-size: 4;
 }
 .iw-code-view { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* 文件内查找条：浮在代码右上角，不占代码行。 */
@@ -518,6 +513,16 @@ const IDE_CSS = `
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   font-size: 12.5px;
+}
+/* 弹窗抓手：标题栏可以拖，按钮/输入框照常点击。 */
+.iw-pop-head, .iw-setup-title, .iw-palette-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.iw-pop-head:active, .iw-setup-title:active, .iw-palette-handle:active { cursor: grabbing; }
+.iw-palette-handle {
+  flex: 0 0 auto;
+  height: 8px;
 }
 .iw-pop-head {
   display: flex;
@@ -933,6 +938,12 @@ html.iw-select-code .iw-code .iw-vision {
   font-family: ui-monospace, monospace;
   font-size: 11.5px;
   opacity: 0.9;
+}
+/* 被查的符号在片段里整词命中：加粗 + 品牌色底，调用点直接跳出来。 */
+/* 被查的符号在片段里：只加粗 + 用正文主色，不铺底色（铺一块色反而脏）。 */
+.iw-usage-hit {
+  font-weight: 700;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
 }
 .iw-status {
   display: flex;
@@ -1377,6 +1388,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-gesture-keys.recording { color: var(--dsw-alias-state-warning-primary, #d9a13b); }
 .iw-gesture-chips { display: inline-flex; gap: 6px; }
 .iw-gesture-chip {
+  white-space: nowrap;
   padding: 3px 10px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-sm, 6px);
@@ -2752,6 +2764,103 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-settings-item:first-child { border-top: 0; }
 .iw-settings-item-label { font-size: 12.5px; color: var(--dsw-alias-label-primary, inherit); }
+/* 「字体」这一行：按钮要像能点开的样子（文字 + 当前值 + 箭头）。 */
+.iw-settings-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 倒三角用 CSS 画，比字形大一号，点开/收起会翻转。 */
+.iw-settings-fold-caret {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid currentColor;
+  opacity: 0.85;
+  transition: transform 0.12s ease;
+}
+.iw-settings-fold-caret.open { transform: rotate(180deg); }
+.iw-font-hint {
+  padding: 0 0 8px 46px;
+  font-size: 11px;
+  color: var(--dsw-alias-state-warn-primary, #d99a00);
+}
+.iw-font-family {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 8px;
+}
+.iw-font-family-label {
+  flex: 0 0 36px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, inherit);
+}
+.iw-settings-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-settings-select:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06)); }
+.iw-settings-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-settings-select-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  opacity: 0.7;
+}
+.iw-font-menu {
+  position: fixed;
+  z-index: 140;
+  max-height: 260px;
+  overflow: auto;
+  padding: 4px;
+  /* 列表叠在设置控件上方，半透明会透出下面的按钮，直接用不透明的层底色。 */
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-overlay, #23262b));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.08));
+  border-radius: var(--dsw-radius-md, 8px);
+  box-shadow: var(--dsw-elevation-prominent, 0 18px 48px rgba(0, 0, 0, 0.45));
+}
+.iw-font-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-font-option:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06)); }
+.iw-font-option.on { color: var(--dsw-alias-state-business-primary, #4a7dff); }
+.iw-font-option-missing { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, inherit); }
 .iw-settings-group {
   margin: 10px 0 2px;
   font-size: 11px;
@@ -3013,7 +3122,7 @@ html.iw-select-code .iw-code .iw-vision {
   position: absolute;
   right: 12px;
   bottom: 34px;
-  width: 236px;
+  width: 252px;
   max-height: min(62vh, 460px);
   overflow-y: auto;
   padding: 6px;
@@ -3028,22 +3137,22 @@ html.iw-select-code .iw-code .iw-vision {
   z-index: 30;
 }
 .iw-theme-title {
-  padding: 4px 8px 6px;
+  padding: 5px 8px 7px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .iw-theme-group {
-  padding: 8px 8px 4px;
+  padding: 9px 8px 5px;
   color: var(--dsw-alias-label-tertiary, #767f8c);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .iw-theme-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  height: 26px;
+  height: 30px;
   padding: 0 8px;
   box-sizing: border-box;
   border: 0;
@@ -3051,7 +3160,7 @@ html.iw-select-code .iw-code .iw-vision {
   background: transparent;
   color: var(--dsw-alias-label-primary, #e6e8ec);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -3069,27 +3178,25 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-theme-check {
   color: var(--dsw-alias-brand-primary, #4f8cff);
-  font-size: 11px;
+  font-size: 12px;
 }
+/* The dot is the palette's primary colour (set inline from IDE_THEMES.accent),
+   so the list reads as colours instead of a row of black and white chips. */
 .iw-theme-dot {
-  width: 10px;
-  height: 10px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary, #e6e8ec) 24%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #000 22%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary, #e6e8ec) 18%, transparent);
 }
-/* One dot per palette: the same colours the theme file applies. */
+.iw-theme-row--on .iw-theme-dot {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #000 22%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary, #4f8cff) 70%, transparent);
+}
 .iw-theme-dot--follow { background: linear-gradient(135deg, #1b1d21 50%, #f3f4f6 50%); }
-.iw-theme-dot--material-oceanic { background: #0f111a; }
-.iw-theme-dot--material-palenight { background: #292d3e; }
-.iw-theme-dot--dracula { background: #282a36; }
-.iw-theme-dot--monokai-pro { background: #2d2a2e; }
-.iw-theme-dot--night-owl { background: #011627; }
-.iw-theme-dot--material-light { background: #fafafa; }
-.iw-theme-dot--github-light { background: #ffffff; }
-.iw-theme-dot--atom-one-light { background: #f0f0f1; }
-.iw-theme-dot--solarized-light { background: #fdf6e3; }
-.iw-theme-dot--intellij-light { background: #f7f8fa; }
 
 /* ---- screenshot: veil, permission card, editor ---- */
 .iw-shot-veil {
@@ -3300,6 +3407,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-md-body .iw-float-md-list { margin: 6px 0; padding-left: 22px; }
 .iw-md-body .iw-float-md-table { font-size: 13px; }
 .iw-md-body .iw-float-md-pre { font-size: 11px; }
+${IDE_FONT_CSS}
 `
 
 /** Render the stylesheet as a React element so unmounting removes it. */

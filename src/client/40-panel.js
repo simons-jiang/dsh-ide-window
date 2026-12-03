@@ -292,6 +292,9 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
   const tr = typeof translate === 'function' ? translate : (key) => key
   const actions = paletteActions ?? []
 
+  // 所有弹层共用一套拖动：手柄在标题栏上，面板挂载时装一次、卸载时摘掉。
+  useEffect(() => ideAttachDialogDrag(), [])
+
   // The editor gesture: two Shift presses in quick succession open Search Everywhere.
   // The key and the window come from the shortcut registry, not from here.
   const sequence = IDE_SHORTCUTS.find((entry) => entry.action === 'palette')?.sequence
@@ -546,6 +549,8 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
   // component: a theme change swaps the file and every rule follows it.
   ideUseTheme(ideIsThemeId(state.theme) ? state.theme : '')
   const codeSize = Number.isFinite(state.codeFontSize) ? state.codeFontSize : 12.5
+  const codeLineHeight = Number.isFinite(state.codeLineHeight) ? state.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT
+  const codeFontFamily = typeof state.codeFontFamily === 'string' ? state.codeFontFamily : ''
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
   return h('div', {
     className: 'iw-root',
@@ -554,8 +559,9 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
     'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined,
     // The editor and the tree share one typographic scale, set in Settings.
     style: {
+      '--iw-font-mono': ideFontStack(codeFontFamily),
       '--iw-code-font-size': `${codeSize}px`,
-      '--iw-code-line-height': `${Math.round(codeSize * 1.6)}px`,
+      '--iw-code-line-height': `${ideCodeLineHeightPx(codeSize, codeLineHeight)}px`,
       '--iw-tree-font-size': `${treeSize}px`,
       '--iw-row-height': `${Math.round(treeSize * 1.86)}px`,
     },

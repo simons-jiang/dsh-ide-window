@@ -135,7 +135,7 @@ window.__ModuleLoader__.load({
     "searchFailed": "Search failed",
     "palettePlaceholder": "Search classes, symbols, files, commands…",
     "paletteTab_class": "Classes",
-    "paletteTab_symbol": "Symbols",
+    "paletteTab_symbol": "Methods",
     "paletteTab_all": "All",
     "paletteTab_files": "Files",
     "paletteTab_text": "Text",
@@ -186,7 +186,7 @@ window.__ModuleLoader__.load({
     "settingsTitle": "Code workspace settings",
     "settingsHint": "Shortcuts, font sizes and the rest of this plugin",
     "settingsBasic": "Basics",
-    "settingsFont": "Font size",
+    "settingsFont": "Font",
     "settingsCodeFont": "Editor",
     "settingsTreeFont": "File tree",
     "tabMenuClose": "Close",
@@ -558,6 +558,26 @@ window.__ModuleLoader__.load({
     "dataWindowEnvLoading": "Reading the data window environments…",
     "dataWindowEnvNoTable": "That table is not in this environment",
     "paletteSearchFailed": "Search is unavailable",
+    "paletteTab_api": "API",
+    "paletteKind_api": "API",
+    "paletteKind_type": "Class",
+    "paletteKind_method": "Method",
+    "paletteKind_field": "Field",
+    "paletteDragHint": "Drag to move the dialog",
+    "settingsCodeLineHeight": "Line height",
+    "settingsFontPreview": "Preview",
+    "settingsFontEdit": "Settings",
+    "settingsFontHint": "Open to set font, size and line height; the preview updates live",
+    "settingsFontFamily": "Family",
+    "settingsFontFamilyHint": "Pick a monospace font, or choose Custom…",
+    "settingsFontSystem": "System monospace",
+    "settingsFontCustom": "Custom…",
+    "settingsFontCustomPlaceholder": "Font name, e.g. JetBrains Mono",
+    "settingsFontMissing": " (not installed)",
+    "settingsFontNotInstalled": "“{name}” is not installed — falling back to the system monospace font",
+    "settingsFontDownloadable": " (download)",
+    "settingsFontDownloading": "Downloading “{name}”…",
+    "settingsFontDownloadFailed": "Could not download “{name}” — check your network and try again (still using the default monospace font)",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -686,7 +706,7 @@ window.__ModuleLoader__.load({
     "searchFailed": "搜索失败",
     "palettePlaceholder": "搜索类、符号、文件、命令…",
     "paletteTab_class": "类",
-    "paletteTab_symbol": "符号",
+    "paletteTab_symbol": "方法",
     "paletteTab_all": "所有",
     "paletteTab_files": "文件",
     "paletteTab_text": "文本",
@@ -737,7 +757,7 @@ window.__ModuleLoader__.load({
     "settingsTitle": "代码工作区设置",
     "settingsHint": "快捷键、字号等本插件设置，都在这里",
     "settingsBasic": "基础设置",
-    "settingsFont": "字号",
+    "settingsFont": "字体",
     "settingsCodeFont": "代码字号",
     "settingsTreeFont": "文件树字号",
     "tabMenuClose": "关闭",
@@ -1109,6 +1129,26 @@ window.__ModuleLoader__.load({
     "dataWindowEnvLoading": "正在获取数据窗口的环境…",
     "dataWindowEnvNoTable": "这个环境里没有这张表",
     "paletteSearchFailed": "搜索服务不可用",
+    "paletteTab_api": "API",
+    "paletteKind_api": "API",
+    "paletteKind_type": "类",
+    "paletteKind_method": "方法",
+    "paletteKind_field": "字段",
+    "paletteDragHint": "拖动可移动弹窗",
+    "settingsCodeLineHeight": "行高",
+    "settingsFontPreview": "预览",
+    "settingsFontEdit": "设置",
+    "settingsFontHint": "点开设置字体、字号、行高，右侧可实时预览",
+    "settingsFontFamily": "字体",
+    "settingsFontFamilyHint": "选择等宽字体；没有列到的选「自定义…」",
+    "settingsFontSystem": "系统默认等宽",
+    "settingsFontCustom": "自定义…",
+    "settingsFontCustomPlaceholder": "输入字体名，如 JetBrains Mono",
+    "settingsFontMissing": "（未安装）",
+    "settingsFontNotInstalled": "系统里没有「{name}」，已回落到默认等宽字体",
+    "settingsFontDownloadable": "（可下载）",
+    "settingsFontDownloading": "正在下载「{name}」…",
+    "settingsFontDownloadFailed": "「{name}」下载失败，请检查网络后重试（仍使用默认等宽字体）",
   }
   const IDE_GUIDES = {
     "navigation": "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n",
@@ -1116,6 +1156,8 @@ window.__ModuleLoader__.load({
     "lsp-install": "# 给 AI：在 DSH 里安装「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。它会在这台机器上完成「装服务器 → 接入 DSH → 重启 → 验证」。\n\n## 0. 先探测（不要跳过）\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`）。装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个 profile 就是目标（看各 profile 的 `package.json`）。\n2. 检查服务器是否已装：`{{PROBE}}`。\n3. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。\n4. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）；写操作只落在 profile 目录和用户目录。\n\n## 1. 安装服务器\n\n```bash\n{{INSTALL}}\n```\n\n装到用户目录即可，不要为了装它去写系统目录（装不了就换用户级方式）。\n\n## 2. 接入 dsh-lsp-stdio\n\n编辑 `<profile>/cordis.patch.yml`，在 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下加入下面的条目（**已有其它服务器就并列加，不要覆盖**）：\n\n```yaml\n{{SERVER_YAML}}\n```\n\n规则：\n\n- `command` 必须是绝对路径，或在 PATH 上能被找到；**Node 类服务器**请填 DSH 正在用的 node（先 `node -v`，要求 ≥ 22.22.2），`<npm 全局前缀>` 用 `npm prefix -g` 的结果；\n- 一个扩展名只能归一个服务器，别和已有的 `servers.*` 重复（重复了 DSH 启动会报 `LSP_CONFLICT`）；\n- 不要给 `extensionToLanguage` 加 `.java`——Java 由 `dsh-lsp-java` 负责；\n- 改完确认 YAML 能解析（缩进用空格，不要 Tab）。\n\n## 3. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开——宿主配置只在启动时读取一次。\n\n## 4. 验证\n\n1. 打开一个 {{EXT_HINT}} 文件，双击一个方法/类型名：应跳转，横幅显示 `→ 文件:行`；\n2. 设置 →「代码工作区」→「语言服务」：这一行应变成「已连接」；\n3. 如果失败：看 `~/.dsh/logs/dsh-ide-window.log` 与 DSH 启动日志，常见原因是 `command` 路径不对、或者 YAML 冲突。\n\n## 注意\n\n{{NOTE}}\n\n## 卸载（需要时）\n\n把第 2 步加的条目删掉、重启 DSH，再执行：\n\n```bash\n{{REMOVE}}\n```\n",
     "lsp-remove": "# 给 AI：从 DSH 卸载「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。只删「{{SERVER}}」这一份，其它语言服务保持不动。\n\n## 0. 先探测\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标；\n2. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`；\n3. 不要修改 DSH 本体。\n\n## 1. 删配置\n\n编辑 `<profile>/cordis.patch.yml`，删除 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下的条目：`{{SERVER_ID}}`。\n\n- 其它 `servers.*` 条目保持不动；\n- 如果删完 `servers` 空了，整个 `dsh-lsp-stdio` 段可以保留（DSH 允许空表）。\n\n## 2. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开。配置只在启动时读取。\n\n## 3. 删除服务器本体（可选）\n\n如果这台机器还有别的编辑器在用这个服务器，跳过这一步：\n\n```bash\n{{REMOVE}}\n```\n\n## 4. 验证\n\n1. 设置 →「代码工作区」→「语言服务」：这一行显示「未配置」；\n2. 在 {{EXT_HINT}} 文件里双击符号，会弹出安装引导（说明已经不再走这个服务器）；\n3. 其它语言（例如 Java）的导航不受影响。\n",
   }
+
+    const IDE_FONT_CSS = "/*\n * 代码工作区的字体样式：代码区、文件树、设置里的预览。\n *\n * 以后调字体（字族栈、字号、行高、缩进）只改这个文件；`00-css.js` 只管布局\n * 与配色。字号 / 行高由 store 的偏好算成 CSS 变量，在 `.iw-root` 上设置：\n *   --iw-code-font-size / --iw-code-line-height / --iw-tree-font-size\n *\n * 这个文件由 `build.mjs` 内联成 `IDE_FONT_CSS`，拼进客户端的样式表；它不参与\n * 片段拼接，所以加进来不需要动任何 JavaScript 片段。\n */\n.iw-root {\n  --iw-font-mono: ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace;\n}\n.iw-code {\n  font-family: var(--iw-font-mono);\n  font-size: var(--iw-code-font-size, 12.5px);\n  line-height: var(--iw-code-line-height, 20px);\n  tab-size: 4;\n}\n.iw-row {\n  font-size: var(--iw-tree-font-size, 14.5px);\n}\n\n/* 设置里的预览：和编辑器共用字族 / 字号 / 行高，调一下就能看到效果。 */\n.iw-font-settings {\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n}\n.iw-font-settings-controls {\n  flex: 1 1 auto;\n  min-width: 0;\n}\n.iw-font-preview {\n  flex: 0 0 auto;\n  width: 220px;\n  max-height: 168px;\n  overflow: hidden;\n  padding: 8px 10px;\n  box-sizing: border-box;\n  border: 1px solid var(--dsw-alias-border-l1, #2c3038);\n  border-radius: var(--dsw-radius-md, 8px);\n  background: var(--dsw-alias-bg-layer-1, #212429);\n}\n.iw-font-preview-head {\n  margin-bottom: 6px;\n  font-size: 11px;\n  color: var(--dsw-alias-label-tertiary, inherit);\n}\n.iw-font-preview-code {\n  font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace);\n  white-space: pre;\n  overflow: hidden;\n}\n"
 
 // ---- 00-css.js -----------------------------------------------------------
 /**
@@ -1318,7 +1360,6 @@ const IDE_CSS = `
   align-items: center;
   gap: 5px;
   height: var(--iw-row-height, 27px);
-  font-size: var(--iw-tree-font-size, 14.5px);
   padding-right: 8px;
   white-space: nowrap;
   cursor: pointer;
@@ -1461,10 +1502,6 @@ const IDE_CSS = `
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: var(--iw-code-font-size, 12.5px);
-  line-height: var(--iw-code-line-height, 20px);
-  tab-size: 4;
 }
 .iw-code-view { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 /* 文件内查找条：浮在代码右上角，不占代码行。 */
@@ -1638,6 +1675,16 @@ const IDE_CSS = `
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   font-size: 12.5px;
+}
+/* 弹窗抓手：标题栏可以拖，按钮/输入框照常点击。 */
+.iw-pop-head, .iw-setup-title, .iw-palette-handle {
+  cursor: grab;
+  touch-action: none;
+}
+.iw-pop-head:active, .iw-setup-title:active, .iw-palette-handle:active { cursor: grabbing; }
+.iw-palette-handle {
+  flex: 0 0 auto;
+  height: 8px;
 }
 .iw-pop-head {
   display: flex;
@@ -2053,6 +2100,12 @@ html.iw-select-code .iw-code .iw-vision {
   font-family: ui-monospace, monospace;
   font-size: 11.5px;
   opacity: 0.9;
+}
+/* 被查的符号在片段里整词命中：加粗 + 品牌色底，调用点直接跳出来。 */
+/* 被查的符号在片段里：只加粗 + 用正文主色，不铺底色（铺一块色反而脏）。 */
+.iw-usage-hit {
+  font-weight: 700;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
 }
 .iw-status {
   display: flex;
@@ -2497,6 +2550,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-gesture-keys.recording { color: var(--dsw-alias-state-warning-primary, #d9a13b); }
 .iw-gesture-chips { display: inline-flex; gap: 6px; }
 .iw-gesture-chip {
+  white-space: nowrap;
   padding: 3px 10px;
   border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.1));
   border-radius: var(--dsw-radius-sm, 6px);
@@ -3872,6 +3926,103 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-settings-item:first-child { border-top: 0; }
 .iw-settings-item-label { font-size: 12.5px; color: var(--dsw-alias-label-primary, inherit); }
+/* 「字体」这一行：按钮要像能点开的样子（文字 + 当前值 + 箭头）。 */
+.iw-settings-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 倒三角用 CSS 画，比字形大一号，点开/收起会翻转。 */
+.iw-settings-fold-caret {
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 8px solid currentColor;
+  opacity: 0.85;
+  transition: transform 0.12s ease;
+}
+.iw-settings-fold-caret.open { transform: rotate(180deg); }
+.iw-font-hint {
+  padding: 0 0 8px 46px;
+  font-size: 11px;
+  color: var(--dsw-alias-state-warn-primary, #d99a00);
+}
+.iw-font-family {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 8px;
+}
+.iw-font-family-label {
+  flex: 0 0 36px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, inherit);
+}
+.iw-settings-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 auto;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-settings-select:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06)); }
+.iw-settings-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-settings-select-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  opacity: 0.7;
+}
+.iw-font-menu {
+  position: fixed;
+  z-index: 140;
+  max-height: 260px;
+  overflow: auto;
+  padding: 4px;
+  /* 列表叠在设置控件上方，半透明会透出下面的按钮，直接用不透明的层底色。 */
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-overlay, #23262b));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.08));
+  border-radius: var(--dsw-radius-md, 8px);
+  box-shadow: var(--dsw-elevation-prominent, 0 18px 48px rgba(0, 0, 0, 0.45));
+}
+.iw-font-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-font-option:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(255, 255, 255, 0.06)); }
+.iw-font-option.on { color: var(--dsw-alias-state-business-primary, #4a7dff); }
+.iw-font-option-missing { font-size: 10.5px; color: var(--dsw-alias-label-tertiary, inherit); }
 .iw-settings-group {
   margin: 10px 0 2px;
   font-size: 11px;
@@ -4133,7 +4284,7 @@ html.iw-select-code .iw-code .iw-vision {
   position: absolute;
   right: 12px;
   bottom: 34px;
-  width: 236px;
+  width: 252px;
   max-height: min(62vh, 460px);
   overflow-y: auto;
   padding: 6px;
@@ -4148,22 +4299,22 @@ html.iw-select-code .iw-code .iw-vision {
   z-index: 30;
 }
 .iw-theme-title {
-  padding: 4px 8px 6px;
+  padding: 5px 8px 7px;
   color: var(--dsw-alias-label-secondary, #98a0ad);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
 }
 .iw-theme-group {
-  padding: 8px 8px 4px;
+  padding: 9px 8px 5px;
   color: var(--dsw-alias-label-tertiary, #767f8c);
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .iw-theme-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  height: 26px;
+  height: 30px;
   padding: 0 8px;
   box-sizing: border-box;
   border: 0;
@@ -4171,7 +4322,7 @@ html.iw-select-code .iw-code .iw-vision {
   background: transparent;
   color: var(--dsw-alias-label-primary, #e6e8ec);
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
   cursor: pointer;
 }
@@ -4189,27 +4340,25 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-theme-check {
   color: var(--dsw-alias-brand-primary, #4f8cff);
-  font-size: 11px;
+  font-size: 12px;
 }
+/* The dot is the palette's primary colour (set inline from IDE_THEMES.accent),
+   so the list reads as colours instead of a row of black and white chips. */
 .iw-theme-dot {
-  width: 10px;
-  height: 10px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary, #e6e8ec) 24%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #000 22%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary, #e6e8ec) 18%, transparent);
 }
-/* One dot per palette: the same colours the theme file applies. */
+.iw-theme-row--on .iw-theme-dot {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, #000 22%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary, #4f8cff) 70%, transparent);
+}
 .iw-theme-dot--follow { background: linear-gradient(135deg, #1b1d21 50%, #f3f4f6 50%); }
-.iw-theme-dot--material-oceanic { background: #0f111a; }
-.iw-theme-dot--material-palenight { background: #292d3e; }
-.iw-theme-dot--dracula { background: #282a36; }
-.iw-theme-dot--monokai-pro { background: #2d2a2e; }
-.iw-theme-dot--night-owl { background: #011627; }
-.iw-theme-dot--material-light { background: #fafafa; }
-.iw-theme-dot--github-light { background: #ffffff; }
-.iw-theme-dot--atom-one-light { background: #f0f0f1; }
-.iw-theme-dot--solarized-light { background: #fdf6e3; }
-.iw-theme-dot--intellij-light { background: #f7f8fa; }
 
 /* ---- screenshot: veil, permission card, editor ---- */
 .iw-shot-veil {
@@ -4420,6 +4569,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-md-body .iw-float-md-list { margin: 6px 0; padding-left: 22px; }
 .iw-md-body .iw-float-md-table { font-size: 13px; }
 .iw-md-body .iw-float-md-pre { font-size: 11px; }
+${IDE_FONT_CSS}
 `
 
 /** Render the stylesheet as a React element so unmounting removes it. */
@@ -6232,6 +6382,40 @@ function ideWatch(remote, face, sessionId, absolutePath, onFrame, onError) {
   }
 }
 
+/** 代码字族的兜底栈：与 `font.css` 里的默认值保持一致。 */
+const IDE_FONT_STACK_FALLBACK = 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace'
+
+/**
+ * 代码字族：用户选（或输入）的字体排在最前，后面跟等宽兜底栈。
+ *
+ * 字体名只保留 CSS 字体名允许的字符（引号、分号、花括号等会破坏 inline style），
+ * 空值 = 系统默认等宽。与 `font.css` 的 `--iw-font-mono` 默认值同源。
+ */
+function ideFontStack(family) {
+  // 引号 / 分号 / 反斜杠会破坏 CSS 值；字体名本身允许中文与空格。
+  const name = String(family ?? '').replace(/[\u0022\u0027;\\]/g, '').trim().slice(0, 80)
+  if (name === '') return IDE_FONT_STACK_FALLBACK
+  return '"' + name + '", ' + IDE_FONT_STACK_FALLBACK
+}
+
+/** 代码行高的默认倍数与可调范围（设置里的「行高」）。 */
+const IDE_CODE_LINE_HEIGHT_DEFAULT = 1.6
+const IDE_CODE_LINE_HEIGHT_MIN = 1
+const IDE_CODE_LINE_HEIGHT_MAX = 3
+
+/**
+ * 代码行高（px）：字号 × 行高倍数。
+ *
+ * 倍数越界时夹回范围，结果取整到像素；字号缺失按 12.5 算，保证首屏也能画。
+ */
+function ideCodeLineHeightPx(fontSize, lineHeight) {
+  const size = Number.isFinite(fontSize) ? fontSize : 12.5
+  const ratio = Number.isFinite(lineHeight)
+    ? Math.min(IDE_CODE_LINE_HEIGHT_MAX, Math.max(IDE_CODE_LINE_HEIGHT_MIN, lineHeight))
+    : IDE_CODE_LINE_HEIGHT_DEFAULT
+  return Math.max(1, Math.round(size * ratio))
+}
+
 /**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
@@ -6307,6 +6491,10 @@ function ideCreateStore(refs) {
     screenshot: null,
     /** Editor and tree font sizes, in px, shared by the whole workspace. */
     codeFontSize: Number.isFinite(prefs.codeFontSize) ? prefs.codeFontSize : 12.5,
+    /** 行高倍数（1.0–3.0，默认 1.6）——像素值由 `ideCodeLineHeightPx` 算。 */
+    codeLineHeight: Number.isFinite(prefs.codeLineHeight) ? prefs.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT,
+    /** 代码字族名（空 = 系统默认等宽）；与兜底栈一起由 `ideFontStack` 拼。 */
+    codeFontFamily: typeof prefs.codeFontFamily === 'string' ? prefs.codeFontFamily : '',
     treeFontSize: Number.isFinite(prefs.treeFontSize) ? prefs.treeFontSize : 14.5,
     /**
      * Maven repository used for dependency sources. Empty means "ask the Host",
@@ -7592,6 +7780,20 @@ function ideCreateStore(refs) {
       ideWritePrefs({ codeFontSize })
       patch({ codeFontSize })
     },
+    /** Change the editor font family; an empty string means the system monospace stack. */
+    setCodeFontFamily: (family) => {
+      const codeFontFamily = String(family ?? '').trim().slice(0, 80)
+      if (state.codeFontFamily === codeFontFamily) return
+      ideWritePrefs({ codeFontFamily })
+      patch({ codeFontFamily })
+    },
+    /** Change the editor line height (multiplier), clamped and rounded to 0.1. */
+    setCodeLineHeight: (lineHeight) => {
+      const ratio = Math.min(IDE_CODE_LINE_HEIGHT_MAX, Math.max(IDE_CODE_LINE_HEIGHT_MIN, Math.round(lineHeight * 10) / 10))
+      if (state.codeLineHeight === ratio) return
+      ideWritePrefs({ codeLineHeight: ratio })
+      patch({ codeLineHeight: ratio })
+    },
     /** Change the file tree font size, clamped to a readable range. */
     setTreeFontSize: (size) => {
       const treeFontSize = Math.min(24, Math.max(10, Math.round(size * 2) / 2))
@@ -7752,37 +7954,40 @@ function ideCreateStore(refs) {
  * and checks that every file defines the same token set.
  */
 
-/** Registry for the switcher: `mode` decides the group, the file name is `id`. */
+/**
+ * Registry for the switcher: `mode` decides the group, the file name is `id`,
+ * and `accent` is the palette's primary colour used by the switcher dot.
+ */
 const IDE_THEMES = [
-  { id: 'material-oceanic', mode: 'dark' },
-  { id: 'material-palenight', mode: 'dark' },
-  { id: 'dracula', mode: 'dark' },
-  { id: 'monokai-pro', mode: 'dark' },
-  { id: 'night-owl', mode: 'dark' },
-  { id: 'material-darker', mode: 'dark' },
-  { id: 'material-deep-ocean', mode: 'dark' },
-  { id: 'material-forest', mode: 'dark' },
-  { id: 'material-volcano', mode: 'dark' },
-  { id: 'material-space', mode: 'dark' },
-  { id: 'arc-dark', mode: 'dark' },
-  { id: 'github-dark', mode: 'dark' },
-  { id: 'atom-one-dark', mode: 'dark' },
-  { id: 'solarized-dark', mode: 'dark' },
-  { id: 'moonlight', mode: 'dark' },
-  { id: 'synthwave-84', mode: 'dark' },
-  { id: 'horizon-neo', mode: 'dark' },
-  { id: 'cobalt2', mode: 'dark' },
-  { id: 'shades-of-purple', mode: 'dark' },
-  { id: 'winter-is-coming', mode: 'dark' },
-  { id: 'noctis', mode: 'dark' },
-  { id: 'material-light', mode: 'light' },
-  { id: 'github-light', mode: 'light' },
-  { id: 'atom-one-light', mode: 'light' },
-  { id: 'solarized-light', mode: 'light' },
-  { id: 'intellij-light', mode: 'light' },
-  { id: 'material-sky-blue', mode: 'light' },
-  { id: 'material-sandy-beach', mode: 'light' },
-  { id: 'horizon-bright', mode: 'light' },
+  { id: 'material-oceanic', mode: 'dark', accent: '#4b6eaf' },
+  { id: 'material-palenight', mode: 'dark', accent: '#c792ea' },
+  { id: 'dracula', mode: 'dark', accent: '#bd93f9' },
+  { id: 'monokai-pro', mode: 'dark', accent: '#ffd866' },
+  { id: 'night-owl', mode: 'dark', accent: '#82aaff' },
+  { id: 'material-darker', mode: 'dark', accent: '#ff9800' },
+  { id: 'material-deep-ocean', mode: 'dark', accent: '#84ffff' },
+  { id: 'material-forest', mode: 'dark', accent: '#ffcc80' },
+  { id: 'material-volcano', mode: 'dark', accent: '#00bcd4' },
+  { id: 'material-space', mode: 'dark', accent: '#ad9bf6' },
+  { id: 'arc-dark', mode: 'dark', accent: '#5294e2' },
+  { id: 'github-dark', mode: 'dark', accent: '#f9826c' },
+  { id: 'atom-one-dark', mode: 'dark', accent: '#2979ff' },
+  { id: 'solarized-dark', mode: 'dark', accent: '#d33682' },
+  { id: 'moonlight', mode: 'dark', accent: '#74a0f1' },
+  { id: 'synthwave-84', mode: 'dark', accent: '#f92aad' },
+  { id: 'horizon-neo', mode: 'dark', accent: '#25b0bc' },
+  { id: 'cobalt2', mode: 'dark', accent: '#ff9d00' },
+  { id: 'shades-of-purple', mode: 'dark', accent: '#ff9d00' },
+  { id: 'winter-is-coming', mode: 'dark', accent: '#219fd5' },
+  { id: 'noctis', mode: 'dark', accent: '#40d4e7' },
+  { id: 'material-light', mode: 'light', accent: '#1e88e5' },
+  { id: 'github-light', mode: 'light', accent: '#0969da' },
+  { id: 'atom-one-light', mode: 'light', accent: '#4078f2' },
+  { id: 'solarized-light', mode: 'light', accent: '#268bd2' },
+  { id: 'intellij-light', mode: 'light', accent: '#3574f0' },
+  { id: 'material-sky-blue', mode: 'light', accent: '#00c6e0' },
+  { id: 'material-sandy-beach', mode: 'light', accent: '#53c7f0' },
+  { id: 'horizon-bright', mode: 'light', accent: '#1d8991' },
 ]
 
 /**
@@ -7934,7 +8139,11 @@ function IdeThemePopup({ store, themeId, tr }) {
       pick(theme.id)
     },
   }, [
-    h('span', { key: 'dot', className: `iw-theme-dot iw-theme-dot--${theme.id}` }),
+    h('span', {
+      key: 'dot',
+      className: 'iw-theme-dot',
+      style: { background: theme.accent },
+    }),
     h('span', { key: 'name', className: 'iw-theme-name' }, ideThemeLabel(tr, theme.id)),
     themeId === theme.id ? h('span', { key: 'check', className: 'iw-theme-check' }, '✓') : null,
   ])
@@ -7962,6 +8171,104 @@ function IdeThemePopup({ store, themeId, tr }) {
     h('div', { key: 'light', className: 'iw-theme-group' }, tr('themeLight')),
     ...IDE_THEMES.filter((theme) => theme.mode === 'light').map(row),
   ])
+}
+
+// ---- 15-drag.js ----------------------------------------------------------
+/**
+ * 弹窗拖动：Usage 弹层、调用链、差异/历史/选择器、Search Everywhere、LSP 引导弹窗
+ * 都挂在 document 上，拖标题栏就能挪位置，方便一边看代码一边看弹层。
+ *
+ * 只有「标题栏」是抓手（`.iw-pop-head` / `.iw-palette-handle` / `.iw-setup-title`），
+ * 按钮、输入框、列表行照常点击；位置用 `transform` 叠加，不改布局，也永远不会被
+ * 拖出视口（四周留 8px）。
+ */
+
+/** 可拖动的浮层容器。 */
+const IDE_DRAG_DIALOGS = '.iw-pop, .iw-palette, .iw-setup'
+
+/** 浮层里的拖动手柄。 */
+const IDE_DRAG_HANDLES = '.iw-pop-head, .iw-palette-handle, .iw-setup-title'
+
+/** 拖出边界时至少留在视口内的像素。 */
+const IDE_DRAG_MARGIN = 8
+
+/** 每个浮层当前的拖动偏移；浮层卸载后由 WeakMap 自动回收。 */
+const ideDragOffsets = new WeakMap()
+
+/** 进行中的拖动，同一时间只有一个。 */
+let ideDragState = null
+
+/**
+ * 事件目标是不是「拖动手柄」；点在按钮/输入框/链接/列表行上不算。
+ *
+ * @returns `{ handle, dialog }`，或 undefined。
+ */
+function ideDragTarget(event) {
+  const target = event?.target
+  if (target === null || target === undefined || typeof target.closest !== 'function') return undefined
+  const handle = target.closest(IDE_DRAG_HANDLES)
+  if (handle === null) return undefined
+  if (target.closest('button, input, textarea, select, a, .iw-palette-row')) return undefined
+  const dialog = handle.closest(IDE_DRAG_DIALOGS)
+  return dialog === null ? undefined : { handle, dialog }
+}
+
+/**
+ * 让页面上所有弹层都可以拖标题栏（全局只挂一次）。
+ *
+ * @returns 卸载函数（组件卸载时调用）。
+ */
+function ideAttachDialogDrag(win = globalThis) {
+  const doc = win.document
+  if (doc === undefined || doc === null) return () => {}
+  const onDown = (event) => {
+    if (event.button !== 0) return
+    const found = ideDragTarget(event)
+    if (found === undefined) return
+    const rect = found.dialog.getBoundingClientRect()
+    const offset = ideDragOffsets.get(found.dialog) ?? { x: 0, y: 0 }
+    ideDragState = {
+      ...found,
+      startX: event.clientX,
+      startY: event.clientY,
+      origin: offset,
+      left: rect.left - offset.x,
+      right: rect.right - offset.x,
+      top: rect.top - offset.y,
+      bottom: rect.bottom - offset.y,
+      moved: false,
+    }
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const onMove = (event) => {
+    const drag = ideDragState
+    if (drag === null) return
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (drag.moved !== true && Math.abs(dx) + Math.abs(dy) < 3) return
+    drag.moved = true
+    const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high))
+    const x = clamp(drag.origin.x + dx, IDE_DRAG_MARGIN - drag.left, win.innerWidth - IDE_DRAG_MARGIN - drag.right)
+    const y = clamp(drag.origin.y + dy, IDE_DRAG_MARGIN - drag.top, win.innerHeight - IDE_DRAG_MARGIN - drag.bottom)
+    ideDragOffsets.set(drag.dialog, { x, y })
+    drag.dialog.style.transform = `translate(${x}px, ${y}px)`
+    drag.handle.style.cursor = 'grabbing'
+  }
+  const onUp = () => {
+    if (ideDragState !== null) ideDragState.handle.style.cursor = ''
+    ideDragState = null
+  }
+  doc.addEventListener('pointerdown', onDown, true)
+  win.addEventListener('pointermove', onMove, true)
+  win.addEventListener('pointerup', onUp, true)
+  win.addEventListener('pointercancel', onUp, true)
+  return () => {
+    doc.removeEventListener('pointerdown', onDown, true)
+    win.removeEventListener('pointermove', onMove, true)
+    win.removeEventListener('pointerup', onUp, true)
+    win.removeEventListener('pointercancel', onUp, true)
+  }
 }
 
 // ---- 20-tree.js ----------------------------------------------------------
@@ -8907,16 +9214,46 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
 const IDE_USAGE_POPUP_WIDTH = 500
 
 /** 代码片段按语言分词，弹层里的关键字/字符串/注释和编辑器同一个配色。 */
-function ideUsageSnippet(text, path) {
+function ideUsageSnippet(text, path, needle = '') {
   if (typeof text !== 'string' || text === '') return ''
   const runs = ideTokenizeTracked(text, ideLangOf(path), 0).runs
-  return runs.map((run, index) => (run.cls === ''
-    ? run.text
-    : h('span', { key: index, className: run.cls }, run.text)))
+  const word = String(needle ?? '').trim()
+  if (word === '') {
+    return runs.map((run, index) => (run.cls === ''
+      ? run.text
+      : h('span', { key: index, className: run.cls }, run.text)))
+  }
+  // 被查的名字在片段里整词命中：加粗 + 品牌色底，调用点一眼可见；
+  // 命中片段保留原来的语法色类，颜色不变、只强调。
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`\\b${escaped}\\b`, 'g')
+  const nodes = []
+  runs.forEach((run, runIndex) => {
+    let cursor = 0
+    pattern.lastIndex = 0
+    let match = pattern.exec(run.text)
+    while (match !== null) {
+      if (match.index > cursor) {
+        const piece = run.text.slice(cursor, match.index)
+        nodes.push(run.cls === '' ? piece : h('span', { key: `${runIndex}:${cursor}`, className: run.cls }, piece))
+      }
+      nodes.push(h('span', {
+        key: `${runIndex}:${match.index}:hit`,
+        className: run.cls === '' ? 'iw-usage-hit' : `iw-usage-hit ${run.cls}`,
+      }, match[0]))
+      cursor = match.index + match[0].length
+      match = pattern.exec(run.text)
+    }
+    if (cursor < run.text.length) {
+      const piece = run.text.slice(cursor)
+      nodes.push(run.cls === '' ? piece : h('span', { key: `${runIndex}:${cursor}`, className: run.cls }, piece))
+    }
+  })
+  return nodes
 }
 
 /** One row of the usage popup. */
-function IdeUsageRow({ item, kind, onPick }) {
+function IdeUsageRow({ item, kind, onPick, needle }) {
   return h('button', {
     type: 'button',
     className: `iw-usage${kind === 'def' ? ' def' : ''}`,
@@ -8925,12 +9262,12 @@ function IdeUsageRow({ item, kind, onPick }) {
   }, [
     h('span', { key: 'f', className: 'iw-usage-file' }, `${ideBasename(item.path)} ${item.line}`),
     item.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${item.uses}`) : null,
-    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path)),
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(item.snippet, item.path, needle)),
   ])
 }
 
 /** One titled group inside the popup: implementations, then callers. */
-function IdeUsageSection({ section, onPick }) {
+function IdeUsageSection({ section, onPick, needle }) {
   return h('div', { className: 'iw-pop-section' }, [
     h('div', { key: 'h', className: 'iw-pop-section-head' }, section.title),
     section.tree === undefined
@@ -8939,13 +9276,14 @@ function IdeUsageSection({ section, onPick }) {
         item,
         kind: section.key === 'callers' ? 'use' : 'def',
         onPick,
+        needle,
       }))
-      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick }),
+      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick, needle }),
   ])
 }
 
 /** 用法树的一行：行号 + 代码片段（类/方法已经在树上，不再重复文件名）。 */
-function IdeUsageTreeRow({ row, depth, onPick }) {
+function IdeUsageTreeRow({ row, depth, onPick, needle }) {
   return h('button', {
     type: 'button',
     className: 'iw-usage iw-usage-tree-row',
@@ -8955,13 +9293,13 @@ function IdeUsageTreeRow({ row, depth, onPick }) {
   }, [
     h('span', { key: 'ln', className: 'iw-usage-ln' }, String(row.line)),
     row.uses > 1 ? h('span', { key: 'u', className: 'iw-usage-uses' }, `×${row.uses}`) : null,
-    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(row.snippet, row.path)),
+    h('span', { key: 's', className: 'iw-usage-text' }, ideUsageSnippet(row.snippet, row.path, needle)),
   ])
 }
 
 /** 树的展开/折叠节点：模块 / 包 / 类 / 方法，点一下展开或收起。 */
-function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle }) {
-  if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick })
+function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) {
+  if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick, needle })
   const open = !collapsed.has(node.key)
   return h('div', { className: `iw-usage-group iw-usage-group-${node.kind}` }, [
     h('button', {
@@ -8984,13 +9322,14 @@ function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle }) {
         onPick,
         collapsed,
         onToggle,
+        needle,
       })))
       : null,
   ])
 }
 
 /** 用法树本身：默认全展开，收起状态只记展开过又被点掉的节点。 */
-function IdeUsageTree({ tree, onPick }) {
+function IdeUsageTree({ tree, onPick, needle }) {
   const [collapsed, setCollapsed] = React.useState(() => new Set())
   const toggle = (key) => setCollapsed((previous) => {
     const next = new Set(previous)
@@ -9003,6 +9342,7 @@ function IdeUsageTree({ tree, onPick }) {
     node,
     depth: 0,
     onPick,
+    needle,
     collapsed,
     onToggle: toggle,
   })))
@@ -9119,7 +9459,7 @@ function IdeUsagePopup({ popup, onPick, onClose, store, tr }) {
     }),
     h('div', { key: 'body', className: 'iw-pop-body' }, total === 0
       ? h('div', { key: 'none', className: 'iw-hint' }, popup.empty ?? '')
-      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick }))),
+      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick, needle: popup.name }))),
   ])
 }
 
@@ -11028,6 +11368,9 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
   const tr = typeof translate === 'function' ? translate : (key) => key
   const actions = paletteActions ?? []
 
+  // 所有弹层共用一套拖动：手柄在标题栏上，面板挂载时装一次、卸载时摘掉。
+  useEffect(() => ideAttachDialogDrag(), [])
+
   // The editor gesture: two Shift presses in quick succession open Search Everywhere.
   // The key and the window come from the shortcut registry, not from here.
   const sequence = IDE_SHORTCUTS.find((entry) => entry.action === 'palette')?.sequence
@@ -11282,6 +11625,8 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
   // component: a theme change swaps the file and every rule follows it.
   ideUseTheme(ideIsThemeId(state.theme) ? state.theme : '')
   const codeSize = Number.isFinite(state.codeFontSize) ? state.codeFontSize : 12.5
+  const codeLineHeight = Number.isFinite(state.codeLineHeight) ? state.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT
+  const codeFontFamily = typeof state.codeFontFamily === 'string' ? state.codeFontFamily : ''
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
   return h('div', {
     className: 'iw-root',
@@ -11290,8 +11635,9 @@ function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, us
     'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined,
     // The editor and the tree share one typographic scale, set in Settings.
     style: {
+      '--iw-font-mono': ideFontStack(codeFontFamily),
       '--iw-code-font-size': `${codeSize}px`,
-      '--iw-code-line-height': `${Math.round(codeSize * 1.6)}px`,
+      '--iw-code-line-height': `${ideCodeLineHeightPx(codeSize, codeLineHeight)}px`,
       '--iw-tree-font-size': `${treeSize}px`,
       '--iw-row-height': `${Math.round(treeSize * 1.86)}px`,
     },
@@ -12010,6 +12356,118 @@ function IdeLspPromptDialog({ tr, store, state, onClose }) {
 
 // ---- 59-gesture-settings.js ----------------------------------------------
 /**
+ * 设置里可选的等宽字体（IDEA 字体页常见的那一组）。
+ *
+ * `url` 是 woff2 下载地址（开源字体，来自 jsDelivr 的 fontsource 包）：系统里没装
+ * 的字体按需下载，下载过就留在浏览器缓存里；没有下载源（系统自带、不可再分发）
+ * 的字体只在系统里真的装了时才列出来，避免出现「选了没反应」。
+ */
+const IDE_FONT_FAMILIES = [
+  { name: 'JetBrains Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.3.0/files/jetbrains-mono-latin-400-normal.woff2' },
+  { name: 'Fira Code', url: 'https://cdn.jsdelivr.net/npm/@fontsource/fira-code@5.3.0/files/fira-code-latin-400-normal.woff2' },
+  { name: 'Source Code Pro', url: 'https://cdn.jsdelivr.net/npm/@fontsource/source-code-pro@5.3.1/files/source-code-pro-latin-400-normal.woff2' },
+  { name: 'Cascadia Code', url: 'https://cdn.jsdelivr.net/npm/@fontsource/cascadia-code@5.3.0/files/cascadia-code-latin-400-normal.woff2' },
+  { name: 'IBM Plex Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5.3.0/files/ibm-plex-mono-latin-400-normal.woff2' },
+  { name: 'DejaVu Sans Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/dejavu-mono@5.3.0/files/dejavu-mono-latin-400-normal.woff2' },
+  { name: 'Ubuntu Mono', url: 'https://cdn.jsdelivr.net/npm/@fontsource/ubuntu-mono@5.3.0/files/ubuntu-mono-latin-400-normal.woff2' },
+  { name: 'Consolas', url: '' },
+  { name: 'Menlo', url: '' },
+  { name: 'Monaco', url: '' },
+  { name: 'SF Mono', url: '' },
+  { name: 'Lucida Console', url: '' },
+  { name: 'Andale Mono', url: '' },
+  { name: 'Courier New', url: '' },
+]
+
+/** 已经通过 FontFace 注册过的下载字体（同一个页面只下载一次）。 */
+const ideFontLoaded = new Set()
+
+/** 按需下载一个 woff2 并注册成可用的字族；失败返回 false。 */
+async function ideLoadWebFont(name, url) {
+  if (ideFontLoaded.has(name)) return true
+  for (const source of [url, url.replace('cdn.jsdelivr.net', 'fastly.jsdelivr.net')]) {
+    try {
+      const response = await fetch(source, { mode: 'cors' })
+      if (!response.ok) continue
+      const buffer = await response.arrayBuffer()
+      const face = new FontFace(name, buffer)
+      await face.load()
+      globalThis.document?.fonts?.add(face)
+      ideFontLoaded.add(name)
+      // 装好之后再问「有没有这个字体」才是真的。
+      ideFontInstalledCache.delete(name)
+      return true
+    } catch {
+      /* 换下一个镜像再试 */
+    }
+  }
+  return false
+}
+
+/** <select> 里「自定义…」的哨兵值（真正的字体名存在偏好里）。 */
+const IDE_FONT_CUSTOM = '__custom__'
+
+/** 字族是否真的存在：用 canvas 量字宽，与一个不存在的哨兵字体比较。 */
+const ideFontInstalledCache = new Map()
+
+function ideFontInstalled(family) {
+  const name = String(family ?? '').trim()
+  if (name === '') return true
+  if (ideFontInstalledCache.has(name)) return ideFontInstalledCache.get(name)
+  let installed = false
+  try {
+    const context = globalThis.document?.createElement?.('canvas')?.getContext?.('2d')
+    if (context !== null && context !== undefined) {
+      const sample = 'mmmmmmmmmmlli'
+      context.font = '72px "__dsh_missing_font__"'
+      const base = context.measureText(sample).width
+      context.font = `72px "${name}", "__dsh_missing_font__"`
+      installed = Math.abs(context.measureText(sample).width - base) > 0.1
+    }
+  } catch {
+    installed = false
+  }
+  ideFontInstalledCache.set(name, installed)
+  return installed
+}
+
+/** 设置里的字体预览：样例代码用编辑器同款字号与行高，调一下就能看到效果。 */
+function IdeFontPreview({ tr, size, lineHeight, family }) {
+  const pixel = ideCodeLineHeightPx(size, lineHeight)
+  const row = (key, runs) => h('div', { key }, runs)
+  return h('div', { className: 'iw-font-preview' }, [
+    h('div', { key: 'h', className: 'iw-font-preview-head' }, `${tr('settingsFontPreview')} · ${size} / ${Number(lineHeight).toFixed(1)}`),
+    h('div', {
+      key: 'code',
+      className: 'iw-font-preview-code',
+      style: { fontFamily: ideFontStack(family), fontSize: `${size}px`, lineHeight: `${pixel}px` },
+    }, [
+      row('l1', [
+        h('span', { key: 'a', className: 'iw-kw' }, 'public '),
+        h('span', { key: 'b', className: 'iw-kw' }, 'class '),
+        h('span', { key: 'c', className: 'iw-type' }, 'Demo'),
+        ' {',
+      ]),
+      row('l2', [
+        '    ',
+        h('span', { key: 'a', className: 'iw-kw' }, 'private '),
+        h('span', { key: 'b', className: 'iw-type' }, 'String'),
+        ' name = ',
+        h('span', { key: 'c', className: 'iw-str' }, '"dsh"'),
+        ';',
+      ]),
+      row('l3', [
+        '    ',
+        h('span', { key: 'a', className: 'iw-kw' }, 'public '),
+        h('span', { key: 'b', className: 'iw-type' }, 'void'),
+        h('span', { key: 'c', className: 'iw-fn' }, ' run'),
+        '() {}',
+      ]),
+    ]),
+  ])
+}
+
+/**
  * The settings row that edits every code-workspace shortcut.
  *
  * The rows are **generated** from `IDE_SHORTCUTS`: add a shortcut to that table
@@ -12186,7 +12644,75 @@ function IdeWorkspaceSettingsSection(props) {
   })
 
   const codeSize = Number.isFinite(state.codeFontSize) ? state.codeFontSize : 12.5
+  const lineHeight = Number.isFinite(state.codeLineHeight) ? state.codeLineHeight : IDE_CODE_LINE_HEIGHT_DEFAULT
   const treeSize = Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5
+  const fontFamily = typeof state.codeFontFamily === 'string' ? state.codeFontFamily : ''
+  const knownFamily = IDE_FONT_FAMILIES.some((item) => item.name === fontFamily)
+  // 「自定义…」是本地状态：选过别的字体再回来，还要能续用自己输入的名字。
+  const [customFamilyOpen, setCustomFamilyOpen] = React.useState(fontFamily !== '' && !knownFamily)
+  const customMode = customFamilyOpen || (fontFamily !== '' && !knownFamily)
+  const familyInstalled = ideFontInstalled(fontFamily)
+  const visibleFamilies = IDE_FONT_FAMILIES.filter((item) => item.url !== '' || ideFontInstalled(item.name))
+  // 字体列表用自绘菜单：原生 <select> 的弹出层在部分环境里点不出来。
+  const [fontMenu, setFontMenu] = React.useState(null)
+  const [fontStatus, setFontStatus] = React.useState({ state: '', name: '' })
+  const fontButtonRef = React.useRef(null)
+  const fontMenuOpen = fontMenu !== null
+  const toggleFontMenu = () => {
+    if (fontMenu !== null) {
+      setFontMenu(null)
+      return
+    }
+    const rect = fontButtonRef.current?.getBoundingClientRect()
+    if (rect === undefined) return
+    setFontMenu({
+      top: Math.round(rect.bottom + 4),
+      left: Math.round(rect.left),
+      width: Math.max(Math.round(rect.width), 300),
+    })
+  }
+  const pickFamily = async (value) => {
+    setFontMenu(null)
+    setFontStatus({ state: '', name: '' })
+    if (value === IDE_FONT_CUSTOM) {
+      setCustomFamilyOpen(true)
+      return
+    }
+    setCustomFamilyOpen(false)
+    const entry = IDE_FONT_FAMILIES.find((item) => item.name === value)
+    if (value !== '' && entry !== undefined && entry.url !== '' && !ideFontInstalled(value)) {
+      setFontStatus({ state: 'loading', name: value })
+      const loaded = await ideLoadWebFont(value, entry.url)
+      if (!loaded) {
+        setFontStatus({ state: 'failed', name: value })
+        return
+      }
+      setFontStatus({ state: '', name: '' })
+    }
+    store.setCodeFontFamily(value)
+  }
+  React.useEffect(() => {
+    if (fontMenu === null) return undefined
+    const close = () => setFontMenu(null)
+    const onDown = (event) => {
+      const hit = event.target?.closest?.('.iw-font-menu, .iw-settings-select')
+      if (hit !== null && hit !== undefined) return
+      close()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    globalThis.addEventListener('pointerdown', onDown, true)
+    globalThis.addEventListener('keydown', onKey, true)
+    globalThis.addEventListener('scroll', close, true)
+    globalThis.addEventListener('resize', close)
+    return () => {
+      globalThis.removeEventListener('pointerdown', onDown, true)
+      globalThis.removeEventListener('keydown', onKey, true)
+      globalThis.removeEventListener('scroll', close, true)
+      globalThis.removeEventListener('resize', close)
+    }
+  }, [fontMenu])
   const floatWidth = Number.isFinite(state.floatDefaultWidth) ? state.floatDefaultWidth : IDE_FLOAT_DEFAULT_WIDTH
   const floatHeight = Number.isFinite(state.floatDefaultHeight) ? state.floatDefaultHeight : IDE_FLOAT_DEFAULT_HEIGHT
   const floatRows = Number.isFinite(state.floatRowLimit) ? state.floatRowLimit : IDE_FLOAT_ROW_LIMIT_DEFAULT
@@ -12215,30 +12741,73 @@ function IdeWorkspaceSettingsSection(props) {
       }, tr('ksReset')),
     ]),
   ])
-  const stepper = (key, label, value, set) => h('div', { key, className: 'iw-gesture-row' }, [
-    h('span', { key: 'l', className: 'iw-gesture-label' }, label),
-    h('span', { key: 's', className: 'iw-gesture-right' }, [
-      h('button', {
-        key: 'minus',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        onClick: () => set(value - 0.5),
-      }, '−'),
-      h('span', { key: 'v', className: 'iw-gesture-keys' }, `${value} px`),
-      h('button', {
-        key: 'plus',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        onClick: () => set(value + 0.5),
-      }, '+'),
-      h('button', {
-        key: 'reset',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        disabled: key === 'code' ? codeSize === 12.5 : treeSize === 14.5,
-        onClick: () => set(key === 'code' ? 12.5 : 14.5),
-      }, tr('ksReset')),
-    ]),
+  const stepper = (key, label, value, set, options = {}) => {
+    const step = Number.isFinite(options.step) ? options.step : 0.5
+    const fallback = Number.isFinite(options.fallback) ? options.fallback : (key === 'tree' ? 14.5 : 12.5)
+    const text = typeof options.format === 'function' ? options.format(value) : `${value} px`
+    const clamp = (next) => {
+      if (Number.isFinite(options.min)) return Math.max(options.min, next)
+      return next
+    }
+    return h('div', { key, className: 'iw-gesture-row' }, [
+      h('span', { key: 'l', className: 'iw-gesture-label' }, label),
+      h('span', { key: 's', className: 'iw-gesture-right' }, [
+        h('button', {
+          key: 'minus',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          onClick: () => set(clamp(value - step)),
+        }, '−'),
+        h('span', { key: 'v', className: 'iw-gesture-keys' }, text),
+        h('button', {
+          key: 'plus',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          onClick: () => set(value + step),
+        }, '+'),
+        h('button', {
+          key: 'reset',
+          type: 'button',
+          className: 'iw-gesture-chip',
+          disabled: value === fallback,
+          onClick: () => set(fallback),
+        }, tr('ksReset')),
+      ]),
+    ])
+  }
+
+  // 菜单必须渲染在所有控件之后（同一层叠上下文里后出现的在上），
+  // 否则后面的「代码字号 / 行高」行会盖在它上面。
+  const fontMenuNode = fontMenu === null ? null : h('div', {
+    key: 'fontmenu',
+    className: 'iw-font-menu',
+    role: 'listbox',
+    style: { top: `${fontMenu.top}px`, left: `${fontMenu.left}px`, width: `${fontMenu.width}px` },
+  }, [
+    h('button', {
+      key: 'system',
+      type: 'button',
+      className: `iw-font-option${fontFamily === '' ? ' on' : ''}`,
+      onClick: () => pickFamily(''),
+    }, tr('settingsFontSystem')),
+    ...visibleFamilies.map((entry) => h('button', {
+      key: entry.name,
+      type: 'button',
+      className: `iw-font-option${fontFamily === entry.name ? ' on' : ''}`,
+      onClick: () => pickFamily(entry.name),
+    }, [
+      h('span', { key: 'n' }, entry.name),
+      ideFontInstalled(entry.name) ? null : h('span', {
+        key: 'm',
+        className: 'iw-font-option-missing',
+      }, entry.url === '' ? tr('settingsFontMissing') : tr('settingsFontDownloadable')),
+    ])),
+    h('button', {
+      key: 'custom',
+      type: 'button',
+      className: `iw-font-option${customMode ? ' on' : ''}`,
+      onClick: () => pickFamily(IDE_FONT_CUSTOM),
+    }, tr('settingsFontCustom')),
   ])
 
   return h(React.Fragment, null, [
@@ -12277,14 +12846,64 @@ function IdeWorkspaceSettingsSection(props) {
           h('button', {
             key: 'b',
             type: 'button',
-            className: 'iw-gesture-chip',
+            className: `iw-gesture-chip iw-settings-fold${fontsOpen ? ' active' : ''}`,
+            title: tr('settingsFontHint'),
+            'aria-expanded': fontsOpen,
             onClick: () => setFontsOpen(!fontsOpen),
-          }, fontsOpen ? tr('settingsCollapse') : `${codeSize} / ${treeSize} px`),
+          }, [
+            h('span', { key: 't' }, fontsOpen ? tr('settingsCollapse') : tr('settingsFontEdit')),
+            h('span', { key: 'c', className: `iw-settings-fold-caret${fontsOpen ? ' open' : ''}` }),
+          ]),
         ]),
         fontsOpen
-          ? h('div', { key: 'fontbody', className: 'iw-settings-body' }, [
-            stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next)),
-            stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next)),
+          ? h('div', { key: 'fontbody', className: 'iw-settings-body iw-font-settings' }, [
+            h('div', { key: 'controls', className: 'iw-font-settings-controls' }, [
+              h('div', { key: 'family', className: 'iw-font-family' }, [
+                h('span', { key: 'l', className: 'iw-font-family-label' }, tr('settingsFontFamily')),
+                h('button', {
+                  key: 's',
+                  ref: fontButtonRef,
+                  type: 'button',
+                  className: 'iw-settings-select',
+                  title: tr('settingsFontFamilyHint'),
+                  'aria-haspopup': 'listbox',
+                  'aria-expanded': fontMenuOpen,
+                  onClick: toggleFontMenu,
+                }, [
+                  h('span', { key: 'v', className: 'iw-settings-select-value' },
+                    customMode ? (fontFamily === '' ? tr('settingsFontCustom') : fontFamily) : (fontFamily === '' ? tr('settingsFontSystem') : fontFamily)),
+                  h('span', { key: 'c', className: 'iw-settings-select-caret' }),
+                ]),
+              ]),
+
+              fontStatus.state === 'loading'
+                ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloading', { name: fontStatus.name }))
+                : fontStatus.state === 'failed'
+                  ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloadFailed', { name: fontStatus.name }))
+                  : fontFamily !== '' && !familyInstalled
+                    ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontNotInstalled', { name: fontFamily }))
+                    : null,
+              customMode ? h('div', { key: 'custom', className: 'iw-font-family' }, [
+                h('span', { key: 'l', className: 'iw-font-family-label' }, ''),
+                h('input', {
+                  key: 'i',
+                  className: 'iw-settings-input',
+                  type: 'text',
+                  spellCheck: false,
+                  placeholder: tr('settingsFontCustomPlaceholder'),
+                  value: fontFamily,
+                  onChange: (event) => store.setCodeFontFamily(event.target.value),
+                }),
+              ]) : null,
+              stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next), { min: 10 }),
+              stepper('line', tr('settingsCodeLineHeight'), lineHeight, (next) => store.setCodeLineHeight(next), {
+                step: 0.1,
+                fallback: IDE_CODE_LINE_HEIGHT_DEFAULT,
+                format: (value) => Number(value).toFixed(1),
+              }),
+              stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next), { fallback: 14.5 }),
+            ]),
+            h(IdeFontPreview, { key: 'preview', tr, size: codeSize, lineHeight, family: fontFamily }),
           ])
           : null,
         h('div', { key: 'maven', className: 'iw-settings-maven' }, [
@@ -12431,6 +13050,7 @@ function IdeWorkspaceSettingsSection(props) {
         // Dependency sources come from a Maven repository; the Host detects the
         // usual places, and this field covers repositories kept anywhere else.
     ]),
+    fontMenuNode,
   ])
 }
 
@@ -15060,12 +15680,15 @@ async function ideJarSourceQuery(className, signal) {
  */
 
 /** Palette categories, in tab order. The merged view is the default. */
-const IDE_PALETTE_CATEGORIES = ['all', 'class', 'symbol', 'files', 'text', 'actions']
+const IDE_PALETTE_CATEGORIES = ['all', 'class', 'api', 'symbol', 'files', 'text', 'actions']
 
 /** Largest number of rows each source contributes. */
 const IDE_PALETTE_FILES = 40
 const IDE_PALETTE_SYMBOL = 60
 const IDE_PALETTE_TEXT = 60
+/** API 视图最多读几个 controller 文件（每个文件解析一次）。 */
+const IDE_PALETTE_API_FILES = 60
+const IDE_PALETTE_API = 60
 
 /**
  * 组词刚结束多久内的回车仍算输入法的（毫秒）。
@@ -15320,6 +15943,199 @@ function ideSymbolOfLine(line, query) {
   return { name, kind: 'field' }
 }
 
+/** Spring 的映射注解 → HTTP 动词；`RequestMapping` 的动词从 `method=` 里读。 */
+const IDE_API_MAPPINGS = [
+  ['GetMapping', 'GET'],
+  ['PostMapping', 'POST'],
+  ['PutMapping', 'PUT'],
+  ['DeleteMapping', 'DELETE'],
+  ['PatchMapping', 'PATCH'],
+  ['RequestMapping', ''],
+]
+
+/** 一行是不是映射注解的开头；是就返回注解名。 */
+function ideApiAnnotationName(line) {
+  const trimmed = String(line ?? '').trim()
+  const found = /^@(Get|Post|Put|Delete|Patch|Request)Mapping\b/.exec(trimmed)
+  return found === null ? undefined : `${found[1]}Mapping`
+}
+
+/**
+ * 从注解开始往下拼到括号配平（Spring 的注解常常换行写）。
+ *
+ * @returns `{ name, text, span }` 或 undefined。
+ */
+/** 从 `index` 行开始拼一个注解（括号没配平就续行，最多 6 行）；不是该注解返回 undefined。 */
+function ideAnnotationTextAt(lines, index, name) {
+  const list = Array.isArray(lines) ? lines : []
+  const trimmed = String(list[index] ?? '').trim()
+  if (!new RegExp(`^@${name}\\b`).test(trimmed)) return undefined
+  let text = ''
+  let span = 1
+  for (let offset = 0; offset < 6 && index + offset < list.length; offset += 1) {
+    const part = String(list[index + offset] ?? '').trim()
+    text = offset === 0 ? part : `${text} ${part}`
+    span = offset + 1
+    let balance = 0
+    for (const char of text) {
+      if (char === '(') balance += 1
+      else if (char === ')') balance -= 1
+    }
+    // 没有括号的注解（`@GetMapping` 单独一行）到这一行就结束。
+    if (!text.includes('(') || balance <= 0) break
+  }
+  return { text, span }
+}
+
+function ideApiAnnotationAt(lines, index) {
+  const list = Array.isArray(lines) ? lines : []
+  const name = ideApiAnnotationName(list[index])
+  if (name === undefined) return undefined
+  const found = ideAnnotationTextAt(list, index, name)
+  return found === undefined ? undefined : { name, text: found.text, span: found.span }
+}
+
+/** Feign 客户端注解：它的 `path` 是整组接口的公共前缀。 */
+function ideApiFeignAt(lines, index) {
+  return ideAnnotationTextAt(lines, index, 'FeignClient')
+}
+
+/** 注解里的路径字面量；`produces = "application/json"` 这类值不算路径。 */
+function ideApiPathsOf(text) {
+  const found = []
+  const regex = /["']([^"']*)["']/g
+  let match
+  while ((match = regex.exec(String(text ?? ''))) !== null) {
+    const value = match[1]
+    // `produces = "application/json"` / `consumes = "text/plain"` 是媒体类型，
+    // 不是路径；路径可以以 `/` 开头，也可以是相对的（`"list"`）。
+    if (value === '' || /\s/.test(value) || /^[\w.+-]+\/[\w.+-]+$/.test(value)) continue
+    found.push(value)
+  }
+  return found
+}
+
+/** 注解对应的动词；`@RequestMapping` 读 `method = RequestMethod.X`，没有就是 ANY。 */
+function ideApiVerbOf(name, text) {
+  const known = IDE_API_MAPPINGS.find((pair) => pair[0] === name)
+  if (known === undefined) return undefined
+  if (known[1] !== '') return known[1]
+  const found = /method\s*=\s*(?:RequestMethod\.)?([A-Z]+)/.exec(String(text ?? ''))
+  return found === null ? '' : found[1]
+}
+
+/** 从注解后面找方法声明（跳过其他注解、注释与空行）。 */
+function ideApiMethodAfter(lines, index) {
+  const list = Array.isArray(lines) ? lines : []
+  for (let offset = 0; offset < 6 && index + offset < list.length; offset += 1) {
+    const line = String(list[index + offset] ?? '')
+    const trimmed = line.trim()
+    if (trimmed === '' || trimmed.startsWith('@') || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) continue
+    const found = /([A-Za-z_$][\w$]*)\s*\(/.exec(line)
+    if (found === null) continue
+    const name = found[1]
+    if (['if', 'for', 'while', 'switch', 'return', 'new', 'catch'].includes(name)) continue
+    return { name, line: index + offset + 1 }
+  }
+  return undefined
+}
+
+/** 拼接类级前缀与方法级路径，保证单个前缀斜杠。 */
+function ideApiJoinPath(base, sub) {
+  const join = (value) => String(value ?? '').trim().replace(/\/{2,}/g, '/')
+  const left = join(base).replace(/\/+$/, '')
+  const right = join(sub)
+  if (left === '' && right === '') return '/'
+  if (left === '') return right.startsWith('/') ? right : `/${right}`
+  if (right === '') return left
+  return `${left}${right.startsWith('/') ? '' : '/'}${right}`
+}
+
+/**
+ * 一份 Java 文件里的接口端点：类上的 `@RequestMapping` + 方法上的映射注解。
+ *
+ * 返回 `{ verb, path, name, line, methodLine }`；`line` 是注解行，`methodLine`
+ * 是方法声明行（跳转落在这里）。
+ */
+function ideApiEndpointsOf(lines) {
+  const list = Array.isArray(lines) ? lines : []
+  const endpoints = []
+  const classIndex = list.findIndex((line) => {
+    const trimmed = String(line ?? '').trim()
+    if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return false
+    return /\b(?:class|interface|enum|record)\s+[A-Za-z_$]/.test(line)
+  })
+  let base = ''
+  let feign = false
+  let client = ''
+  for (let index = 0; index < (classIndex < 0 ? 0 : classIndex); index += 1) {
+    const mapping = ideApiAnnotationAt(list, index)
+    if (mapping !== undefined && mapping.name === 'RequestMapping') {
+      const paths = ideApiPathsOf(mapping.text)
+      if (paths.length > 0) base = paths[0]
+      index += mapping.span - 1
+      continue
+    }
+    const feignAt = ideApiFeignAt(list, index)
+    if (feignAt === undefined) continue
+    // Feign 客户端的 `path` 与类级 `@RequestMapping` 会叠加在前缀上；
+    // `name`/`value` 只是服务名，不是路径。
+    feign = true
+    const nameMatch = /(?:name|value)\s*=\s*"([^"]+)"/.exec(feignAt.text)
+    client = nameMatch === null ? '' : nameMatch[1]
+    const pathMatch = /path\s*=\s*"([^"]*)"/.exec(feignAt.text)
+    if (pathMatch !== null && pathMatch[1] !== '') base = ideApiJoinPath(pathMatch[1], base)
+    index += feignAt.span - 1
+  }
+  for (let index = classIndex < 0 ? 0 : classIndex; index < list.length; index += 1) {
+    const annotation = ideApiAnnotationAt(list, index)
+    if (annotation === undefined) continue
+    const verb = ideApiVerbOf(annotation.name, annotation.text)
+    index += annotation.span - 1
+    if (verb === undefined) continue
+    const method = ideApiMethodAfter(list, index + 1)
+    if (method === undefined) continue
+    const paths = ideApiPathsOf(annotation.text)
+    const candidates = paths.length > 0 ? paths : ['']
+    for (const candidate of candidates) {
+      endpoints.push({
+        verb: verb === '' ? 'ANY' : verb,
+        path: ideApiJoinPath(base, candidate),
+        name: method.name,
+        line: index - annotation.span + 2,
+        methodLine: method.line,
+        feign,
+        client,
+      })
+    }
+  }
+  return endpoints
+}
+
+/** 查询命中某个端点：路径、方法名或 `动词 路径` 里包含查询词。 */
+function ideApiMatches(endpoint, query) {
+  const needle = String(query ?? '').trim().toLowerCase()
+  if (needle === '') return true
+  const path = String(endpoint?.path ?? '').toLowerCase()
+  const name = String(endpoint?.name ?? '').toLowerCase()
+  return path.includes(needle) || name.includes(needle) || `${String(endpoint?.verb ?? '').toLowerCase()} ${path}`.includes(needle)
+}
+
+/** 接口端点的匹配度：路径完全相等 > 后缀 > 前缀 > 包含 > 方法名。 */
+function ideApiRank(endpoint, query) {
+  const needle = String(query ?? '').trim().toLowerCase()
+  if (needle === '') return 0
+  const path = String(endpoint?.path ?? '').toLowerCase()
+  const name = String(endpoint?.name ?? '').toLowerCase()
+  if (path === needle) return 100
+  if (path.endsWith(needle)) return 90
+  if (path.startsWith(needle)) return 85
+  if (path.includes(needle)) return 70
+  if (name.startsWith(needle)) return 50
+  if (name.includes(needle)) return 40
+  return 0
+}
+
 /**
  * Turn one typed expression into the file queries that can actually match.
  *
@@ -15479,7 +16295,7 @@ function ideRankRows(rows, rankOf) {
  * the symbol results already list — 「所有」 must never be narrower than 「文本」.
  * The dedicated tabs still list everything their own way.
  */
-function idePaletteEntries({ category, classes, symbols, files, text, actions, query = '' }) {
+function idePaletteEntries({ category, classes, api = [], symbols, files, text, actions, query = '' }) {
   const needle = String(query).trim()
   const merged = category === 'all'
   const entries = []
@@ -15489,11 +16305,24 @@ function idePaletteEntries({ category, classes, symbols, files, text, actions, q
       entries.push({ key: `k:${item.path}`, kind: 'class', label: item.name, detail: item.fqn, path: item.path, line: item.line })
     }
   }
+  if (merged || category === 'api') {
+    for (const item of ideRankRows(api, (row) => ideApiRank(row, needle))) {
+      entries.push({
+        key: `i:${item.file}:${item.methodLine}:${item.path}`,
+        kind: 'api',
+        label: `${item.verb} ${item.path}`,
+        detail: `${ideClassName(item.file)}#${item.name}${item.feign === true ? ' · Feign' : ''}`,
+        path: item.file,
+        line: item.methodLine,
+      })
+    }
+  }
   if (merged || category === 'symbol') {
     for (const item of ideRankRows(symbols, (row) => ideSymbolRank(row, needle))) {
       entries.push({
         key: `s:${item.path}:${item.line}`,
         kind: 'symbol',
+        symbolKind: item.kind,
         label: item.name,
         detail: item.fqn,
         path: item.path,
@@ -15607,6 +16436,7 @@ function IdePalette({ store, tr, actions, onClose }) {
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState([])
   const [classes, setClasses] = useState([])
+  const [api, setApi] = useState([])
   const [symbols, setSymbols] = useState([])
   const [text, setText] = useState([])
   // 搜索失败要看得见：Windows 上曾经因为拿不到 ripgrep，弹窗只显示「没有匹配项」，
@@ -15643,6 +16473,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     if (needle === '') {
       setFiles([])
       setClasses([])
+      setApi([])
       setSymbols([])
       setText([])
       setBusy(false)
@@ -15654,6 +16485,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     // the text that is in the box right now.
     setFiles([])
     setClasses([])
+    setApi([])
     setSymbols([])
     setText([])
     setSearchError('')
@@ -15661,6 +16493,7 @@ function IdePalette({ store, tr, actions, onClose }) {
       const root = store.getState().rootPath
       const wantsFiles = category === 'all' || category === 'files'
       const wantsClasses = category === 'all' || category === 'class'
+      const wantsApi = category === 'all' || category === 'api'
       const wantsSymbols = category === 'all' || category === 'symbol'
       const wantsText = category === 'all' || category === 'text'
       if (wantsFiles || wantsClasses) {
@@ -15702,6 +16535,33 @@ function IdePalette({ store, tr, actions, onClose }) {
             name: ideClassName(match.path),
             fqn: match.member === undefined ? ideFqnOf(match.path) : `${ideFqnOf(match.path)}#${match.member}`,
           })))
+      }
+      if (wantsApi && root !== '') {
+        const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', { extensions: ['java'], caseSensitive: true })
+        if (cancelled) return
+        const paths = []
+        const seenPaths = new Set()
+        if (found.ok === true) {
+          for (const match of found.matches) {
+            if (seenPaths.has(match.path)) continue
+            seenPaths.add(match.path)
+            paths.push(match.path)
+            if (paths.length >= IDE_PALETTE_API_FILES) break
+          }
+        }
+        const collected = []
+        for (const filePath of paths) {
+          const lines = await store.readLines(filePath)
+          if (cancelled) return
+          if (!Array.isArray(lines)) continue
+          for (const endpoint of ideApiEndpointsOf(lines)) {
+            if (!ideApiMatches(endpoint, needle)) continue
+            collected.push({ ...endpoint, file: filePath })
+            if (collected.length >= IDE_PALETTE_API) break
+          }
+          if (collected.length >= IDE_PALETTE_API) break
+        }
+        setApi(collected)
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
@@ -15784,8 +16644,8 @@ function IdePalette({ store, tr, actions, onClose }) {
     [actions, needle, tr],
   )
   const entries = useMemo(
-    () => idePaletteEntries({ category, classes, symbols, files, text, actions: visibleActions, query }),
-    [category, classes, symbols, files, text, visibleActions, query],
+    () => idePaletteEntries({ category, classes, api, symbols, files, text, actions: visibleActions, query }),
+    [category, classes, api, symbols, files, text, visibleActions, query],
   )
   const active = entries.length === 0 ? 0 : Math.min(cursor, entries.length - 1)
 
@@ -15803,6 +16663,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     onMouseDown: onClose,
   }, [
     h('div', { key: 'box', className: 'iw-palette', onMouseDown: (event) => event.stopPropagation() }, [
+      h('div', { key: 'drag', className: 'iw-palette-handle', title: tr('paletteDragHint') }),
       h('input', {
         key: 'input',
         ref: inputRef,
@@ -15879,7 +16740,7 @@ function IdePalette({ store, tr, actions, onClose }) {
               onMouseEnter: () => setCursor(index),
               onClick: () => runEntry(entry),
             }, [
-              h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.kind}`)),
+              h('span', { key: 'k', className: `iw-palette-kind k-${entry.kind}` }, tr(`paletteKind_${entry.symbolKind ?? entry.kind}`)),
               h('span', { key: 'l', className: 'iw-palette-label' }, entry.label),
               entry.detail === '' ? null : h('span', { key: 'd', className: 'iw-palette-detail' }, entry.detail),
             ])),
