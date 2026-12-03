@@ -198,9 +198,8 @@
   "gutterMenuAnnotate": "Annotate with Git blame",
   "gutterMenuUnannotate": "Close Git annotate",
   "setupTitle": "Code navigation is not ready",
-  "setupBody": "Browsing, search, Git and copy-reference work already; jumping, call chains and usage counts need a Java language server (dsh-lsp-java). Three steps:",
+  "setupBody": "Browsing, search, Git and copying references work already; jumping, call chains and usage counts need a language server for this workspace. Pick your main language and the matching install guide appears below.",
   "setupStepGuide": "Press “Copy the install guide (for an AI)” below and paste it into any AI assistant (DSH’s own conversation works). It probes this machine — OS, DSH version, profile — and installs the pipeline packages, the server and the config.",
-  "setupStepServer": "It installs dsh-lsp-java: a read-only npm package whose index lives outside the workspace, so nothing is written into the repository. Package page:",
   "setupStepRestart": "Quit DSH completely (⌘Q / tray exit), reopen it, and press “Check again”.",
   "setupCopyGuide": "Copy the install guide (for an AI)",
   "setupGuideCopied": "Copied. Paste it into any AI assistant — it installs and verifies from there.",
@@ -571,5 +570,13 @@
   "settingsFontNotInstalled": "“{name}” is not installed — falling back to the system monospace font",
   "settingsFontDownloadable": " (download)",
   "settingsFontDownloading": "Downloading “{name}”…",
-  "settingsFontDownloadFailed": "Could not download “{name}” — check your network and try again (still using the default monospace font)"
+  "settingsFontDownloadFailed": "Could not download “{name}” — check your network and try again (still using the default monospace font)",
+  "setupChooseLanguage": "Pick your main language",
+  "setupChooseLanguageHint": "Pick the language you write most; you can switch at any time.",
+  "setupLanguageJava": "Java",
+  "setupLanguageOther": "Another language",
+  "setupLanguageOtherHint": "Java, TypeScript/JavaScript, Python, Go, C/C++, Shell, SQL and Web (HTML/CSS/JSON) are supported out of the box. For anything else, check “Settings → Code Workspace → Language servers” later; browsing and search keep working without one.",
+  "setupLanguagePlaceholder": "Choose a language",
+  "setupServerNoteJava": "The guide installs dsh-lsp-java (a read-only npm package) — no account or licence needed. Package page: ",
+  "setupServerNote": "The guide installs {server} ({license}); no account or licence is needed."
 }

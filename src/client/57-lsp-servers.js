@@ -15,9 +15,9 @@ const IDE_LSP_SERVERS = [
     server: 'typescript-language-server',
     license: 'Apache-2.0',
     start: 'typescript-language-server --stdio',
-    install: 'npm install -g typescript typescript-language-server',
+    install: 'npm install -g typescript@6 typescript-language-server',
     remove: 'npm uninstall -g typescript typescript-language-server',
-    probe: 'typescript-language-server --version',
+    probe: 'typescript-language-server --version && tsc --version',
     exts: '.ts .tsx .js .jsx .mjs .cjs',
     extHint: '.ts / .tsx / .js',
     bin: 'typescript-language-server',
@@ -25,6 +25,9 @@ const IDE_LSP_SERVERS = [
       'typescript:',
       '  command: <node>',
       "  args: ['<prefix>/typescript-language-server/lib/cli.mjs', '--stdio']",
+      '  initializationOptions:',
+      '    tsserver:',
+      "      path: '<prefix>/typescript/lib/tsserver.js'",
       '  extensionToLanguage:',
       "    '.ts': typescript",
       "    '.tsx': typescriptreact",
@@ -33,7 +36,7 @@ const IDE_LSP_SERVERS = [
       "    '.mjs': javascript",
       "    '.cjs': javascript",
     ].join('\n'),
-    note: 'Node ≥ 22.22.2（DSH 自带 24.x 没问题）。`<node>` 换成 DSH 正在用的 node 绝对路径，`<prefix>` 换成 `npm prefix -g`。',
+    note: 'Node ≥ 22.22.2（DSH 自带 24.x 没问题）。`<node>` 换成 DSH 正在用的 node 绝对路径，`<prefix>` 换成 `npm root -g`（不是 `npm prefix -g`，那是它的上一级）。`typescript` 必须 `@6`：npm 上的 7.x 是原生版、包里没有 `lib/tsserver.js`，服务器只认它，装 7.x 会报 `Could not find a valid TypeScript installation`。`initializationOptions.tsserver.path` 指向全局那份 `tsserver.js`，缺了服务器只会去工作区找 typescript，在没有 ts 依赖的仓库里起不来——这两条都别改。',
   },
   {
     id: 'python',
@@ -247,7 +250,9 @@ function ideLspGuide(entry, action) {
     .replaceAll('{{EXTS}}', entry.exts)
     .replaceAll('{{EXT_HINT}}', entry.extHint)
     .replaceAll('{{SERVER_ID}}', serverId)
-    .replaceAll('{{SERVER_YAML}}', entry.yaml.replaceAll('<node>', '<node 绝对路径>').replaceAll('<prefix>', '<npm 全局前缀>'))
+    // `<prefix>` 是 npm 的**包目录**（`npm root -g`），不是 `npm prefix -g`：
+    // 写成「全局前缀」会让 AI 拼出 `<prefix>/xxx` 这种少一层 lib/node_modules 的路径。
+    .replaceAll('{{SERVER_YAML}}', entry.yaml.replaceAll('<node>', '<node 绝对路径>').replaceAll('<prefix>', '<npm 全局包目录>'))
     .replaceAll('{{NOTE}}', entry.note)
 }
 

@@ -198,9 +198,8 @@
   "gutterMenuAnnotate": "使用 Git 追溯注解",
   "gutterMenuUnannotate": "关闭 Git 追溯注解",
   "setupTitle": "代码导航未就绪",
-  "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要一个 Java 语言服务器（dsh-lsp-java）。按下面三步走一遍即可。",
+  "setupBody": "浏览、搜索、Git、复制引用都能用；跳转、调用链、用法计数需要先给这个工作区装一个语言服务。先选一个主语言，下面会给出对应的安装引导。",
   "setupStepGuide": "点下面「复制安装引导（给 AI）」，把内容贴给任意 AI 助手（贴进 DSH 的对话也行）——它会探测这台机器的系统、DSH 版本和 profile，装好管道包、服务器和配置。",
-  "setupStepServer": "它装的是 dsh-lsp-java：一个只读的 npm 包，索引放在工作区之外，不会在仓库里生成文件。包说明：",
   "setupStepRestart": "完全退出 DSH（⌘Q / 托盘退出）再打开，回来点「重新检测」确认。",
   "setupCopyGuide": "复制安装引导（给 AI）",
   "setupGuideCopied": "已复制。粘贴给任意 AI 助手即可，它会照着装完并验证。",
@@ -571,5 +570,13 @@
   "settingsFontNotInstalled": "系统里没有「{name}」，已回落到默认等宽字体",
   "settingsFontDownloadable": "（可下载）",
   "settingsFontDownloading": "正在下载「{name}」…",
-  "settingsFontDownloadFailed": "「{name}」下载失败，请检查网络后重试（仍使用默认等宽字体）"
+  "settingsFontDownloadFailed": "「{name}」下载失败，请检查网络后重试（仍使用默认等宽字体）",
+  "setupChooseLanguage": "先选你的主语言",
+  "setupChooseLanguageHint": "选一个你主要写的语言，选错可以随时换。",
+  "setupLanguageJava": "Java",
+  "setupLanguageOther": "其他语言",
+  "setupLanguageOtherHint": "目前开箱支持 Java、TypeScript/JavaScript、Python、Go、C/C++、Shell、SQL 与 Web（HTML/CSS/JSON）。其他语言可以稍后在「设置 → 代码工作区 → 语言服务」里看看有没有对应的服务器；没有也能继续浏览和搜索。",
+  "setupLanguagePlaceholder": "请选择语言",
+  "setupServerNoteJava": "这个引导会安装 dsh-lsp-java（只读 npm 包），不需要账号或授权。包说明：",
+  "setupServerNote": "这个引导会安装 {server}（{license}），不需要账号或授权。"
 }

@@ -196,30 +196,119 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
   // 剪贴板有可能「报成功但没写进去」（窗口没焦点时 execCommand 会这样），
   // 所以复制完再给一个「显示全文」的入口，任何环境都拿得到这段文字。
   const [showManual, setShowManual] = useState(false)
+  // 第一步先选主语言：不是所有人都写 Java，默认塞一份 Java 引导会让人以为插件不支持别的语言。
+  const [lang, setLang] = useState('')
+  // 语言用下拉选择：语言多了以后全部摊开会把卡片撑得很长。
+  const [langMenu, setLangMenu] = useState(null)
+  const langButtonRef = React.useRef(null)
+  React.useEffect(() => {
+    if (langMenu === null) return undefined
+    const close = () => setLangMenu(null)
+    const onDown = (event) => {
+      const hit = event.target?.closest?.('.iw-setup-menu, .iw-setup-select')
+      if (hit !== null && hit !== undefined) return
+      close()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') close()
+    }
+    globalThis.addEventListener('pointerdown', onDown, true)
+    globalThis.addEventListener('keydown', onKey, true)
+    globalThis.addEventListener('scroll', close, true)
+    globalThis.addEventListener('resize', close)
+    return () => {
+      globalThis.removeEventListener('pointerdown', onDown, true)
+      globalThis.removeEventListener('keydown', onKey, true)
+      globalThis.removeEventListener('scroll', close, true)
+      globalThis.removeEventListener('resize', close)
+    }
+  }, [langMenu])
   if (open !== true) return null
+  const entry = lang === '' || lang === 'java' || lang === 'other'
+    ? undefined
+    : IDE_LSP_SERVERS.find((item) => item.id === lang)
+  const guide = lang === 'java'
+    ? ideGuideText('navigation')
+    : entry === undefined ? '' : ideLspGuide(entry, 'install')
+  const prefix = lang === 'java' ? tr('setupGuidePrefix') : tr('lspGuidePrefix')
+  const pickLanguage = (id) => {
+    setLang(id)
+    setCopyState('')
+    setShowManual(false)
+  }
   const copyGuide = () => {
-    const guide = ideGuideText('navigation')
     if (guide === '') {
       setCopyState('failed')
       return
     }
-    setCopyState(ideCopyToClipboard(`${tr('setupGuidePrefix')}\n\n${guide}`) ? 'done' : 'failed')
+    setCopyState(ideCopyToClipboard(`${prefix}\n\n${guide}`) ? 'done' : 'failed')
   }
-  return h('div', {
-    key: 'backdrop',
-    className: 'iw-setup-backdrop',
-    onPointerDown: onClose,
-  }, h('div', {
-    key: 'card',
-    className: 'iw-setup',
-    role: 'dialog',
-    'aria-modal': 'true',
-    'aria-label': tr('setupTitle'),
-    onPointerDown: (event) => event.stopPropagation(),
+  const langLabel = (id) => {
+    if (id === 'java') return tr('setupLanguageJava')
+    if (id === 'other') return tr('setupLanguageOther')
+    const found = IDE_LSP_SERVERS.find((item) => item.id === id)
+    return found === undefined ? id : found.languages
+  }
+  const toggleLangMenu = () => {
+    if (langMenu !== null) {
+      setLangMenu(null)
+      return
+    }
+    const rect = langButtonRef.current?.getBoundingClientRect()
+    if (rect === undefined) return
+    // 下面放不下就往上弹：菜单 9 项约 300px，别让它探出视口。
+    const estimate = 300
+    const below = Math.round(rect.bottom + 4)
+    const viewport = Number(globalThis.innerHeight) || 0
+    setLangMenu({
+      top: viewport > 0 && below + estimate > viewport ? Math.max(8, Math.round(rect.top - estimate - 4)) : below,
+      left: Math.round(rect.left),
+      width: Math.max(Math.round(rect.width), 280),
+    })
+  }
+  const chooser = h('div', { key: 'choose', className: 'iw-setup-choose' }, [
+    h('div', { key: 't', className: 'iw-setup-choosetitle' }, tr('setupChooseLanguage')),
+    h('p', { key: 'h', className: 'iw-setup-choosehint' }, tr('setupChooseLanguageHint')),
+    h('button', {
+      key: 's',
+      ref: langButtonRef,
+      type: 'button',
+      className: 'iw-setup-select',
+      'aria-haspopup': 'listbox',
+      'aria-expanded': langMenu !== null,
+      onClick: toggleLangMenu,
+    }, [
+      h('span', { key: 'v', className: 'iw-setup-select-value' },
+        lang === '' ? tr('setupLanguagePlaceholder') : langLabel(lang)),
+      h('span', { key: 'c', className: 'iw-setup-select-caret' }),
+    ]),
+  ])
+  const langMenuNode = langMenu === null ? null : h('div', {
+    key: 'langmenu',
+    className: 'iw-setup-menu',
+    role: 'listbox',
+    style: { top: `${langMenu.top}px`, left: `${langMenu.left}px`, width: `${langMenu.width}px` },
   }, [
-    h('div', { key: 'title', className: 'iw-setup-title' }, tr('setupTitle')),
-    h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('setupBody'))),
-    h('ol', { key: 'steps', className: 'iw-setup-steps' }, [
+    h('button', {
+      key: 'java',
+      type: 'button',
+      className: `iw-setup-option${lang === 'java' ? ' iw-setup-option--on' : ''}`,
+      onClick: () => { pickLanguage('java'); setLangMenu(null) },
+    }, tr('setupLanguageJava')),
+    ...IDE_LSP_SERVERS.map((item) => h('button', {
+      key: item.id,
+      type: 'button',
+      className: `iw-setup-option${lang === item.id ? ' iw-setup-option--on' : ''}`,
+      onClick: () => { pickLanguage(item.id); setLangMenu(null) },
+    }, item.languages)),
+    h('button', {
+      key: 'other',
+      type: 'button',
+      className: `iw-setup-option${lang === 'other' ? ' iw-setup-option--on' : ''}`,
+      onClick: () => { pickLanguage('other'); setLangMenu(null) },
+    }, tr('setupLanguageOther')),
+  ])
+  const steps = [
       // 按钮就放在第 1 步下面：用户读到「点下面的按钮」时手边就是它。
       h('li', { key: 's1' }, [
         tr('setupStepGuide'),
@@ -246,23 +335,47 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
           className: 'iw-setup-manual',
           readOnly: true,
           rows: 6,
-          value: `${tr('setupGuidePrefix')}\n\n${ideGuideText('navigation')}`,
+          value: `${prefix}\n\n${guide}`,
           onFocus: (event) => event.target.select(),
         }) : null,
       ]),
-      // 服务器说明贴着第 2 步：服务器是一个只读 npm 包，链接给包说明页，
-      // 用户能看到装的是什么。
-      h('li', { key: 's2' }, [
-        tr('setupStepServer'),
-        h('div', { key: 'action', className: 'iw-setup-step-action' }, h('a', {
-          key: 'a',
-          href: 'https://www.npmjs.com/package/dsh-lsp-java',
-          target: '_blank',
-          rel: 'noreferrer',
-        }, 'npmjs.com/package/dsh-lsp-java')),
-      ]),
-      h('li', { key: 's3' }, tr('setupStepRestart')),
-    ]),
+      h('li', { key: 's2' }, tr('setupStepRestart')),
+  ]
+  // 装的是什么放在步骤下面一行说明：安装细节复制出去的引导里都有，不必占一个编号。
+  const serverNote = lang === 'java'
+    ? h('p', { key: 'note', className: 'iw-setup-note' }, [
+      tr('setupServerNoteJava'),
+      h('a', {
+        key: 'a',
+        href: 'https://www.npmjs.com/package/dsh-lsp-java',
+        target: '_blank',
+        rel: 'noreferrer',
+      }, 'npmjs.com/package/dsh-lsp-java'),
+    ])
+    : h('p', { key: 'note', className: 'iw-setup-note' },
+      tr('setupServerNote', { server: entry?.server ?? '', license: entry?.license ?? '' }))
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: onClose,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('setupTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, tr('setupTitle')),
+    h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('setupBody'))),
+    chooser,
+    lang === '' ? null
+      : lang === 'other'
+        ? h('p', { key: 'other', className: 'iw-setup-choosehint' }, tr('setupLanguageOtherHint'))
+        : h(React.Fragment, { key: 'guide' }, [
+          h('ol', { key: 'steps', className: 'iw-setup-steps' }, steps),
+          serverNote,
+        ]),
     still === true
       ? h('div', { key: 'still', className: 'iw-setup-still' }, tr('setupStill'))
       : null,
@@ -281,6 +394,8 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
         onClick: onClose,
       }, tr('setupClose')),
     ]),
+    // 菜单渲染在卡片最后（fixed 定位），后出现才压得住前面的内容。
+    langMenuNode,
   ]))
 }
 

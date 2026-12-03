@@ -3077,6 +3077,74 @@ html.iw-select-code .iw-code .iw-vision {
   justify-content: flex-end;
   gap: 8px;
 }
+/* 第一次进入时的语言选择：先选主语言，再给对应的安装引导。 */
+.iw-setup-choose { margin: 2px 0 16px; }
+.iw-setup-choosetitle { margin-bottom: 4px; font-size: 13.5px; font-weight: 600; }
+.iw-setup-choosehint { margin: 0 0 10px; color: var(--dsw-alias-label-secondary, #98a0ad); }
+.iw-setup-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+  padding: 5px 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+  border-radius: var(--dsw-radius-sm, 6px);
+  background: var(--dsw-alias-bg-layer-1, transparent);
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-setup-select:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.14)); }
+.iw-setup-select-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-setup-select-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  opacity: 0.7;
+}
+/* 语言下拉：fixed 定位，避免被卡片的 overflow 裁掉。 */
+.iw-setup-menu {
+  position: fixed;
+  z-index: 90;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--dsw-alias-bg-layer-1, #1b1d22);
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-md, 8px);
+  box-shadow: var(--dsw-elevation-prominent, 0 18px 48px rgba(0, 0, 0, 0.45));
+}
+.iw-setup-option {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm, 4px);
+  background: transparent;
+  color: var(--dsw-alias-label-primary, inherit);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-setup-option:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.14)); }
+.iw-setup-option--on { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-setup-note {
+  margin: 0 0 12px;
+  color: var(--dsw-alias-label-tertiary, #7b8492);
+  font-size: 12px;
+}
 
 /* ---- colour theme switcher (bottom-right corner of the status bar) ----
    The palettes live in themes/*.css and only override the alias tokens these

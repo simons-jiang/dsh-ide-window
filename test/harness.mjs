@@ -3857,7 +3857,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(bundleText.includes('setupCopyGuide'), 'the dialog offers the copy-for-AI button')
   check(!bundleText.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
   check(!bundleText.includes('setupStepScript'), 'the old step-by-step command keys are gone')
-  check(bundleText.includes('setupStepServer'), 'the dialog explains the Java server it installs')
+  check(bundleText.includes('setupServerNoteJava'), 'the dialog explains the Java server it installs in a note')
   check(!bundleText.includes('setupStepLicence'), 'the licence step is gone from the dialog')
 
   const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
@@ -3875,19 +3875,27 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'a placeholder is filled from the parameters', translator('floatStartCapped', { count: 7 }))
   check(translator('floatStartCapped').includes('{count}'),
     'without parameters the template is untouched')
-  for (const key of ['setupStepGuide', 'setupStepServer', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix']) {
+  for (const key of ['setupStepGuide', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix',
+    'setupChooseLanguage', 'setupChooseLanguageHint', 'setupLanguageJava', 'setupLanguageOther', 'setupLanguageOtherHint', 'setupLanguagePlaceholder', 'setupServerNote', 'setupServerNoteJava']) {
     check(typeof zh[key] === 'string' && zh[key] !== '' && typeof en[key] === 'string' && en[key] !== '', `locale key ${key} exists in both`)
   }
   // 序号交给 <ol>，文案里不要再写「第 1 步」，否则会 1. 第 1 步：重复。
-  check(!zh.setupStepGuide.startsWith('第') && !zh.setupStepServer.startsWith('第') && !zh.setupStepRestart.startsWith('第'),
+  check(!zh.setupStepGuide.startsWith('第') && !zh.setupStepRestart.startsWith('第'),
     'the list owns the numbering')
   check(zh.setupStepGuide.includes('复制安装引导') && zh.setupStepRestart.includes('退出 DSH'),
     'the steps name the copy button and the restart in order')
+  check(bundleText.includes('setupChooseLanguage') && bundleText.includes('setupLanguageOther'),
+    'the first-run dialog asks for a main language first')
+  check(bundleText.includes('iw-setup-menu') && bundleText.includes('iw-setup-select'), 'the language picker is a dropdown')
+  check(bundleText.includes("const [lang, setLang] = useState('')"),
+    'no language is preselected in the dialog')
+  check(zh.setupBody.includes('主语言') && !zh.setupBody.includes('Java 语言服务器'),
+    'the dialog body no longer assumes Java', zh.setupBody)
   check(!('setupLicence' in zh) && !('setupLicence' in en), 'the old licence-entry key is gone')
   check(!zh.setupBody.includes('账号') && !en.setupBody.includes('account'),
     'the dialog body does not ask for an account')
-  check(zh.setupStepServer.includes('dsh-lsp-java') && en.setupStepServer.includes('dsh-lsp-java'),
-    'the second step explains the server that gets installed')
+  check(zh.setupServerNoteJava.includes('dsh-lsp-java') && en.setupServerNoteJava.includes('dsh-lsp-java'),
+    'the note explains the server that gets installed')
   check(!zh.setupGuidePrefix.includes('--eula') && !en.setupGuidePrefix.includes('--eula'),
     'the copied prompt does not ask for licensing flags')
   for (const key of ['setupStepScript', 'setupCopyAll', 'setupCopying']) {
@@ -3930,9 +3938,16 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
 
   const typescript = sandbox.IDE_LSP_SERVERS.find((entry) => entry.id === 'typescript')
   const install = sandbox.ideLspGuide(typescript, 'install')
-  check(install.includes('npm install -g typescript typescript-language-server'), 'the install guide carries the install command')
+  check(install.includes('npm install -g typescript@6 typescript-language-server'), 'the install guide turns the install command into the pinned one')
   check(install.includes('extensionToLanguage:') && install.includes("'.ts': typescript"), 'the install guide carries the servers snippet')
   check(install.includes(typescript.note), 'the install guide carries the entry\'s own caveat')
+  // 两个踩过的坑：npm 上的 typescript 7.x 没有 lib/tsserver.js；全局那份要靠 tsserver.path 指过去。
+  check(install.includes("path: '<npm 全局包目录>/typescript/lib/tsserver.js'"), 'the snippet points tsserver at the global install')
+  check(install.includes('7.x') && install.includes('tsserver.js'), 'the guide explains why typescript is pinned to 6')
+  check(!install.includes('<npm 全局前缀>'), 'the snippet no longer calls the package directory an npm prefix')
+  check(install.includes('npm root -g') && install.includes("'<npm 全局包目录>/typescript-language-server/lib/cli.mjs'"),
+    'the snippet resolves the server entry under the package directory')
+  check(install.includes('"capabilities"') && install.includes('Content-Length'), 'the guide has a preflight initialize check before restarting')
   check(!install.includes('{{'), 'no placeholder survives the install guide')
   const remove = sandbox.ideLspGuide(typescript, 'remove')
   check(remove.includes('npm uninstall -g typescript typescript-language-server'), 'the remove guide carries the removal command')
