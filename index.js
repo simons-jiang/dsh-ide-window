@@ -967,13 +967,18 @@ function grepWorkspace(payload) {
     // two rows with the same path and line. The editor shows one row per line.
     const seen = new Set()
     let buffer = ''
+    let stderr = ''
     let settled = false
-    const finish = (failure) => {
+    const finish = (failure, fallback) => {
       if (settled) return
       settled = true
       if (failure !== undefined) reject(failure)
-      else resolve({ matches, truncated: matches.length >= MAX_GREP_MATCHES })
+      else resolve(fallback ?? { matches, truncated: matches.length >= MAX_GREP_MATCHES })
     }
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (chunk) => {
+      if (stderr.length < 4096) stderr += chunk
+    })
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
       buffer += chunk
@@ -1002,12 +1007,19 @@ function grepWorkspace(payload) {
     // An empty result from the fallback beats an error the user cannot act on.
     child.on('error', (error) => {
       logEvent('warn', 'grep', `ripgrep failed to start: ${error.message}`, binary)
-      finish(undefined)
+      finish(undefined, grepFallback(payload))
     })
     // rg exits 1 when nothing matched; that is an empty result, not a failure.
+    // Any other code is a real rg error (a Windows build rejecting a pattern or
+    // a glob, an unreadable file, a broken install). The Node scan is slower but
+    // it keeps Search Everywhere usable instead of turning every query into
+    // `grep-failed`.
     child.on('close', (code) => {
       if (code === 0 || code === 1) finish()
-      else finish(new RouteError(200, 'grep-failed', `ripgrep exited with ${code}`))
+      else {
+        logEvent('warn', 'grep', `ripgrep exited with ${code}; using the Node scan`, stderr.trim().slice(0, 500))
+        finish(undefined, grepFallback(payload))
+      }
     })
   })
 }
