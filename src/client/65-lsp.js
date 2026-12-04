@@ -549,7 +549,8 @@ function ideMethodSignatureOf(lines, declarationIndex, name) {
  * 是读结果时最要紧的信息。这里只做分组，不递归——调用链的“谁又调用了调用者”
  * 交给再次点击，避免一棵越爬越深的祖先树。
  */
-function ideGroupUsageRows(rows) {
+function ideGroupUsageRows(rows, tr) {
+  const translate = typeof tr === 'function' ? tr : (key) => key
   const root = { children: [], index: new Map(), count: 0 }
   const ensure = (parent, key, make, amount) => {
     let node = parent.index.get(key)
@@ -564,18 +565,33 @@ function ideGroupUsageRows(rows) {
   }
   for (const row of rows) {
     const amount = Number(row.uses) || 1
-    const module = ensure(root, row.module ?? '', () => ({ kind: 'module', label: row.module === '' ? '未分类' : row.module }), amount)
-    const pkg = ensure(module, `${module.key}/${row.package ?? ''}`, () => ({ kind: 'package', label: row.package === '' ? '(默认包)' : row.package }), amount)
+    const module = ensure(root, row.module ?? '', () => ({ kind: 'module', label: row.module === '' ? translate('usagesGroupUnclassified') : row.module }), amount)
+    const pkg = ensure(module, `${module.key}/${row.package ?? ''}`, () => ({ kind: 'package', label: row.package === '' ? translate('usagesGroupDefaultPackage') : row.package }), amount)
     const klass = ensure(pkg, `${pkg.key}/${row.path}`, () => ({ kind: 'class', label: row.className ?? '', path: row.path, line: 1 }), amount)
     const method = ensure(klass, `${klass.key}:${row.methodLine ?? 0}`, () => ({
       kind: 'method',
-      label: row.method === '' ? '(字段或静态块)' : row.method,
+      // 不在方法里的用法（import / 包声明 / 字段）用语言相关的占位名，判定本身
+      // 走 `methodScope`——文案换语言不影响分组与过滤。
+      label: row.method !== '' ? row.method : translate(ideUsageScopeKey(row.methodScope)),
       path: row.path,
       line: row.methodLine ?? row.line,
     }), amount)
     method.children.push({ key: `${row.path}:${row.line}`, kind: 'usage', path: row.path, line: row.line, snippet: row.snippet, uses: row.uses })
   }
   return root.children
+}
+
+/**
+ * 用法在文件里的归属：方法之外的行也要能分组（import / 包声明 / 字段块）。
+ *
+ * 用稳定的英文 id 记归属，界面上再翻成当前语言——早先是直接把 `(导入)` 这种
+ * 中文标签写进数据里，英文界面只能跟着显示中文，过滤 import 也靠比字符串。
+ */
+function ideUsageScopeKey(scope) {
+  if (scope === 'import') return 'usagesGroupImport'
+  if (scope === 'package') return 'usagesGroupPackage'
+  if (scope === 'fields') return 'usagesGroupFields'
+  return 'usagesGroupFields'
 }
 
 async function ideWithSnippets(store, locations) {
@@ -590,17 +606,20 @@ async function ideWithSnippets(store, locations) {
     // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，同样单列一行。
     let method = ''
     let methodLine
+    // `methodScope` 是归属的稳定标记（'method' / 'import' / 'package' / 'fields'），
+    // 界面文案由它翻出来；`method` 只放真实签名，没签名的行留空。
+    let methodScope = 'method'
     if (declaration !== undefined) {
       method = ideMethodSignatureOf(lines, declaration.index, declaration.name)
       methodLine = declaration.index + 1
     } else if (text.startsWith('import ')) {
-      method = '(导入)'
+      methodScope = 'import'
       methodLine = -1
     } else if (text.startsWith('package ')) {
-      method = '(包声明)'
+      methodScope = 'package'
       methodLine = -2
     } else {
-      method = '(字段或静态块)'
+      methodScope = 'fields'
       methodLine = 0
     }
     rows.push({
@@ -613,6 +632,7 @@ async function ideWithSnippets(store, locations) {
       package: parts.package,
       className: parts.className,
       method,
+      methodScope,
       methodLine,
     })
   }

@@ -277,11 +277,17 @@ function IdeUsageRow({ item, kind, onPick, needle }) {
   ])
 }
 
-/** One titled group inside the popup: implementations, then callers. */
-function IdeUsageSection({ section, onPick, needle }) {
+/**
+ * One titled group inside the popup: implementations, then callers.
+ *
+ * The usage tree is grouped here rather than when the answer arrives, so its
+ * sentinel labels（未分类 / 默认包 / 字段块）follow the active language.
+ */
+function IdeUsageSection({ section, onPick, needle, tr }) {
+  const tree = section.tree === true ? ideGroupUsageRows(section.rows, tr) : undefined
   return h('div', { className: 'iw-pop-section' }, [
     h('div', { key: 'h', className: 'iw-pop-section-head' }, section.title),
-    section.tree === undefined
+    tree === undefined
       ? section.rows.map((item) => h(IdeUsageRow, {
         key: `${section.key}:${item.path}:${item.line}`,
         item,
@@ -289,7 +295,7 @@ function IdeUsageSection({ section, onPick, needle }) {
         onPick,
         needle,
       }))
-      : h(IdeUsageTree, { key: 'tree', tree: section.tree, onPick, needle }),
+      : h(IdeUsageTree, { key: 'tree', tree, onPick, needle }),
   ])
 }
 
@@ -470,7 +476,7 @@ function IdeUsagePopup({ popup, onPick, onClose, store, tr }) {
     }),
     h('div', { key: 'body', className: 'iw-pop-body' }, total === 0
       ? h('div', { key: 'none', className: 'iw-hint' }, popup.empty ?? '')
-      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick, needle: popup.name }))),
+      : sections.map((section) => h(IdeUsageSection, { key: section.key, section, onPick, needle: popup.name, tr }))),
   ])
 }
 
@@ -551,10 +557,17 @@ function ideDeclarations(lines, from, to) {
   return found
 }
 
-/** How the counts read next to a declaration. */
-function ideVisionLabel(usages, implementations) {
-  const parts = [`${usages} 个用法`]
-  if (implementations > 0) parts.push(`${implementations} 个实现`)
+/**
+ * How the counts read next to a declaration.
+ *
+ * The label is composed with the active translator at render time (not cached
+ * as text): switching DSH's language must change it without re-querying LSP.
+ */
+function ideVisionLabel(usages, implementations, tr) {
+  const translate = typeof tr === 'function' ? tr : (key) => key
+  // 英文里 1 要读「1 usage」：单数单独一条文案，中文两种键值相同。
+  const parts = [translate(usages === 1 ? 'visionUsagesOne' : 'visionUsages', { count: usages })]
+  if (implementations > 0) parts.push(translate(implementations === 1 ? 'visionImplementationsOne' : 'visionImplementations', { count: implementations }))
   return parts.join(' · ')
 }
 
@@ -611,11 +624,18 @@ function ideVisionKey(root, tab) {
   return `${root}|${tab.path}|${tab.version}`
 }
 
-/** `line → label` already known for this file, counts and blame merged. */
-function ideVisionRows(root, tab, uncommittedLabel) {
+/**
+ * `line → label` already known for this file, counts and blame merged.
+ *
+ * The usage/implementation sentence is built here, from the cached counts, so it
+ * follows the active language; only the numbers are cached.
+ */
+function ideVisionRows(root, tab, uncommittedLabel, tr) {
   const key = ideVisionKey(root, tab)
   const rows = new Map()
-  for (const [line, text] of ideVisionCounts.get(key) ?? []) rows.set(line, text)
+  for (const [line, counts] of ideVisionCounts.get(key) ?? []) {
+    rows.set(line, ideVisionLabel(counts?.usages ?? 0, counts?.implemented ?? 0, tr))
+  }
   for (const [line, blame] of ideBlames.get(key)?.rows ?? []) {
     const label = blame.uncommitted ? uncommittedLabel : blame.label
     rows.set(line, [rows.get(line), label].filter(Boolean).join('  '))
@@ -719,7 +739,8 @@ function ideRequestVision(store, tab, declarations, done) {
           const contract = await ideContractReferences(store, tab.path, tab.text.split('\n'), declaration.name)
           const usages = ideVisionCount([...(references?.locations ?? []), ...contract], tab.path, line)
           const implemented = ideVisionCount(implementations?.locations, tab.path, line)
-          ideVisionCounts.get(key).set(line, ideVisionLabel(usages, implemented))
+          // 缓存的是数字，不是句子：语言切换后同一份计数要能换成另一种文案。
+          ideVisionCounts.get(key).set(line, { usages, implemented })
           done()
         }
       } finally {
@@ -983,19 +1004,19 @@ function IdeCodeView({ tab, tr, store, navigate }) {
   )
   const visionRows = useMemo(() => {
     if (tab.status !== 'ready' || tab.kind === 'jar' || rootPath === '') return new Map()
-    const rows = ideVisionRows(rootPath, tab, tr('annotateUncommitted'))
+    const rows = ideVisionRows(rootPath, tab, tr('annotateUncommitted'), tr)
     for (const line of [...rows.keys()]) {
       if (!declarationRows.has(line)) rows.delete(line)
     }
     return rows
-  }, [rootPath, tab.path, tab.version, tab.status, tab.kind, visionStamp, declarationRows])
+  }, [rootPath, tab.path, tab.version, tab.status, tab.kind, visionStamp, declarationRows, tr])
   // Git annotate: every line carries its commit, so it is a per-file mode.
   const annotateOn = store.getState().annotate?.[tab.path] === true
   const annotateRows = useMemo(() => {
     if (!annotateOn || tab.status !== 'ready' || tab.kind === 'jar' || rootPath === '') return undefined
     const cached = ideBlames.get(ideVisionKey(rootPath, tab))
     return ideAnnotateRows(cached?.rows, lines.length, tr('annotateUncommitted'), cached?.untracked === true)
-  }, [annotateOn, rootPath, tab.path, tab.version, tab.status, tab.kind, lines, visionStamp])
+  }, [annotateOn, rootPath, tab.path, tab.version, tab.status, tab.kind, lines, visionStamp, tr])
 
   // ---- symbol navigation --------------------------------------------------
   const [popup, setPopup] = useState(undefined)
@@ -1642,7 +1663,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           // 调用链只关心「谁调用了它」：import 不是调用点，树上不列；
           // 引用列表照旧保留 import（那确实是引用）。
           const chain = options.tree === true
-            ? grouped.callers.filter((row) => row.method !== '(导入)')
+            ? grouped.callers.filter((row) => row.methodScope !== 'import')
             : grouped.callers
           if (chain.length > 0) {
             const count = options.tree === true
@@ -1654,7 +1675,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
               title: `${label} (${count})`,
               rows: chain,
               count,
-              ...(options.tree === true ? { tree: ideGroupUsageRows(chain) } : {}),
+              ...(options.tree === true ? { tree: true } : {}),
             })
           }
         }

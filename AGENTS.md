@@ -44,7 +44,8 @@ client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
 build.mjs              把 17 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 615 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
 **为什么有切片 + 构建**：浏览器模块加载器每个包只吃**一个**文件，所以源码必须合并成一个 factory body。片段前缀数字 = 拼接顺序。
@@ -201,6 +202,20 @@ locale/{zh,en}.json    UI 文案（165 个键）；插件管理器也从这里�
 - 每次 `setCodeFontSize` / `setCodeFontFamily` / `setCodeLineHeight` / `setTreeFontSize` 都会发布一次，插件 `apply()` 时再发布一次初始值（后加载的插件才有东西可读）；`family` 是原始字体名（空 = 系统等宽），`lineHeight` 是倍数，`--iw-font-line-height` 是换算后的像素值。
 - 和主题一样**只有本插件写这三个通道**；`dsh-git-window` 只读。加字段时三处一起加，别只改 event。
 
+### 3.3.2 国际化：语言跟随 DSH 的「设置 → 通用 → 语言」
+
+**唯一事实来源是 `locale/{zh,en}.json`**（构建时内联成 `IDE_TEXT_ZH` / `IDE_TEXT_EN`，`meta` 只留给插件管理器）。**不要**在组件里写死中文或英文文案；中文注释不算。
+
+- **语言从哪来**：`ctx.locale`（DSH 的 locale 服务）的 `getSnapshot().active`，不是浏览器语言、也不是系统语言；`document.documentElement.lang` 只在没有 locale 服务时兜底。插件注册 `zh`/`en` 两个字典（外加 `zh-CN`/`zh-Hans` 别名），DSH 支持的其他语言（ja/es/fr/…）沿 DSH 自己的回退链落到英文。
+- **组件取 `t`，不取 `translate`**：槽位注册声明了 `locale: IDE_NS`，DSH 会把 `t` 作为 prop 注入，并且**每次语言切换都重新发一个 `t`**。所以组件统一用 `const tr = ideTranslateOf(props)`（`t` 优先，`translate` 兜底）。这条决定了 `useMemo(..., [tr])` 能不能在切换语言后重算——Code Vision 的「N 个用法」、用法树的「未分类/默认包/（导入）」、悬浮卡的「第 N / M 次」都靠它就地换语言，**缓存里存数字，不存句子**。
+- **纯函数要显式传 `tr`**：`ideVisionLabel(usages, impls, tr)`、`ideGroupUsageRows(rows, tr)`、`ideFloatNotice(event, tr)`、`ideFloatTranscript(entries, limit, tr)`、`ideLspGuide(entry, action, tr)`、`ideFloatDetail(text, max, tr)`；测试里不传时退回键名/空串，不要依赖模块级状态。
+- **store 也要翻译函数**：`store.setTranslator(translate)`（`apply()` 里注入），状态栏那种数据层生成的句子（「文件过大，仅加载前 N 行」）才不会写死中文。
+- **引导按语言取**：`ideGuideText(id)` 读 `ideActiveLang()`（镜像 `ctx.locale`），`docs/guides/<名>.md` 是中文、`<名>.en.md` 是英文，`build.mjs` 内联成 `{zh, en}`。**加一份引导 = 两个语言文件一起加**；`test/i18n.mjs` 会校验占位符集合一致、英文里没有中文。
+- **宿主不返回中文**：`index.js` 的 `RouteError` 用语言无关的英文 `message` 做诊断，结构化信息放 `details`（如 `{to, latest}`），客户端按 `code` 翻成当前语言（`ideLspUpdateErrorText`）。路由里的中文只允许出现在注释与日志里。
+- **语言服务目录**：命令、扩展名、id 是技术标识保持字面量；说明/按系统写的安装步骤用 `noteKey` / `installKey` / `removeKey` 指向字典（`ideLspGuideField` 解析），`serverIds` 的连接符也是字典键（`lspServerIdJoin`）。
+- **标点跟着语言走**：中文用「（）：、」，英文用半角。拼句子时用带占位符的键（`settingsLspVersionNote`、`settingsLspCopyWithAction`、`settingsMavenRepoInUseLine`、`shotFailedWith`、`floatRunningElapsed`），**不要**在代码里写 `（${x}）` 这种全角模板。
+- **验证**：`node test/i18n.mjs`（键集合、占位符、英文无中文、代码里用到的字面量键都在、引导按语言取）；界面本身在浏览器里切换 DSH 语言实测，切换后不需要刷新。
+
 ### 3.4 用到的 DSH 槽位
 
 | 槽 | 用途 |
@@ -272,7 +287,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **双击**三义：① 访问器 → 跳字段（Lombok 无源码 getter）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
 - 跳转成功后横幅显示 `→ 文件:行 · 查询 xms · 载入 yms`
 - **Mapper 方法 → XML 语句**：MyBatis 接口方法在 Java 里没有方法体，声明点击原先只会说「当前位置就是定义」。现在双击（或声明跳转）`@Mapper` / `*Mapper.java` 接口里的方法时，会去工作区找对应 mapper XML——**先按 `namespace="<包名.类名>"` 精确匹配**，找不到再按同名 `XMapper.xml`——然后跳到 `id="方法名"` 那一行（`<select>`/`<update>`/`<insert>`/`<delete>`/`<sql>` 都算）。找不到语句才退回原来的提示，绝不会跳到别的方法。判定是纯函数 `ideMapperLooksLikeMapper`（要求 `interface` 且带 `@Mapper` 或以 `Mapper` 结尾），正则由 `ideMapperStatementPattern` 生成，两者在 `test/harness.mjs` 里有用例
-- **用法树的分组信息**：`ideWithSnippets` 给每行补 `module/package/className/method/methodLine`（`ideUsageFileParts` + `ideEnclosingDeclaration` + `ideMethodSignatureOf`，签名跨行也能拼全参数类型；import/package/字段分别归到 `(导入)` / `(包声明)` / `(字段或静态块)`），`ideGroupUsageRows` 只分组不递归，计数按出现次数，和标题「引用 (23)」同一口径
+- **用法树的分组信息**：`ideWithSnippets` 给每行补 `module/package/className/method/methodLine`（`ideUsageFileParts` + `ideEnclosingDeclaration` + `ideMethodSignatureOf`，签名跨行也能拼全参数类型；import/package/字段用 `methodScope` 标记，界面文案由 `usagesGroupImport` / `usagesGroupPackage` / `usagesGroupFields` 翻出来，**不要再把中文标签写进数据里**），`ideGroupUsageRows` 只分组不递归，计数按出现次数，和标题「引用 (23)」同一口径
 - 注解类型名（`@OperateLog`）可点击；注解属性（`@Log(name=…)`）跳到注解类型里的 `name()` 声明——**先在工作区找同名注解文件**，找不到才去 jar 源码（工作区里被编辑的注解才是真身，jar 副本是被 `mvn install` 出来的）
 - **类型名双击**（类/接口/枚举/record/注解）→ 工作区里 `class|interface|enum|record|@interface <名字>` 的声明文件，其次才是依赖 jar 源码；jar 没有 `-sources` 时提示「该 jar 没有源码」（不反编译）。工作区里的类绝不能再被同模块的 sources jar 副本抢走
   - **类型位置不会被当成「方法声明」**：`extends ServiceImpl<…>` 这种行在 `ideIsMethodDeclaration` 眼里长得像「返回类型 + 名字」，于是双击类名会走「跳实现」分支——而对一个类来说 `goToImplementation` 返回的是**所有子类**（踩过：弹出「声明 (50)」一屏 Repository）。所以跳转前先过 `ideTypePositionAt`（`extends`/`implements`/`class`/`interface`/`enum`/`record` 之后、泛型参数位置、`new X` 之后都算类型位置），类型位置直接跳过实现兜底，走「类型 → 工作区文件 → jar 源码」那条链
@@ -293,14 +308,14 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。**先让用户选主语言，再给对应的引导，不要默认 Java**（不是所有人都写 Java）：语言用**下拉框**（自绘 `.iw-setup-select` + `.iw-setup-menu`，`position: fixed` 定在触发器下方、下面放不下就往上弹；**不要用原生 `<select>`**，理由同字体菜单），选项是 Java + `IDE_LSP_SERVERS` 里的 7 种语言 + 其他语言，**默认不选中**（显示「请选择语言」）；选 Java 走 `docs/guides/navigation.md`（`dsh-lsp-java`、链接 npm 包页），选其他语言走 `ideLspGuide(entry,'install')`（`lsp-install.md` 模板）并显示该服务器与安装命令，选「其他语言」只说明支持范围与设置入口。引导只有**两步**：①点按钮复制引导（按钮就在第 1 步下面）②完全退出 DSH 再开、点「重新检测」。**不要再加「第 2 步：说明装的是什么」**——安装细节复制出去的引导里全都有，没有账号/许可证配置就没必要单列一步（用户反馈）；要说明服务器，只在步骤下面放一行 `.iw-setup-note`（`这个引导会安装 pyright（MIT），不需要账号或授权。`，Java 用 `setupServerNoteJava` + npm 包链接）。下拉框一直显示，改选即换引导，不需要额外的「换一个语言」；语言多了也只是菜单变长，不会把卡片撑开。`setupBody` 文案不能写死 Java（`test/harness.mjs` 断言），语言选择在 `40-panel.js` 的 `IdeSetupDialog` 里用 `IDE_LSP_SERVERS` 生成。
   - **引导内联进 bundle**（`build.mjs` 把 `docs/guides/*.md` 读成 `const IDE_GUIDES = {…}`）：曾经由宿主路由 `/dsh-ide/guide` 按请求读文件，但宿主模块要重启 DSH 才重新加载——用户刷新页面拿到带按钮的新客户端、宿主还是旧的，点下去就是 404，而失败提示又在对话框背后的横幅上，表现成「点了没反应」（用户实测）。现在没有网络也没有版本耦合，`ideGuideText('navigation')` 直接取全文。
   - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
-  - 引导文件随包发布（`package.json` 的 `files` 里），`test/guide.mjs` 校验文件本身与「bundle 里确实带了两份引导」。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
+  - 引导文件随包发布（`package.json` 的 `files` 里，中英各一份），`test/guide.mjs` 校验中文原文、`test/i18n.mjs` 校验英文原文与占位符一致、bundle 里两种语言都在。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
 - **语言服务（设置 →「代码工作区」→「语言服务」）**：列 8 个服务器——TypeScript/JS、Python、Go、C/C++、Shell、SQL、YAML/JSON/HTML/CSS、Markdown；每行显示服务器名、许可、启动命令、扩展名与状态，右侧「安装 / 卸载」展开一段**给 AI 的引导**（来自 `docs/guides/lsp-install.md` / `lsp-remove.md`，构建时内联进 `IDE_GUIDES`，运行时用条目的 `yaml`/`install`/`remove` 替换 `{{…}}` 占位符），可复制、也可直接选中全文。
   - 状态是**学来的**，不做假检测：查询成功记 `ok`（已连接），宿主回 `LSP_UNAVAILABLE`（`no LSP provider handles`）记 `missing`（未配置），没查询过是「未检测」。**不要**用探测查询去检测——那会拉起服务器。
   - 点到没有服务器的语言（目录里有）时：双击 / ⌘+单击失败会弹 `IdeLspPromptDialog`（`40-panel.js` 渲染，`state.lspPrompt`），里面是安装引导 + 「设置 → 代码工作区 → 语言服务」的指路；目录外的语言维持原来的「未找到定义」。
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
   - **Java 服务器单独一行**：显示 `dsh-lsp-java` 的已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
-  - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成「<node 绝对路径>」「<npm 全局前缀>」。
+  - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成字典里的 `lspPlaceholderNode` / `lspPlaceholderPrefix`（「<node 绝对路径>」「<npm 全局包目录>」）；说明与 clangd 的系统安装步骤在 `noteKey` / `installKey` / `removeKey` 指向的字典里。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`dev · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
 - **引用格式**：`com.x.Y` / `com.x.Y#member`（`ideCodeReferenceOf`，只对 `src/main|test/java|kotlin|…` 下的源码有效，其他文件退回 `@路径#L行 名字`）；**同名方法（重载）要带全限定参数类型**（`ideSymbolReferenceOf` 读文件后判断：`#generate(java.lang.String, java.lang.Long)`，`java.lang.*` 与 import 进来的类型都补全，泛型参数也补），没有重载时保持短格式；符号菜单、文件树、⌘⇧C 都走它。

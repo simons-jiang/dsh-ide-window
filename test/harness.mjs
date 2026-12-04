@@ -1284,8 +1284,14 @@ function sourceFunction(name, file = undefined) {
   check(vision.ideDeclarations(lines, 3, 4).length === 0, 'a field-only range yields nothing', String(vision.ideDeclarations(lines, 3, 4).length))
   check(vision.ideDeclarations(lines, 5, 6).length === 1, 'a range only covers its own lines', String(vision.ideDeclarations(lines, 5, 6).length))
 
-  check(vision.ideVisionLabel(1, 1) === '1 个用法 · 1 个实现', 'counts read as a sentence', vision.ideVisionLabel(1, 1))
-  check(vision.ideVisionLabel(3, 0) === '3 个用法', 'zero implementations are omitted', vision.ideVisionLabel(3, 0))
+  const visionTr = (key, params) => ({
+    visionUsages: `${params.count} 个用法`,
+    visionUsagesOne: `${params.count} 个用法`,
+    visionImplementations: `${params.count} 个实现`,
+    visionImplementationsOne: `${params.count} 个实现`,
+  })[key] ?? key
+  check(vision.ideVisionLabel(1, 1, visionTr) === '1 个用法 · 1 个实现', 'counts read as a sentence', vision.ideVisionLabel(1, 1, visionTr))
+  check(vision.ideVisionLabel(3, 0, visionTr) === '3 个用法', 'zero implementations are omitted', vision.ideVisionLabel(3, 0, visionTr))
   const locations = [
     { path: 'a/B.java', line: 12 },
     { path: 'a/B.java', line: 12 },
@@ -3879,8 +3885,10 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   const translator = new Function([
     "const IDE_TEXT_ZH = { floatStartCapped: '卡片只保留最近 {count} 行，更早的请看会话框' }",
     "const IDE_TEXT_EN = { floatStartCapped: 'keeps the newest {count} rows' }",
+    'let ideLocaleService',
+    sourceFunction('ideLocaleIdOf', '10-core.js'),
     sourceFunction('ideMakeTranslator', '10-core.js'),
-    'return ideMakeTranslator({}, undefined)',
+    "return ideMakeTranslator({ locale: { getSnapshot: () => ({ active: 'zh' }) } }, undefined)",
   ].join('\n'))()
   check(translator('floatStartCapped', { count: 7 }).includes('7')
     && !translator('floatStartCapped', { count: 7 }).includes('{count}'),
@@ -3946,6 +3954,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     ${grabSource('ideLspStateOf', '57-lsp-servers.js')}
     const IDE_GUIDES = { 'lsp-install': ${JSON.stringify(lspInstallTemplate)}, 'lsp-remove': ${JSON.stringify(lspRemoveTemplate)} }
     function ideGuideText(id) { return IDE_GUIDES[id] ?? '' }
+    ${grabSource('ideLspGuideField', '57-lsp-servers.js')}
     ${grabSource('ideLspGuide', '57-lsp-servers.js')}
     return { IDE_LSP_SERVERS, ideLangOf, ideLspServerOfLang, ideLspNoProvider, ideLspSetupHint, ideLspGuide, ideLspStateOf }
   `)()
@@ -3966,11 +3975,16 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(sandbox.ideLangOf('a.md') === 'md' && sandbox.ideLspServerOfLang('md') === undefined,
     'markdown keeps its preview language but is no longer offered as a server', String(sandbox.ideLspServerOfLang('md')))
 
+  const zhDoc = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  const trZh = (key, params) => {
+    const text = zhDoc[key] ?? key
+    return params === undefined ? text : String(text).replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+  }
   const typescript = sandbox.IDE_LSP_SERVERS.find((entry) => entry.id === 'typescript')
-  const install = sandbox.ideLspGuide(typescript, 'install')
+  const install = sandbox.ideLspGuide(typescript, 'install', trZh)
   check(install.includes('npm install -g typescript@6 typescript-language-server'), 'the install guide turns the install command into the pinned one')
   check(install.includes('extensionToLanguage:') && install.includes("'.ts': typescript"), 'the install guide carries the servers snippet')
-  check(install.includes(typescript.note), 'the install guide carries the entry\'s own caveat')
+  check(install.includes(trZh(typescript.noteKey)), 'the install guide carries the entry\'s own caveat')
   // 两个踩过的坑：npm 上的 typescript 7.x 没有 lib/tsserver.js；全局那份要靠 tsserver.path 指过去。
   check(install.includes("path: '<npm 全局包目录>/typescript/lib/tsserver.js'"), 'the snippet points tsserver at the global install')
   check(install.includes('7.x') && install.includes('tsserver.js'), 'the guide explains why typescript is pinned to 6')
@@ -3979,7 +3993,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'the snippet resolves the server entry under the package directory')
   check(install.includes('"capabilities"') && install.includes('Content-Length'), 'the guide has a preflight initialize check before restarting')
   check(!install.includes('{{'), 'no placeholder survives the install guide')
-  const remove = sandbox.ideLspGuide(typescript, 'remove')
+  const remove = sandbox.ideLspGuide(typescript, 'remove', trZh)
   check(remove.includes('npm uninstall -g typescript typescript-language-server'), 'the remove guide carries the removal command')
   check(remove.includes('typescript') && !remove.includes('{{'), 'the remove guide names the server and has no placeholder')
 

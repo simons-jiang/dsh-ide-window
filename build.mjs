@@ -46,7 +46,20 @@ async function guides() {
   const entries = []
   for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md'], ['lsp-install', 'lsp-install.md'], ['lsp-remove', 'lsp-remove.md']]) {
     const text = toLf(await readFile(join(here, 'docs', 'guides', file), 'utf8'))
-    entries.push(`    ${JSON.stringify(id)}: ${JSON.stringify(text)},`)
+    // 英文版是同目录的 `<名字>.en.md`：没有就沿用中文原文（客户端读纯字符串的
+    // 形状仍然可用），有就按语言分档，界面语言切换时复制出去的是对应语言。
+    const englishFile = file.replace(/\.md$/u, '.en.md')
+    let english
+    try {
+      english = toLf(await readFile(join(here, 'docs', 'guides', englishFile), 'utf8'))
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error
+    }
+    if (english === undefined) {
+      entries.push(`    ${JSON.stringify(id)}: ${JSON.stringify(text)},`)
+    } else {
+      entries.push(`    ${JSON.stringify(id)}: { zh: ${JSON.stringify(text)}, en: ${JSON.stringify(english)} },`)
+    }
   }
   return `  const IDE_GUIDES = {\n${entries.join('\n')}\n  }`
 }

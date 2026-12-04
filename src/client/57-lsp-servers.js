@@ -36,7 +36,7 @@ const IDE_LSP_SERVERS = [
       "    '.mjs': javascript",
       "    '.cjs': javascript",
     ].join('\n'),
-    note: 'Node ≥ 22.22.2（DSH 自带 24.x 没问题）。`<node>` 换成 DSH 正在用的 node 绝对路径，`<prefix>` 换成 `npm root -g`（不是 `npm prefix -g`，那是它的上一级）。`typescript` 必须 `@6`：npm 上的 7.x 是原生版、包里没有 `lib/tsserver.js`，服务器只认它，装 7.x 会报 `Could not find a valid TypeScript installation`。`initializationOptions.tsserver.path` 指向全局那份 `tsserver.js`，缺了服务器只会去工作区找 typescript，在没有 ts 依赖的仓库里起不来——这两条都别改。',
+    noteKey: 'lspNoteTypescript',
   },
   {
     id: 'python',
@@ -59,7 +59,7 @@ const IDE_LSP_SERVERS = [
       "    '.py': python",
       "    '.pyi': python",
     ].join('\n'),
-    note: '不需要项目配置也能跳转；`<node>`/`<prefix>` 同 TypeScript。想换成更严的分支（basedpyright）时把包名换掉即可。',
+    noteKey: 'lspNotePython',
   },
   {
     id: 'go',
@@ -81,17 +81,17 @@ const IDE_LSP_SERVERS = [
       '  extensionToLanguage:',
       "    '.go': go",
     ].join('\n'),
-    note: '需要项目里有 `go.mod`；第一次查询会建索引，可能要几十秒。`gopls` 要能通过 `command` 找到（放在 PATH 上，或写 `go env GOPATH`/bin 的绝对路径）。',
+    noteKey: 'lspNoteGo',
   },
   {
     id: 'cpp',
     languages: 'C / C++',
     langs: ['c', 'cpp'],
     server: 'clangd',
-    license: 'Apache-2.0（LLVM exception）',
+    license: 'Apache-2.0 (LLVM exception)',
     start: 'clangd --background-index',
-    install: 'macOS: brew install llvm\nLinux: sudo apt install clangd\nWindows: 下载 LLVM 官方安装包（勾选 clangd / clang-tools）',
-    remove: 'macOS: brew uninstall llvm\nLinux: sudo apt remove clangd\nWindows: 在「应用」里卸载 LLVM',
+    installKey: 'lspInstallCpp',
+    removeKey: 'lspRemoveCpp',
     probe: 'clangd --version',
     exts: '.c .h .cpp .cc .cxx .hpp',
     extHint: '.c / .cpp',
@@ -108,7 +108,7 @@ const IDE_LSP_SERVERS = [
       "    '.cxx': cpp",
       "    '.hpp': cpp",
     ].join('\n'),
-    note: '尽量提供 `compile_commands.json`（CMake 加 `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`），否则只能做文件内跳转。`.h` 统一归 C。',
+    noteKey: 'lspNoteCpp',
   },
   {
     id: 'shell',
@@ -132,7 +132,7 @@ const IDE_LSP_SERVERS = [
       "    '.bash': shellscript",
       "    '.zsh': shellscript",
     ].join('\n'),
-    note: 'LSP 语言 id 是 `shellscript`。别名、source 进来的函数可能识别不到。',
+    noteKey: 'lspNoteShell',
   },
   {
     id: 'sql',
@@ -154,7 +154,7 @@ const IDE_LSP_SERVERS = [
       '  extensionToLanguage:',
       "    '.sql': sql",
     ].join('\n'),
-    note: 'sqls 需要它自己的配置文件（通常是 `~/.config/sqls/config.yml`）才有跨库/跨表跳转；没配置时只能文件内。',
+    noteKey: 'lspNoteSql',
   },
   {
     id: 'data',
@@ -191,7 +191,7 @@ const IDE_LSP_SERVERS = [
       "    '.scss': scss",
       "    '.less': less",
     ].join('\n'),
-    note: '三个服务器各管一类扩展名，可以只保留你用的那几个。`<node>`/`<prefix>` 同 TypeScript。',
+    noteKey: 'lspNoteData',
   },
 ]
 
@@ -233,18 +233,33 @@ function ideLspSetupHint(store, path, failure) {
   return entry
 }
 
+/**
+ * 条目里随语言变化的字段。
+ *
+ * 命令、扩展名这类是技术标识，两种语言一样；说明与按系统写的安装步骤是给人读
+ * 的文案，放在字典里（`noteKey` / `installKey` / `removeKey`），随 DSH 的语言
+ * 设置切换。
+ */
+function ideLspGuideField(entry, field, translate) {
+  const key = entry[`${field}Key`]
+  if (typeof entry[field] === 'string') return entry[field]
+  if (typeof key === 'string') return translate(key)
+  return ''
+}
+
 /** 引导占位符替换：<node>/<prefix> 用文字说明，不让 AI 照着占位符原样抄。 */
-function ideLspGuide(entry, action) {
+function ideLspGuide(entry, action, tr) {
+  const translate = typeof tr === 'function' ? tr : (key) => key
   const template = ideGuideText(action === 'remove' ? 'lsp-remove' : 'lsp-install')
   if (template === '') return ''
-  const serverId = (entry.serverIds ?? [entry.id]).join('`、`')
+  const serverId = (entry.serverIds ?? [entry.id]).join(translate('lspServerIdJoin'))
   return template
     .replaceAll('{{LANGUAGE}}', entry.languages)
     .replaceAll('{{SERVER}}', entry.server)
     .replaceAll('{{LICENSE}}', entry.license)
     .replaceAll('{{START}}', entry.start)
-    .replaceAll('{{INSTALL}}', entry.install)
-    .replaceAll('{{REMOVE}}', entry.remove)
+    .replaceAll('{{INSTALL}}', ideLspGuideField(entry, 'install', translate))
+    .replaceAll('{{REMOVE}}', ideLspGuideField(entry, 'remove', translate))
     .replaceAll('{{PROBE}}', entry.probe)
     .replaceAll('{{BIN}}', entry.bin)
     .replaceAll('{{EXTS}}', entry.exts)
@@ -252,8 +267,10 @@ function ideLspGuide(entry, action) {
     .replaceAll('{{SERVER_ID}}', serverId)
     // `<prefix>` 是 npm 的**包目录**（`npm root -g`），不是 `npm prefix -g`：
     // 写成「全局前缀」会让 AI 拼出 `<prefix>/xxx` 这种少一层 lib/node_modules 的路径。
-    .replaceAll('{{SERVER_YAML}}', entry.yaml.replaceAll('<node>', '<node 绝对路径>').replaceAll('<prefix>', '<npm 全局包目录>'))
-    .replaceAll('{{NOTE}}', entry.note)
+    .replaceAll('{{SERVER_YAML}}', entry.yaml
+      .replaceAll('<node>', translate('lspPlaceholderNode'))
+      .replaceAll('<prefix>', translate('lspPlaceholderPrefix')))
+    .replaceAll('{{NOTE}}', ideLspGuideField(entry, 'note', translate))
 }
 
 /** 条目在设置页的状态：已连接 / 未配置 / 未检测。 */
@@ -281,6 +298,9 @@ async function ideLspUpdateQuery(action) {
       return {
         ok: false,
         error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        // 宿主回的是语言无关的诊断信息；按 code 在界面上翻成当前语言。
+        code: typeof parsed.error?.code === 'string' ? parsed.error.code : '',
+        details: parsed.error?.details ?? {},
         // 升级失败时宿主会把实际执行的命令带回来，界面要能让用户直接复制。
         command: typeof parsed.error?.command === 'string' ? parsed.error.command : '',
       }
@@ -291,13 +311,29 @@ async function ideLspUpdateQuery(action) {
   }
 }
 
+/**
+ * 宿主失败码 → 当前语言的说明。
+ *
+ * 存的是 code 而不是句子，同一个失败在中英文界面都能读；未知的 code 用宿主原文。
+ */
+function ideLspUpdateErrorText(result, tr) {
+  if (result?.code === 'lsp-not-installed') return tr('settingsLspNotInstalled')
+  if (result?.code === 'lsp-update-stale') {
+    return tr('settingsLspUpdateStale', {
+      to: String(result.details?.to ?? ''),
+      latest: String(result.details?.latest ?? ''),
+    })
+  }
+  return String(result?.error ?? 'failed')
+}
+
 /** 版本行的文字：已装 → 最新 / 已是最新 / 未安装。 */
 function ideLspUpdateText(status, tr) {
   if (status === null || status === undefined) return tr('settingsLspUnknown')
   if (status.installed === '') return tr('settingsLspMissing')
-  if (status.latest === '') return `${status.installed}（${tr('settingsLspNoNetwork')}）`
+  if (status.latest === '') return tr('settingsLspVersionNote', { version: status.installed, note: tr('settingsLspNoNetwork') })
   if (status.updateAvailable === true) return `${status.installed} → ${status.latest}`
-  return `${status.installed}（${tr('settingsLspLatest')}）`
+  return tr('settingsLspVersionNote', { version: status.installed, note: tr('settingsLspLatest') })
 }
 
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
@@ -317,7 +353,7 @@ function IdeLspServersGroup({ tr, store }) {
       loading: false,
       status: result.ok ? result.value : null,
       // 成功时保留上一条（比如「已更新」），不要让刷新把它擦掉；失败才覆盖。
-      message: result.ok ? previous.message : `${tr('settingsLspCheckFailed')}: ${result.error}`,
+      message: result.ok ? previous.message : `${tr('settingsLspCheckFailed')}: ${ideLspUpdateErrorText(result, tr)}`,
       command: '',
       copied: false,
     }))
@@ -338,7 +374,7 @@ function IdeLspServersGroup({ tr, store }) {
       setUpdate((previous) => ({
         ...previous,
         busy: false,
-        message: `${tr('settingsLspUpdateFailed')}: ${result.error}`,
+        message: `${tr('settingsLspUpdateFailed')}: ${ideLspUpdateErrorText(result, tr)}`,
         command: result.command ?? '',
         copied: false,
       }))
@@ -349,7 +385,7 @@ function IdeLspServersGroup({ tr, store }) {
     setCopyState('')
   }
   const copyGuide = (entry, action) => {
-    const text = ideLspGuide(entry, action)
+    const text = ideLspGuide(entry, action, tr)
     if (text === '') {
       setCopyState('failed')
       return
@@ -451,7 +487,7 @@ function IdeLspServersGroup({ tr, store }) {
                 type: 'button',
                 className: 'iw-btn primary',
                 onClick: () => copyGuide(entry, guide.action),
-              }, `${tr('settingsLspCopy')}（${guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall')}）`),
+              }, tr('settingsLspCopyWithAction', { copy: tr('settingsLspCopy'), action: guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall') })),
               h('button', {
                 key: 'close',
                 type: 'button',
@@ -469,7 +505,7 @@ function IdeLspServersGroup({ tr, store }) {
               className: 'iw-lsp-guide-text',
               readOnly: true,
               rows: 8,
-              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action)}`,
+              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action, tr)}`,
               onFocus: (event) => event.target.select(),
             }),
           ])
@@ -492,7 +528,7 @@ function IdeLspPromptDialog({ tr, store, state, onClose }) {
   if (prompt === null) return null
   const entry = IDE_LSP_SERVERS.find((item) => item.id === prompt.id)
   if (entry === undefined) return null
-  const guide = ideLspGuide(entry, 'install')
+  const guide = ideLspGuide(entry, 'install', tr)
   const copy = () => {
     if (guide === '') {
       setCopyState('failed')

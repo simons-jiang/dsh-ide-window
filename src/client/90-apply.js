@@ -89,8 +89,8 @@ function idePanelTakenByOther() {
 }
 
 /** The always-available sidebar-foot control. */
-function IdeFooterAction({ wide, store, translate, openPanel, backToChat }) {
-  const tr = typeof translate === 'function' ? translate : (key) => key
+function IdeFooterAction({ t, wide, store, translate, openPanel, backToChat }) {
+  const tr = ideTranslateOf({ t, translate })
   void store
   const onClick = () => {
     const layout = store.layout()
@@ -133,6 +133,9 @@ function apply(ctx) {
   const store = ideCreateStore(refs)
   // 字体设置和主题一样对外发布一次：后加载的插件读 localStorage 就能同步。
   idePublishFont(ideFontSnapshot(store.getState()))
+  // 语言由 DSH 的「设置 → 通用 → 语言」决定：把 locale 服务交给纯函数用（安装
+  // 引导按语言取原文），也把翻译函数交给 store（状态栏里的句子不能写死中文）。
+  ideSetLocaleService(typeof ctx.get === 'function' ? (ctx.locale ?? ctx.get('locale')) : ctx.locale)
 
   let bound
   try {
@@ -154,6 +157,7 @@ function apply(ctx) {
     void error
   }
   const translate = ideMakeTranslator(ctx, bound)
+  store.setTranslator(translate)
   // 会话模式的标签：内置预设（standard/ptc/minimal/cordis）没有 name，文案在 DSH
   // 自己的 `settings.agentPreset` 命名空间里。借它的文案，和表头显示的一致。
   let presetText

@@ -43,8 +43,8 @@ function IdeToolButton({ title, on, onClick, children, disabled }) {
 }
 
 /** The entry in the conversation header: opens the code workspace. */
-function IdeHeaderEntry({ store, translate, openPanel }) {
-  const tr = typeof translate === 'function' ? translate : (key) => key
+function IdeHeaderEntry({ t, store, translate, openPanel }) {
+  const tr = ideTranslateOf({ t, translate })
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const active = state.rootPath !== ''
   return h('button', {
@@ -229,7 +229,7 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
     : IDE_LSP_SERVERS.find((item) => item.id === lang)
   const guide = lang === 'java'
     ? ideGuideText('navigation')
-    : entry === undefined ? '' : ideLspGuide(entry, 'install')
+    : entry === undefined ? '' : ideLspGuide(entry, 'install', tr)
   const prefix = lang === 'java' ? tr('setupGuidePrefix') : tr('lspGuidePrefix')
   const pickLanguage = (id) => {
     setLang(id)
@@ -403,8 +403,8 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
 /** How many times the panel body has rendered; a probe can read it. */
 let idePanelRenders = 0
 
-function IdePanel({ store, translate, onBackToChat, onToggleSidebar, onEnter, useSessions, useWorkspaces, navigate, paletteActions, onReferenceToChat }) {
-  const tr = typeof translate === 'function' ? translate : (key) => key
+function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter, useSessions, useWorkspaces, navigate, paletteActions, onReferenceToChat }) {
+  const tr = ideTranslateOf({ t, translate })
   const actions = paletteActions ?? []
 
   // 所有弹层共用一套拖动：手柄在标题栏上，面板挂载时装一次、卸载时摘掉。

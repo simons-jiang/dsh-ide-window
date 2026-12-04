@@ -1059,12 +1059,15 @@ class RouteError extends Error {
    * @param code - stable failure code.
    * @param message - what went wrong.
    * @param command - optional shell line the reader can run by hand.
+   * @param details - optional structured facts the client localizes by code.
    */
-  constructor(status, code, message, command = '') {
+  constructor(status, code, message, command = '', details = undefined) {
     super(message)
     this.status = status
     this.code = code
     this.command = command
+    // 结构化细节：客户端按 code 翻成当前语言时要用（例如版本号）。
+    this.details = details
   }
 }
 
@@ -1292,7 +1295,7 @@ function createThemeHandler() {
       const status = error instanceof RouteError ? error.status : 500
       const code = error instanceof RouteError ? error.code : 'internal'
       logEvent(status >= 500 ? 'error' : 'warn', 'route', `${ROUTE_THEME} → ${status} ${code}`, error?.message ?? String(error))
-      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '' } })
+      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '', ...(error instanceof RouteError && error.details !== undefined ? { details: error.details } : {}) } })
     }
   }
 }
@@ -1493,7 +1496,7 @@ async function lspUpdate() {
   lspUpdateInFlight = (async () => {
     const install = await lspInstall()
     if (install === null) {
-      throw new RouteError(404, 'lsp-not-installed', `没有找到已安装的 ${LSP_PACKAGE}（~/.local/lib/dsh-lsp 或 npm 全局目录）`)
+      throw new RouteError(404, 'lsp-not-installed', `no installed ${LSP_PACKAGE} found (~/.local/lib/dsh-lsp or the global npm directory)`, '', { package: LSP_PACKAGE })
     }
     const cache = join(tmpdir(), 'dsh-ide-npm-cache')
     // 用解析出来的具体版本，不用 `@latest`：标签在安装那一刻可能还是旧的，
@@ -1513,7 +1516,7 @@ async function lspUpdate() {
     if (latest !== '' && compareLspVersions(to, latest) < 0) {
       // npm 退出 0 但目录还是旧的（缓存/锁文件打架）：说清楚，不要报成功。
       const detail = String(result.output).trim().slice(-600)
-      throw new RouteError(502, 'lsp-update-stale', `装完仍是 ${to}（期望 ${latest}）${detail === '' ? '' : `：${detail}`}`, command)
+      throw new RouteError(502, 'lsp-update-stale', `still ${to} after the install (expected ${latest})${detail === '' ? '' : `: ${detail}`}`, command, { to, latest })
     }
     logEvent('info', 'lsp', `updated ${LSP_PACKAGE} ${install.version} → ${to}`, install.root)
     return { from: install.version, to, root: install.root, mode: install.mode }
@@ -1800,7 +1803,7 @@ function createHandler(ctx) {
       const status = error instanceof RouteError ? error.status : 500
       const code = error instanceof RouteError ? error.code : 'internal'
       logEvent(status >= 500 ? 'error' : 'warn', 'route', `${pathname} → ${status} ${code}`, error?.message ?? String(error))
-      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '' } })
+      writeJson(response, status, { ok: false, error: { code, message: error?.message ?? String(error), command: error instanceof RouteError ? error.command : '', ...(error instanceof RouteError && error.details !== undefined ? { details: error.details } : {}) } })
     }
   }
 }

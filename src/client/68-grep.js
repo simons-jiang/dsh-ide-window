@@ -193,7 +193,11 @@ async function ideDoctorQuery() {
  */
 function ideGuideText(id) {
   const guides = typeof IDE_GUIDES === 'object' && IDE_GUIDES !== null ? IDE_GUIDES : {}
-  const text = guides[id]
+  const entry = guides[id]
+  // 旧包的内联形状是纯字符串；新包按语言分档，跟 DSH 的语言设置走。
+  if (typeof entry === 'string') return entry
+  if (entry === null || typeof entry !== 'object') return ''
+  const text = entry[ideActiveLang()] ?? entry.en ?? entry.zh
   return typeof text === 'string' ? text : ''
 }
 

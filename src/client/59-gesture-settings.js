@@ -217,7 +217,7 @@ function mavenRowHint(tr, state) {
   const source = manual !== '' ? tr('settingsMavenRepoManual') : tr('settingsMavenRepoAuto')
   const missing = manual === '' && detected !== '' && state.mavenRepoDetectedExists !== true
   return h('div', { key: 'mavenhint', className: `iw-settings-hint${missing ? ' warn' : ''}` }, [
-    h('span', { key: 's' }, `${tr('settingsMavenRepoInUse')}（${source}）：`),
+    h('span', { key: 's' }, tr('settingsMavenRepoInUseLine', { source })),
     h('span', { key: 'p', className: 'iw-settings-hint-path' }, inUse),
     missing ? h('span', { key: 'm', className: 'iw-settings-hint-warn' }, ` · ${tr('settingsMavenRepoMissingDir')}`) : null,
   ])
@@ -231,8 +231,8 @@ function mavenRowHint(tr, state) {
  * navigation (like 归档管理), so the content is always visible.
  */
 function IdeWorkspaceSettingsSection(props) {
-  const { translate, store, platform, runtime, onPick, onRecord, onReset } = props
-  const tr = typeof translate === 'function' ? translate : (key) => key
+  const { store, platform, runtime, onPick, onRecord, onReset } = props
+  const tr = ideTranslateOf(props)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
   const [fontsOpen, setFontsOpen] = React.useState(false)

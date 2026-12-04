@@ -352,7 +352,7 @@ function ideFloatRow(row, tr, io) {
       icon: h(IdeThinkIcon, { size: 14 }),
       label: tr('floatThink'),
       preview: ideFloatPreview(row.text),
-      detail: ideFloatDetail(row.text),
+      detail: ideFloatDetail(row.text, IDE_FLOAT_DETAIL_MAX, tr),
     })
   }
   // Everything the agent was told that a human did not type: AGENTS.md, time,
@@ -365,7 +365,7 @@ function ideFloatRow(row, tr, io) {
       icon: h(IdeContextIcon, { size: 14 }),
       label: `${tr('floatContext')} · ${labelKey === undefined ? row.kind : tr(labelKey)}`,
       preview: ideFloatPreview(row.text),
-      detail: ideFloatDetail(row.text),
+      detail: ideFloatDetail(row.text, IDE_FLOAT_DETAIL_MAX, tr),
     })
   }
   // Every other event: approvals, background jobs, compaction, retries, todo
@@ -377,7 +377,7 @@ function ideFloatRow(row, tr, io) {
       icon: h(IdeNoticeIcon, { size: 14 }),
       label: row.labelKey === undefined || row.labelKey === '' ? row.kind : tr(row.labelKey),
       preview: ideFloatPreview(row.text),
-      detail: row.text === '' ? row.kind : ideFloatDetail(`[${row.kind}]\n${row.text}`),
+      detail: row.text === '' ? row.kind : ideFloatDetail(`[${row.kind}]\n${row.text}`, IDE_FLOAT_DETAIL_MAX, tr),
     })
   }
   // Questions cannot be answered here: DSH only accepts the answer in the
@@ -468,7 +468,7 @@ function ideFloatRow(row, tr, io) {
         h('div', { key: 'bubble', className: 'iw-float-bubble iw-float-question' }, [
           row.header === '' ? null : h('div', { key: 'h', className: 'iw-float-q-head' }, row.header),
           h('div', { key: 'q', className: 'iw-float-q-ask' }, row.question),
-          h('div', { key: 'a', className: 'iw-float-q-answer' }, picked.join('、')),
+          h('div', { key: 'a', className: 'iw-float-q-answer' }, picked.join(tr('listSeparator'))),
         ]),
       ])
     }
@@ -608,11 +608,17 @@ function ideFloatPreview(text, max = 160) {
   return flat.length > max ? `${flat.slice(0, max)}…` : flat
 }
 
-/** The body of an opened row: line breaks kept, runaway payloads clipped. */
-function ideFloatDetail(text, max = IDE_FLOAT_DETAIL_MAX) {
+/**
+ * The body of an opened row: line breaks kept, runaway payloads clipped.
+ *
+ * The truncation note is as localized as the rest of the card — the row text is
+ * data, but「已截断」is copy.
+ */
+function ideFloatDetail(text, max = IDE_FLOAT_DETAIL_MAX, tr) {
   const body = String(text ?? '').trim()
   if (body.length <= max) return body
-  return `${body.slice(0, max)}\n…（共 ${body.length} 字，已截断）`
+  const translate = typeof tr === 'function' ? tr : (key) => key
+  return `${body.slice(0, max)}\n${translate('floatTruncated', { count: body.length })}`
 }
 
 /** `tool/call.arguments` is the model's raw JSON string; pretty-print when it parses. */
@@ -669,37 +675,39 @@ function ideFloatTodoText(todos) {
  * Everything else that lands in the log, as `{ labelKey, text }`; null means the
  * event says nothing a person can read (a completed turn end).
  */
-function ideFloatNotice(event) {
+function ideFloatNotice(event, tr) {
+  const translate = typeof tr === 'function' ? tr : (key) => key
+  const detail = (text) => ideFloatDetail(text, IDE_FLOAT_DETAIL_MAX, translate)
   const data = event?.data ?? {}
   switch (event?.type) {
     case 'turn/end':
       if (data.reason?.kind === 'completed') return null
-      return { labelKey: 'floatNoticeTurnAborted', text: ideFloatDetail(JSON.stringify(data.reason ?? {}, null, 2)) }
+      return { labelKey: 'floatNoticeTurnAborted', text: detail(JSON.stringify(data.reason ?? {}, null, 2)) }
     case 'assistant/attempt':
-      return { labelKey: 'floatNoticeAttempt', text: ideFloatDetail(ideFloatAttemptFailure(data.stream)) }
+      return { labelKey: 'floatNoticeAttempt', text: detail(ideFloatAttemptFailure(data.stream)) }
     case 'llm/retry':
       return {
         labelKey: 'floatNoticeRetry',
-        text: ideFloatDetail(`第 ${data.retry ?? '?'} / ${data.maxRetries ?? '?'} 次\n${data.failure?.code ?? ''} ${data.failure?.message ?? ''}`.trim()),
+        text: detail(`${translate('floatRetryCount', { retry: data.retry ?? '?', max: data.maxRetries ?? '?' })}\n${data.failure?.code ?? ''} ${data.failure?.message ?? ''}`.trim()),
       }
     case 'approval/policy':
       return { labelKey: 'floatNoticeApprovalPolicy', text: String(data.policy ?? '') }
     case 'workspace/changes':
-      return { labelKey: 'floatNoticeWorkspace', text: Number.isFinite(data.turn) ? `回合 ${data.turn}` : '' }
+      return { labelKey: 'floatNoticeWorkspace', text: Number.isFinite(data.turn) ? translate('floatTurnCount', { turn: data.turn }) : '' }
     case 'job/registered':
-      return { labelKey: 'floatNoticeJob', text: ideFloatDetail(`${data.kind ?? ''} · ${data.label ?? ''}`) }
+      return { labelKey: 'floatNoticeJob', text: detail(`${data.kind ?? ''} · ${data.label ?? ''}`) }
     case 'job/settled':
-      return { labelKey: 'floatNoticeJobDone', text: ideFloatDetail(`${data.kind ?? ''} · ${data.label ?? ''}`) }
+      return { labelKey: 'floatNoticeJobDone', text: detail(`${data.kind ?? ''} · ${data.label ?? ''}`) }
     case 'compaction/start':
-      return { labelKey: 'floatNoticeCompaction', text: '开始' }
+      return { labelKey: 'floatNoticeCompaction', text: translate('floatCompactionStart') }
     case 'compaction/end':
-      return { labelKey: 'floatNoticeCompaction', text: '结束' }
+      return { labelKey: 'floatNoticeCompaction', text: translate('floatCompactionEnd') }
     case 'compaction/summary':
-      return { labelKey: 'floatNoticeCompactionSummary', text: ideFloatDetail(ideFloatTextOf(data.summary)) }
+      return { labelKey: 'floatNoticeCompactionSummary', text: detail(ideFloatTextOf(data.summary)) }
     case 'compaction/prune':
       return { labelKey: 'floatNoticePrune', text: `${Number(data.shadowedTokenCount ?? 0)} tokens` }
     case 'todo/write':
-      return { labelKey: 'floatNoticeTodo', text: ideFloatDetail(ideFloatTodoText(data.todos)) }
+      return { labelKey: 'floatNoticeTodo', text: detail(ideFloatTodoText(data.todos)) }
     case 'model/selection':
       return { labelKey: 'floatNoticeModel', text: `${data.provider ?? ''} / ${data.model ?? ''}` }
     case 'permission/preset':
@@ -719,21 +727,21 @@ function ideFloatNotice(event) {
         text: `${data.titleProvider ?? ''}\n${data.route?.provider ?? ''} / ${data.route?.model ?? ''}`,
       }
     case 'system/message':
-      return { labelKey: 'floatNoticeSystem', text: ideFloatDetail(ideFloatTextOf(data.message?.content)) }
+      return { labelKey: 'floatNoticeSystem', text: detail(ideFloatTextOf(data.message?.content)) }
     case 'developer/message': {
       const blocks = Array.isArray(data.message?.content) ? data.message.content : []
       const lines = blocks.map((block) => {
         const sign = block?.type === 'tool-addition' ? '+' : block?.type === 'tool-removal' ? '-' : '·'
         return `${sign} ${String(block?.toolName ?? block?.type ?? '')}`
       })
-      return { labelKey: 'floatNoticeTools', text: ideFloatDetail(lines.join('\n')) }
+      return { labelKey: 'floatNoticeTools', text: detail(lines.join('\n')) }
     }
     default:
-      return { labelKey: 'floatEvent', text: ideFloatDetail(JSON.stringify(data, null, 2)) }
+      return { labelKey: 'floatEvent', text: detail(JSON.stringify(data, null, 2)) }
   }
 }
 
-function ideFloatTranscript(entries, limit = IDE_FLOAT_MESSAGES) {
+function ideFloatTranscript(entries, limit = IDE_FLOAT_MESSAGES, tr) {
   if (!Array.isArray(entries)) return []
   const answers = ideFloatAnswers(entries)
   const results = ideFloatToolResults(entries)
@@ -892,7 +900,7 @@ function ideFloatTranscript(entries, limit = IDE_FLOAT_MESSAGES) {
     // Tool calls that joined no batch (no name) and every result are not rows.
     if (event.type === 'tool/result' || event.type === 'tool/call') continue
     if (IDE_FLOAT_SILENT_EVENTS.has(String(event.type))) continue
-    const notice = ideFloatNotice(event)
+    const notice = ideFloatNotice(event, tr)
     if (notice !== null) {
       rows.push({
         key: `n${event.seq}`,
@@ -2516,8 +2524,8 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
   ])
 }
 
-function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale }) {
-  const tr = typeof translate === 'function' ? translate : (key) => key
+function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale }) {
+  const tr = ideTranslateOf({ t, translate })
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [binding, setBinding] = useState(null)
   const bodyRef = useRef(null)
@@ -2900,7 +2908,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
       // 这里用的 `ideFloatTranscript` 默认只给 200 行，总数跟着被写成 200，
       // 「总数 > rowLimit」永远不成立——上拉到顶只会说「没有可加载的消息」，
       // 其实卡片自己手里还有更早的行没画出来。
-      const all = ideFloatTranscript(raw, Number.MAX_SAFE_INTEGER)
+      const all = ideFloatTranscript(raw, Number.MAX_SAFE_INTEGER, tr)
       const kept = ideFloatTranscriptWindow(all, rowCap)
       transcriptCappedRef.current = kept.capped
       transcriptTotalRef.current = kept.rows.length
@@ -2909,7 +2917,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     }
     read()
     return source.subscribe(read)
-  }, [binding, rowLimit, rowCap])
+  }, [binding, rowLimit, rowCap, tr])
 
   // The session directory, for the switcher in the header. The Workspace snapshot
   // carries the archive set, which is what keeps archived conversations out.
@@ -3077,7 +3085,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
             pinnedAdoptRef.current = true
             if (typeof startSession === 'function') startSession(sessionId)
           },
-        }, `＋ ${tr('floatNewSession')}`),
+        }, `+ ${tr('floatNewSession')}`),
         follow ? null : h('div', { key: 'pin', className: 'iw-float-menu-head' }, tr('floatPinnedHint')),
         sessionRows.length === 0
           ? h('div', { key: 'empty', className: 'iw-float-menu-empty' }, tr('floatSessionEmpty'))
@@ -4054,7 +4062,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
             pinnedAdoptRef.current = true
             if (typeof startSession === 'function') startSession(sessionId)
           },
-        }, '＋'),
+        }, '+'),
         h('div', { key: 'actions', className: 'iw-float-actions' }, [
           h('button', {
             key: 'shrink',
@@ -4145,7 +4153,7 @@ function IdeFloatingAsk({ store, sessions, modelDirectories, translate, openSess
     running
       ? h('div', { key: 'think', className: 'iw-float-thinking' }, [
         h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
-        h('span', { key: 't', className: 'iw-float-thinking-text' }, `${tr('floatRunning')}，${ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr)} ···`),
+        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
       ])
       : null,
     viewing === null ? null : h('div', { key: 'viewer', className: 'iw-float-viewer' }, [

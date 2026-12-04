@@ -56,6 +56,60 @@ const IDE_MAX_LINES = 6000
 const IDE_MAX_BYTES = 900000
 
 /**
+ * The locale service, captured at apply time.
+ *
+ * DSH owns the language: the General settings row writes the locale preference,
+ * the `locale` service publishes it, and every outlet re-renders on a switch.
+ * Plain helpers (the guide text picker, host-message translation) have no
+ * component props to read from, so the service is mirrored here once.
+ */
+let ideLocaleService
+
+/** Remember the locale service for helpers that render outside a component. */
+function ideSetLocaleService(service) {
+  ideLocaleService = service === null || typeof service !== 'object' ? undefined : service
+}
+
+/**
+ * The active locale id, from DSH's general settings first.
+ *
+ * The page language is only the last resort: it is what the shell mirrors, and
+ * on a non-browser run (the offline harness) there is no document at all.
+ */
+function ideLocaleIdOf(ctx) {
+  try {
+    const snapshot = (ctx?.locale ?? ideLocaleService)?.getSnapshot?.()
+    if (typeof snapshot?.active === 'string' && snapshot.active !== '') return snapshot.active
+  } catch (error) {
+    void error
+  }
+  if (typeof document !== 'undefined' && typeof document.documentElement?.lang === 'string') {
+    return document.documentElement.lang
+  }
+  return typeof navigator !== 'undefined' && typeof navigator.language === 'string' ? navigator.language : ''
+}
+
+/** The language this plugin ships a dictionary for: `zh` or `en` (English is the fallback). */
+function ideActiveLang() {
+  return /^zh/i.test(ideLocaleIdOf()) ? 'zh' : 'en'
+}
+
+/**
+ * The translate seat of a slot component.
+ *
+ * DSH synthesizes `t` for the registration's `locale` namespace and mints a NEW
+ * function on every locale revision. Taking it first is what makes memoized
+ * copy follow a language switch: `useMemo(..., [tr])` recomputes because `tr`
+ * is a different function. `translate` (our own bound translator) is the
+ * fallback for compositions that render the component directly.
+ */
+function ideTranslateOf(props) {
+  if (typeof props?.t === 'function') return props.t
+  if (typeof props?.translate === 'function') return props.translate
+  return (key) => (IDE_TEXT_EN[key] ?? key)
+}
+
+/**
  * Build the plugin's translator.
  *
  * The framework's `t` (from the `locale` registration option) is preferred, but
@@ -65,19 +119,7 @@ const IDE_MAX_BYTES = 900000
  * then the page language, decides between Chinese and English.
  */
 function ideMakeTranslator(ctx, boundT) {
-  const localeId = () => {
-    try {
-      const snapshot = ctx?.locale?.getSnapshot?.()
-      if (typeof snapshot?.active === 'string' && snapshot.active !== '') return snapshot.active
-    } catch (error) {
-      void error
-    }
-    if (typeof document !== 'undefined' && typeof document.documentElement?.lang === 'string') {
-      return document.documentElement.lang
-    }
-    return typeof navigator !== 'undefined' && typeof navigator.language === 'string' ? navigator.language : ''
-  }
-  const dictionary = () => (/^zh/i.test(localeId()) ? IDE_TEXT_ZH : IDE_TEXT_EN)
+  const dictionary = () => (/^zh/i.test(ideLocaleIdOf(ctx)) ? IDE_TEXT_ZH : IDE_TEXT_EN)
   // 文案里的 `{count}` / `{n}` 由调用方传参数填：少了这一步，界面上会原样
   // 显示 `{count}`（卡片顶部的「只保留最近 {count} 行」就踩过）。
   const fill = (text, params) => {
@@ -975,6 +1017,10 @@ function ideCodeLineHeightPx(fontSize, lineHeight) {
 function ideCreateStore(refs) {
   const prefs = ideReadPrefs()
   const defaultFloatSize = ideFloatDefaultSize()
+  // 文案随 DSH 的语言设置走：apply() 把插件自己的翻译函数交给 store，状态栏
+  // 这类纯数据层生成的句子才不会写死中文（英文界面里「文件过大」曾是最后一
+  // 个漏网的中文串）。
+  let storeTranslate = (key) => (IDE_TEXT_EN[key] ?? key)
   let state = {
     sessionId: null,
     // The floating quick-ask card: shown whenever the code workspace owns the
@@ -1333,7 +1379,7 @@ function ideCreateStore(refs) {
     }
     const truncated = eof !== true
     if (truncated) {
-      patch({ liveNotice: `文件过大，仅加载前 ${lines} 行` })
+      patch({ liveNotice: storeTranslate('fileTooLargeNotice', { lines }) })
     }
     patch({ lastLoadMs: Math.round(ideNow() - startedAt), lastLoadPath: tab.path })
     putTab(tab.path, {
@@ -2272,6 +2318,10 @@ function ideCreateStore(refs) {
   return {
     subscribe,
     getState,
+    /** Hand the store the active translator (language comes from DSH's settings). */
+    setTranslator: (translate) => {
+      if (typeof translate === 'function') storeTranslate = translate
+    },
     rememberSession,
     setFloatOpen,
     setFloatCollapsed,

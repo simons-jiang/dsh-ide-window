@@ -25,12 +25,15 @@
     "docs/guides/navigation.md",
     "docs/guides/install.md",
     "docs/guides/lsp-install.md",
-    "docs/guides/lsp-remove.md"
+    "docs/guides/lsp-remove.md",
+    "docs/guides/navigation.en.md",
+    "docs/guides/lsp-install.en.md",
+    "docs/guides/lsp-remove.en.md"
   ],
   "scripts": {
     "build": "node build.mjs",
     "check": "node --check index.js && node --check client.js",
-    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/grep.mjs && node test/status.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/inference.mjs && node test/maven.mjs && node test/theme.mjs && node test/screenshot.mjs && node test/guide.mjs"
+    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/grep.mjs && node test/status.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/inference.mjs && node test/maven.mjs && node test/theme.mjs && node test/screenshot.mjs && node test/guide.mjs && node test/i18n.mjs"
   },
   "dsh": {
     "bundle": {
