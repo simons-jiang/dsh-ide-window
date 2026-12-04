@@ -7,6 +7,10 @@ DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「
 - 仓库：<https://github.com/simons-jiang/dsh-ide-window>
 - 包名：`dsh-ide-window`（已发布到 npm）
 
+![代码工作区：文件树、编辑标签页与实时源码](assets/screenshot-workspace.png)
+
+![⌘+单击方法名，弹出引用与耗时](assets/screenshot-usages.png)
+
 ---
 
 ## 一、安装

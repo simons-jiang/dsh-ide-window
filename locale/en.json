@@ -63,7 +63,8 @@
   "shortcutFloatToggle": "Toggle the assistant card",
   "meta": {
     "title": "Code Workspace",
-    "description": "Turns the centre area into a code workspace: a workspace file tree, editor tabs and a live-updating source view, with the left navigation column hidden."
+    "description": "Turns the centre area into a code workspace: a workspace file tree, editor tabs and a live-updating source view, with the left navigation column hidden.",
+    "detail": "docs/DETAIL.md"
   },
   "title": "Code Workspace",
   "subtitle": "Workspace",
