@@ -3498,6 +3498,8 @@ function floatTranscriptSource() {
     sourceFunction('ideTextualIsReceiverCall', '65-lsp.js'),
     sourceFunction('ideLangOf', '10-core.js'),
     sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideIsCommentLine', '65-lsp.js'),
+    sourceFunction('ideCodeOnly', '65-lsp.js'),
     `async ${sourceFunction('ideTextualCallers', '65-lsp.js')}`,
     'return ideTextualCallers',
   ].join('\n'))
@@ -3535,6 +3537,37 @@ function floatTranscriptSource() {
   check(JSON.stringify(fiveParam.map((row) => row.line)) === '[8]', 'a bare call in the declaring file counts, and the other overload does not', JSON.stringify(fiveParam.map((row) => row.line)))
   check(JSON.stringify(threeParam.map((row) => row.line)) === '[11]', 'each overload keeps its own bare call', JSON.stringify(threeParam.map((row) => row.line)))
   check(fiveParam.every((row) => row.path === '/ws/Impl.java'), 'a bare call in another file is not a caller', JSON.stringify(fiveParam.map((row) => row.path)))
+
+  // 方法名是 `value` 时不能退回 `getValue(`：那是另一个方法（Mockito 的访问器），
+  // 只有「点的是字段」并且接收者类型对得上时才允许访问器兜底。
+  const accessorFiles = {
+    '/ws/Holder.java': ['class Holder {', '    Entity entity;', '    void run() {', '        entity.getValue();', '    }', '}'],
+    '/ws/MockTest.java': ['class MockTest {', '    void t(ArgumentCaptor<Entity> captor) {', '        assertThat(captor.getValue());', '    }', '}'],
+  }
+  const accessorStore = {
+    getState: () => ({ rootPath: '/ws', sessionId: 's' }),
+    readText: async (sessionId, root, path) => ({ ok: true, value: (accessorFiles[path] ?? []).join('\n') }),
+  }
+  const accessorMatches = [
+    { path: '/ws/Holder.java', line: 4, text: accessorFiles['/ws/Holder.java'][3] },
+    { path: '/ws/MockTest.java', line: 3, text: accessorFiles['/ws/MockTest.java'][2] },
+  ]
+  const accessorOf = textualCallers(() => ({ ok: true, matches: accessorMatches }))
+  const methodClick = await accessorOf(accessorStore, '/ws/Entity.java', { line: 1, character: 17 }, 'value', 10, { requireReceiver: true, ownerNames: ['Entity'] })
+  check(methodClick.length === 0, 'a method named value does not fall back to getValue callers', JSON.stringify(methodClick))
+  const fieldClick = await accessorOf(accessorStore, '/ws/Entity.java', { line: 1, character: 17 }, 'value', 10, { requireReceiver: true, allowAccessors: true, ownerNames: ['Entity'] })
+  check(fieldClick.length === 1 && fieldClick[0].path === '/ws/Holder.java',
+    'the accessor fallback keeps the receiver type check', JSON.stringify(fieldClick.map((row) => `${row.path}:${row.line}`)))
+
+  // 注释里的调用不是调用方。
+  const commentMatches = [
+    { path: '/ws/Doc.java', line: 3, text: '// advance(billId, DRAFT, VOIDED) 旧写法' },
+    { path: '/ws/Impl.java', line: 8, text: callImpl[7] },
+  ]
+  const commentOf = textualCallers(() => ({ ok: true, matches: commentMatches }))
+  const commentRows = await commentOf(callStore, '/ws/Impl.java', { line: 3, character: 17 }, 'advance', 10, { requireReceiver: true, ownerNames: ['Impl'] })
+  check(commentRows.length === 1 && commentRows[0].path === '/ws/Impl.java',
+    '注释里的调用不算调用方', JSON.stringify(commentRows.map((row) => `${row.path}:${row.line}`)))
 
   const distinct = new Function([
     sourceFunction('ideChainSignature', '66-callchain.js'),
@@ -4119,6 +4152,8 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   const textualOf = new Function(`
     ${grabSource('ideLangOf', '10-core.js')}
     ${grabSource('ideJavaFallbacksApply', '65-lsp.js')}
+    ${sourceFunction('ideIsCommentLine', '65-lsp.js')}
+    ${sourceFunction('ideCodeOnly', '65-lsp.js')}
     async ${sourceFunction('ideTextualCallers', '65-lsp.js')}
     const ideGrepQuery = async () => { throw new Error('非 Java 文件不应搜索工作区') }
     return ideTextualCallers
@@ -4131,6 +4166,169 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     10,
   )
   check(Array.isArray(rows) && rows.length === 0, 'YAML 属性不产生 Java 调用方', JSON.stringify(rows))
+
+  // 依赖源码标签（`#jar#<全限定名>`）也是 Java：文本兜底必须生效。
+  check(gateOf('#jar#org.mybatis.spring.annotation.MapperScan') === true, 'jar 源码标签按 Java 跑文本兜底')
+
+  const classNameOf = new Function(`
+    ${sourceFunction('ideBasename', '10-core.js')}
+    ${sourceFunction('ideClassName', '70-palette.js')}
+    return ideClassName
+  `)()
+  check(classNameOf('#jar#org.mybatis.spring.annotation.MapperScan') === 'MapperScan',
+    'jar 路径的类名取全限定名的最后一段', classNameOf('#jar#org.mybatis.spring.annotation.MapperScan'))
+  check(classNameOf('src/main/java/demo/B.java') === 'B', '普通路径仍然去掉扩展名')
+
+  // 语义查询绝不把合成路径发给语言服务：发了就是一条 LSP_UNAVAILABLE 横幅。
+  const probe = new Function(`
+    const ideLspUnsupported = new Set()
+    let fetches = 0
+    const fetch = async () => { fetches += 1; return { json: async () => ({ ok: true, value: {} }) } }
+    const ideLspUrl = () => 'http://dsh.internal/dsh-ide/lsp'
+    const ideLspUnsupportedBy = () => false
+    const ideLogRecord = () => {}
+    async ${sourceFunction('ideLspQuery', '65-lsp.js')}
+    return { query: ideLspQuery, fetches: () => fetches }
+  `)()
+  let skippedCode = ''
+  try {
+    await probe.query({ operation: 'goToDefinition', filePath: '/ws/#jar#demo.B', workspaceRoot: '/ws', position: { line: 1, character: 1 } })
+  } catch (error) {
+    skippedCode = error?.code ?? ''
+  }
+  check(skippedCode === 'lsp-jar-source', 'jar 源码的语义查询在本地就停下', skippedCode)
+  check(probe.fetches() === 0, '一个请求都不发给语言服务', String(probe.fetches()))
+
+  // 依赖源码里点类型：按整词扫工作区，声明行不算引用。
+  const typeRefsOf = new Function(`
+    const ideRegexEscape = (text) => String(text)
+    ${sourceFunction('ideIsCommentLine', '65-lsp.js')}
+    ${sourceFunction('ideCodeOnly', '65-lsp.js')}
+    ${grabSource('ideIsTypeDeclaration', '65-lsp.js')}
+    ${grabSource('ideIsFieldDeclaration', '65-lsp.js')}
+    const ideGrepQuery = async () => ({ ok: true, matches: [
+      { path: 'src/Application.java', line: 12, text: '@MapperScan("com.x.mapper")' },
+      { path: 'src/Config.java', line: 3, text: 'public interface MapperScan {' },
+      { path: 'src/Other.java', line: 8, text: 'import org.mybatis.spring.annotation.MapperScan;' },
+      { path: 'src/Doc.java', line: 5, text: ' * 通过 MapperScan 扫描' },
+    ] })
+    async ${sourceFunction('ideTextualTypeReferences', '65-lsp.js')}
+    return ideTextualTypeReferences
+  `)()
+  const typeRows = await typeRefsOf({ getState: () => ({ rootPath: '/ws' }) }, 'MapperScan', 10)
+  check(typeRows.length === 2, '类型引用排除了声明行', JSON.stringify(typeRows.map((row) => `${row.path}:${row.line}`)))
+  check(typeRows[0]?.line === 12 && typeRows[1]?.line === 8, '注解与 import 都算类型引用', JSON.stringify(typeRows))
+
+  // 方法参数的类型没有写在行首：jar 源码里 `importingClassMetadata.getX()` 也要能定位。
+  const parameterTypeOf = new Function(`
+    ${sourceFunction('ideRegexEscape', '65-lsp.js')}
+    ${grabSource('ideParameterTypeOf', '65-lsp.js')}
+    return ideParameterTypeOf
+  `)()
+  check(parameterTypeOf(['    public void run(AnnotationMetadata importingClassMetadata, int n) {'], 'importingClassMetadata') === 'AnnotationMetadata',
+    '方法参数的类型来自签名', parameterTypeOf(['    public void run(AnnotationMetadata importingClassMetadata, int n) {'], 'importingClassMetadata'))
+  check(parameterTypeOf(['        importingClassMetadata.getX();'], 'importingClassMetadata') === '',
+    '调用行不算参数声明')
+
+  // jar 里的注解属性按「注解被用在哪」找，不按方法名找。
+  const annotationFiles = {
+    'src/Application.java': [
+      '@EnableFeignClients(basePackages = "com.x")',
+      'class Application {}',
+    ],
+    'src/Config.java': [
+      '@OperateLog(operateType = "X")',
+      'class Config {}',
+    ],
+    'src/Multi.java': [
+      '@OperateLog(',
+      '    module = "order",',
+      '    bizNo = "N1"',
+      ')',
+      'class Multi {}',
+    ],
+    'src/Comment.java': [
+      '// @OperateLog(operateType = "OLD") 是历史写法',
+      '/**',
+      ' * @OperateLog(operateType = "DOC")',
+      ' */',
+      'class Comment {}',
+    ],
+    'src/Shorthand.java': [
+      '@EnableFeignClients("com.y")',
+      'class Shorthand {}',
+    ],
+    // 缩进的方法级注解：grep 回的是 trim 过的行，列号必须按原行算。
+    'src/Indented.java': [
+      'class Indented {',
+      '    @OperateLog(operateType = "Y")',
+      '    void run() {}',
+      '}',
+    ],
+  }
+  const annotationOf = new Function(`
+    const IDE_MAX_TEXTUAL_FILES = 12
+    const ideJavaFallbacksApply = (path) => String(path).startsWith('#jar#')
+    const annotationFiles = ${JSON.stringify(annotationFiles)}
+    const ideGrepQuery = async () => ({ ok: true, matches: [
+      { path: 'src/Application.java', line: 1, text: '@EnableFeignClients(basePackages = "com.x")' },
+      { path: 'src/Config.java', line: 1, text: '@OperateLog(operateType = "X")' },
+      { path: 'src/Multi.java', line: 1, text: '@OperateLog(' },
+      { path: 'src/Comment.java', line: 1, text: '// @OperateLog(operateType = "OLD") 是历史写法' },
+      { path: 'src/Comment.java', line: 3, text: ' * @OperateLog(operateType = "DOC")' },
+      { path: 'src/Shorthand.java', line: 1, text: '@EnableFeignClients("com.y")' },
+      { path: 'src/Indented.java', line: 2, text: '@OperateLog(operateType = "Y")' },
+    ] })
+    const store = {
+      getState: () => ({ rootPath: '/ws', sessionId: 's' }),
+      readText: async (sessionId, root, path) => ({ ok: true, value: (annotationFiles[path] ?? []).join('\\n') }),
+    }
+    const lineOf = (rows, line) => rows[line - 1] ?? ''
+    ${sourceFunction('ideRegexEscape', '65-lsp.js')}
+    ${sourceFunction('ideIsCommentLine', '65-lsp.js')}
+    ${sourceFunction('ideCodeOnly', '65-lsp.js')}
+    ${sourceFunction('ideAnnotationBlock', '65-lsp.js')}
+    ${sourceFunction('ideAnnotationSetsAttribute', '65-lsp.js')}
+    ${grabSource('ideLineDeclaresMethod', '65-lsp.js')}
+    ${grabSource('ideAnnotationDeclaredName', '65-lsp.js')}
+    async ${sourceFunction('ideTextualAnnotationUses', '65-lsp.js')}
+    return (tabPath, lines, position, name, limit) => ideTextualAnnotationUses(store, tabPath, lines, position, name, limit)
+  `)()
+  const enableLines = ['public @interface EnableFeignClients {', '    String[] value() default {};', '}']
+  const enableRows = await annotationOf(
+    '#jar#org.springframework.cloud.openfeign.EnableFeignClients',
+    enableLines,
+    { line: 1, character: 17 },
+    'value',
+    10,
+  )
+  check(enableRows.length === 1 && enableRows[0].path === 'src/Shorthand.java', 'value 只列简写用法，设置了别的属性不算', JSON.stringify(enableRows.map((row) => `${row.path}:${row.line}`)))
+
+  const operateLines = [
+    'public @interface OperateLog {',
+    '    String operateType();',
+    '    String bizNo() default "";',
+    '}',
+  ]
+  const operateRows = await annotationOf(
+    '#jar#com.x.log.OperateLog',
+    operateLines,
+    { line: 1, character: 11 },
+    'operateType',
+    10,
+  )
+  check(operateRows.length === 2 && operateRows[0].path === 'src/Config.java' && operateRows[1].path === 'src/Indented.java',
+    'operateType 只列设置了它的注解（含缩进的方法级注解）', JSON.stringify(operateRows.map((row) => `${row.path}:${row.line}`)))
+
+  const bizNoRows = await annotationOf(
+    '#jar#com.x.log.OperateLog',
+    operateLines,
+    { line: 2, character: 11 },
+    'bizNo',
+    10,
+  )
+  check(bizNoRows.length === 1 && bizNoRows[0].path === 'src/Multi.java' && bizNoRows[0].line === 3,
+    'bizNo 只列真正赋值的地方，且落到赋值行', JSON.stringify(bizNoRows.map((row) => `${row.path}:${row.line}`)))
 }
 
 // ---- ⌘+单击：YAML 不跑 Java 兜底，Java 仍然跑 ----

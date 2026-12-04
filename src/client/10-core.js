@@ -1456,7 +1456,9 @@ function ideCreateStore(refs) {
       if (disposed || state.rootPath === '') return
       const map = ideReadViewMap()
       map[state.rootPath] = {
-        tabs: state.tabs.slice(0, 16).map((tab) => ({
+        // jar 源码标签是合成视图（`#jar#<全限定名>`），下次会话里没有原文可恢复：
+        // 存回去只会恢复成一个读写不出来的假文件。它们按需重新打开即可。
+        tabs: state.tabs.filter((tab) => !String(tab.path).startsWith('#jar#')).slice(0, 16).map((tab) => ({
           path: tab.path,
           reveal: typeof tab.reveal === 'number' ? tab.reveal : null,
         })),
@@ -1483,6 +1485,8 @@ function ideCreateStore(refs) {
     const tabs = []
     for (const entry of Array.isArray(saved.tabs) ? saved.tabs.slice(0, 16) : []) {
       if (typeof entry?.path !== 'string' || entry.path === '') continue
+      // 旧版本把 jar 标签也存了进来：这类合成路径恢复不出来，直接跳过。
+      if (entry.path.startsWith('#jar#')) continue
       const split = ideSplitPath(entry.path)
       tabs.push({
         path: entry.path,
@@ -1850,6 +1854,12 @@ function ideCreateStore(refs) {
    * not be open, and nothing here should change the editor.
    */
   async function readLines(path) {
+    // jar 源码标签是合成路径（`#jar#<全限定名>`）：文本已经在内存里，不能拿它去
+    // 请求工作区文件（会读失败，文本兜底拿不到点击所在行）。
+    if (typeof path === 'string' && path.startsWith('#jar#')) {
+      const tab = state.tabs.find((entry) => entry.path === path)
+      return typeof tab?.text === 'string' ? tab.text.split('\n') : []
+    }
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) return []
@@ -1989,6 +1999,23 @@ function ideCreateStore(refs) {
     // runs after the tab is up instead of gating the jump.
     openFile(relative, { line })
     void Promise.resolve().then(() => revealInTree(relative))
+    return true
+  }
+
+  /**
+   * Scroll an already-open jar-source tab to one line.
+   *
+   * `openAt` speaks workspace paths only, so a definition that lands inside the
+   * same synthesized tab (a Lombok getter resolving to its field) still needs a
+   * way to reveal the line.
+   *
+   * @returns whether the tab exists.
+   */
+  function revealJarTab(path, line) {
+    const tab = state.tabs.find((entry) => entry.path === path)
+    if (tab === undefined) return false
+    patch({ activePath: path })
+    if (Number.isFinite(line) && line > 0) putTab(path, { reveal: Math.floor(line), revealApplied: undefined })
     return true
   }
 
@@ -2535,6 +2562,7 @@ function ideCreateStore(refs) {
     setPaletteOpen,
     restoreView,
     openJarSource,
+    revealJarTab,
     goBack,
     goForward,
     setWatching,

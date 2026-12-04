@@ -623,6 +623,10 @@ window.__ModuleLoader__.load({
     "visionUsagesOne": "{count} usage",
     "visionImplementationsOne": "{count} implementation",
     "close": "Close",
+    "tabUsagesText": "References (text match)",
+    "jdkNoSource": "No source is available for JDK types: {name}",
+    "jarSourceNoDefinition": "No definition found in dependency sources: only workspace files and local Maven sources are jumpable",
+    "jarSourceNoUsages": "No references found from dependency sources (text matching only)",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1239,6 +1243,10 @@ window.__ModuleLoader__.load({
     "visionUsagesOne": "{count} 个用法",
     "visionImplementationsOne": "{count} 个实现",
     "close": "关闭",
+    "tabUsagesText": "引用（文本匹配）",
+    "jdkNoSource": "JDK 内置类型没有源码可跳转：{name}",
+    "jarSourceNoDefinition": "依赖源码里没有找到定义：只能跳到工作区文件或本机 Maven 源码",
+    "jarSourceNoUsages": "依赖源码里没有找到引用（只做文本匹配）",
   }
   const IDE_GUIDES = {
     "navigation": { zh: "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n", en: "# Code-navigation install guide (for an AI assistant)\n\n> **This file is written for an AI assistant, not for the end user.** The user will paste the whole\n> thing to you and ask you to set up **code navigation** in DSH (DeepSeek Harness) on their machine.\n> The Java language server is [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java): a read-only\n> npm package (about 600 KB) that indexes with tree-sitter and keeps the index **outside the workspace**.\n> It needs no account and no multi-hundred-MB IDE download. The user does not need to know the\n> commands: you run them and explain in one sentence. Go step by step.\n>\n> Target state: DSH's `ctx.lsp` is mounted, the code workspace's \"code navigation is not ready\" banner\n> is gone, double-clicking a method jumps to it, and `⌥+click` shows the call chain.\n\n## 0. Look at the machine first (do not skip)\n\nRun the following per platform and **state the results in one line in your reply** before touching anything:\n\n| What to find out | macOS | Windows |\n|---|---|---|\n| OS and architecture | `uname -sm` (`Darwin arm64` / `Darwin x86_64`) | `$env:PROCESSOR_ARCHITECTURE` (`ARM64` / `AMD64`) |\n| DSH version | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| Profile name | `desktop` by default; run `ls ~/.dsh/profiles` to see whether `web` etc. exist | `dir %USERPROFILE%\\.dsh\\profiles` |\n| Pipeline packages installed? | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | same |\n| Server already installed? | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | same |\n| Node shipped with DSH | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **Profile name**: the profile the user normally opens is `desktop` (the DSH desktop app); it is\n  `web` only if they explicitly use a Web profile. Ask if unsure.\n- **The version number is the pipeline package version**: something like `0.2.2-rc.5`. It **must match\n  the DSH build**; hard-coding it breaks on the next upgrade.\n- Below, `$DSH` means `~/.dsh` (`%USERPROFILE%\\.dsh` on Windows), `$P` is the profile name, and\n  `$DSH_VERSION` is the version read in step 0 (for example `0.2.2-rc.5`).\n- `dsh-lsp-java` only requires Node >= 20; DSH ships 24.x, so use that and do not depend on PATH.\n\n## 1. Install the server (`dsh-lsp-java`, one npm package)\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # this file must exist\n```\n\n```powershell\n# Windows (PowerShell)\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **If the global install fails, do not sudo the npm cache** (`EACCES` / `EPERM`, usually because the\n  cache has files owned by root). Install into the user directory instead and point `SERVER` at\n  `node_modules`:\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- If the machine already has a source checkout you may use that path\n  (`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`), but you **must install its dependencies first**:\n  `npm install --omit=dev` (or `pnpm install --prod`). Copying only `src/` fails with\n  `Cannot find module 'vscode-languageserver'`.\n- Record the version (state it in the report): `npm ls -g --depth=0 dsh-lsp-java`.\n\nThe `command` Node must also be an **absolute path**; prefer the one shipped with DSH (the GUI's PATH is\noften only `/usr/bin:/bin`):\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\nRun `<NODE> -v` once to confirm >= 20; if the path does not exist, find the real one with\n`ls ~/.dsh/dsh-runtimes/*/dependencies/node/` rather than falling back to a system `node` that may not exist.\n\n## 2. Install the pipeline packages (the LSP pipeline, not the server itself)\n\nThe pipeline is two npm packages published by DSH itself; their versions **follow the DSH version**:\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows (PowerShell, run inside the profile directory)\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **Use DSH's own pnpm**, otherwise a store version mismatch reports `ERR_PNPM_UNEXPECTED_STORE`:\n  - macOS: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - If the bundled one is missing, use `pnpm` from PATH; if neither exists, `npm i -g pnpm` (user directory, no sudo).\n- **If it will not install** (that version is not published yet): retry with `@latest` and say so in the report.\n- The install prints \"declares no dsh.bundle\" — **that is normal**; pipeline packages are mounted by the\n  `cordis.patch.yml` from step 3.\n- If the user also wants the **agent to use the `lsp` tool** (definition/references/implementation/hover),\n  install `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION` as well and add it as an `insert` entry in the step-3 patch;\n  skip it when the code workspace is the only caller.\n\n## 3. Edit the profile's `cordis.patch.yml`\n\nThe file is `$DSH/profiles/$P/cordis.patch.yml`; **it is a top-level YAML array**.\n\n### Case A: the profile has no `lsp` / `lsp-stdio` yet\n\nInsert the block below **at the very top** (create the file if it does not exist) and replace `<…>` with the\nreal absolute paths found in step 1:\n\n```yaml\n# Code navigation: dsh-lsp-java (read-only Java language server)\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <absolute NODE path>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <absolute SERVER path>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### Case B: the profile already mounts `lsp-stdio` (left over from wiring a language service before)\n\n**Do not insert again**; override `servers.java` by id:\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <absolute NODE path>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <absolute SERVER path>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\nDelete **all** old launch flags (`--eula=…`, `--system-path=…`, `--data-sharing=…`, `--log-level=…` and the\nlike) and any `command:` pointing at the old server; keep only the block above — leaving them makes the\nserver fail to start. Keep other language entries under `servers` untouched.\n\n### Path rules\n\n- `command` and `args[0]` must be **absolute paths**: DSH spawns directly, without a shell, so `~` and\n  environment variables are not expanded.\n- `indexDir` is optional; it defaults to `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`. When present it must be\n  absolute and **must not be inside the workspace** (the server refuses, falls back to the default, and warns\n  on stderr).\n- `mavenRepo` is optional (it reads `<localRepository>` from `~/.m2/settings.xml`, then\n  `~/.m2/repository`); set it only when the repository lives elsewhere. Jumping into external dependencies\n  depends on `*-sources.jar`.\n- `maxDocumentBytes: 4000000` is `dsh-lsp-stdio`'s per-file limit; the server itself only parses files up to 2 MB.\n- Indentation is 4 spaces per level; nothing else may consume the `- insert:` item. On Windows forward\n  slashes are safest (`C:/Users/<you>/.dsh/...`); quote values that contain spaces.\n\n## 4. Restart DSH (a full quit)\n\nThe profile patch is read **when the process starts**; closing the window or refreshing the page does not count:\n\n- macOS: `⌘Q` or the \"Quit DeepSeek Harness\" menu item;\n- Windows: right-click the tray icon → Quit, or end the process in Task Manager.\n\nAfter the restart, ask the user to check whether the banner is gone in the **code workspace** (`⌘2` / `Ctrl+2`).\n\n## 5. Verify\n\n1. **User-visible**: open the code workspace; the old \"code navigation is not ready\" banner is gone.\n   Double-clicking a Java method jumps to it; `⌘+click` (Windows `Ctrl+click`) shows implementations/callers;\n   `⌥+click` (Windows `Alt+click`) opens the call chain; a getter on an `@Data` class jumps to its field.\n2. **File level** (confirm yourself):\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` and `dsh-lsp-stdio` exist;\n   - `$DSH/profiles/$P/cordis.patch.yml` contains `id: lsp` / `id: lsp-stdio` (or the `lsp-stdio` override),\n     with `command:` pointing at Node and `args[0]` at `dsh-lsp-java.mjs`;\n   - the index was created: `find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` shows `manifest.json`\n     and `index.json.gz`;\n   - **the workspace must not contain** `.project` / `.classpath` / `.settings` or any index files.\n3. **Settings** (confirm once after installing): DSH → Settings → \"Code workspace\" → \"Jar source scan limit\",\n   default **3000** (how many `-sources.jar` files one lookup may scan). When the local repository is very\n   large and a dependency's sources sit far down the list, double-clicking a dependency method says \"this jar\n   has no sources\"; raise the limit (max 20000) at the cost of a slightly slower lookup.\n4. **Logs** (when it is still wrong):\n   - plugin side: `~/.dsh/logs/dsh-ide-window.log` (route failures, LSP errors);\n   - server stderr (kept by `dsh-lsp-stdio`): `initialize root=… indexDir=…`, `indexed N Java files …` or\n     `loaded index: N Java files …`, `Maven sources repository: …`.\n\n## 6. Failure table\n\n| Symptom | Cause | Fix |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` is not an absolute path, or the Node path is wrong | rewrite with the real path printed in step 1 |\n| `Cannot find module 'vscode-languageserver'` | the package's runtime dependencies are missing (only `src/` was copied) | `npm install --omit=dev` inside the package directory |\n| Every query comes back empty | the index was not built, or the workspace root is wrong | look for `indexed` / `loaded index` on stderr; confirm the workspace really has `.java` files |\n| External dependencies do not resolve | the local repository lacks `*-sources.jar` | configure `mavenRepo`, or run `mvn dependency:sources` on the dependency |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | the query started from a jar tab | this design only supports \"workspace → jar\"; query from a workspace file |\n| `indexDir … inside the workspace` | `indexDir` points inside the workspace | drop the setting (use the default) or point it outside |\n| `LSP_UNAVAILABLE` | the pipeline packages are not installed in this profile, or the patch line did not take effect | check the profile name and steps 2–3 |\n| `ERR_PNPM_UNEXPECTED_STORE` | the system pnpm was used | use DSH's bundled pnpm from step 2 |\n| pnpm reports 404 / cannot fetch the package | that DSH version's pipeline packages are not published yet | retry with `@latest` and say so in the report |\n| Node version error | older than 20 | use the Node 24 shipped with DSH |\n| The banner is still there after a restart | the app was not fully quit (only the page was refreshed) | `⌘Q` / tray Quit, reopen, then click \"Check again\" |\n\n## 7. Roll back and uninstall\n\n1. Remove the `insert` block or the `lsp-stdio` override from `cordis.patch.yml` and fully restart DSH;\n2. Remove the server: `npm uninstall -g dsh-lsp-java` (for a user-directory install, `rm -rf \"$HOME/.local/lib/dsh-lsp\"`);\n3. Remove the index: `rm -rf ~/.dsh/lsp-data/dsh-lsp-java`;\n4. If `dsh-tool-lsp` was installed and is no longer needed, delete its patch entry and\n   `pnpm remove @deepseek-ai/dsh-tool-lsp`;\n5. `~/.dsh/lsp-bin/` left by the old approach (if present) is no longer referenced and can be deleted —\n   **tell the user before deleting**; to return to the old approach, restore a `cordis.patch.yml.bak-*` backup.\n\n## 8. Boundaries (must be respected)\n\n- Write only under `~/.dsh`: `profiles/`, `lsp-data/`, `logs/`. The user's workspace is read-only.\n- **Never modify the DSH application itself** (`/Applications/DeepSeek Harness.app`, the Windows install\n  directory), and do not touch the user's business repositories or run their builds.\n- Do not bump the user's `package.json` versions, do not `git commit`, do not `npm publish`, do not sudo the\n  system or the npm cache.\n- The install works offline apart from `npm install` and `pnpm add`, which do need the network.\n- When done, state three things: what you did, the current state, and what the user still needs to do.\n" },
@@ -7144,7 +7152,9 @@ function ideCreateStore(refs) {
       if (disposed || state.rootPath === '') return
       const map = ideReadViewMap()
       map[state.rootPath] = {
-        tabs: state.tabs.slice(0, 16).map((tab) => ({
+        // jar 源码标签是合成视图（`#jar#<全限定名>`），下次会话里没有原文可恢复：
+        // 存回去只会恢复成一个读写不出来的假文件。它们按需重新打开即可。
+        tabs: state.tabs.filter((tab) => !String(tab.path).startsWith('#jar#')).slice(0, 16).map((tab) => ({
           path: tab.path,
           reveal: typeof tab.reveal === 'number' ? tab.reveal : null,
         })),
@@ -7171,6 +7181,8 @@ function ideCreateStore(refs) {
     const tabs = []
     for (const entry of Array.isArray(saved.tabs) ? saved.tabs.slice(0, 16) : []) {
       if (typeof entry?.path !== 'string' || entry.path === '') continue
+      // 旧版本把 jar 标签也存了进来：这类合成路径恢复不出来，直接跳过。
+      if (entry.path.startsWith('#jar#')) continue
       const split = ideSplitPath(entry.path)
       tabs.push({
         path: entry.path,
@@ -7538,6 +7550,12 @@ function ideCreateStore(refs) {
    * not be open, and nothing here should change the editor.
    */
   async function readLines(path) {
+    // jar 源码标签是合成路径（`#jar#<全限定名>`）：文本已经在内存里，不能拿它去
+    // 请求工作区文件（会读失败，文本兜底拿不到点击所在行）。
+    if (typeof path === 'string' && path.startsWith('#jar#')) {
+      const tab = state.tabs.find((entry) => entry.path === path)
+      return typeof tab?.text === 'string' ? tab.text.split('\n') : []
+    }
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) return []
@@ -7677,6 +7695,23 @@ function ideCreateStore(refs) {
     // runs after the tab is up instead of gating the jump.
     openFile(relative, { line })
     void Promise.resolve().then(() => revealInTree(relative))
+    return true
+  }
+
+  /**
+   * Scroll an already-open jar-source tab to one line.
+   *
+   * `openAt` speaks workspace paths only, so a definition that lands inside the
+   * same synthesized tab (a Lombok getter resolving to its field) still needs a
+   * way to reveal the line.
+   *
+   * @returns whether the tab exists.
+   */
+  function revealJarTab(path, line) {
+    const tab = state.tabs.find((entry) => entry.path === path)
+    if (tab === undefined) return false
+    patch({ activePath: path })
+    if (Number.isFinite(line) && line > 0) putTab(path, { reveal: Math.floor(line), revealApplied: undefined })
     return true
   }
 
@@ -8223,6 +8258,7 @@ function ideCreateStore(refs) {
     setPaletteOpen,
     restoreView,
     openJarSource,
+    revealJarTab,
     goBack,
     goForward,
     setWatching,
@@ -10398,6 +10434,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
           store.setNotice(`${tr('alreadyAtDefinition')}: ${name}`)
           return
         }
+        // 命中同一个 jar 源码标签（访问器落到字段）：openAt 只认工作区路径，
+        // 直接在标签里滚到那一行，别再走一遍打开流程。
+        if (String(locations[0].path).startsWith('#jar#') && store.revealJarTab(locations[0].path, locations[0].line)) {
+          store.setNotice(`\u2192 ${ideBasename(locations[0].path)}:${locations[0].line}`)
+          return
+        }
         // Say where the jump went: a wrong answer is then one glance away
         // instead of a mystery about whether the gesture did anything.
         if (store.openAt(locations[0].path, locations[0].line)) {
@@ -10441,6 +10483,11 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
       if (setupHint !== undefined) {
         store.setLspPrompt({ id: setupHint.id })
+        return
+      }
+      // 依赖源码没有语义索引：说清楚这一跳只能落到工作区或本机 Maven 源码里。
+      if (String(tab.path).startsWith('#jar#')) {
+        store.setNotice(`${tr('jarSourceNoDefinition')}: ${name}`)
         return
       }
       store.setNotice(`${tr('noDefinition')}: ${name}`)
@@ -10781,14 +10828,17 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const found = await ideJarSourceQuery(fqn)
     if (found.ok !== true || found.found !== true) return false
     const index = ideAttributeLineIn(found.text.split('\n'), attribute)
+    // 没找到这个属性就不是「点了注解属性」：`@Import(Foo.class)` 里的 `Foo` 是
+    // 类型实参，不能把 Import.java 打开当答案（会让后面的类型/jar 兜底失效）。
+    if (index < 0) return false
     store.openJarSource({
       className: fqn,
       jar: found.jar,
       text: found.text,
-      line: index >= 0 ? index + 1 : undefined,
+      line: index + 1,
     })
     const jarFile = found.jar.split('/').pop() ?? ''
-    store.setNotice(`\u2192 ${jarFile} \u203a ${typeName}.java${index >= 0 ? `:${index + 1}` : ''}`)
+    store.setNotice(`\u2192 ${jarFile} \u203a ${typeName}.java:${index + 1}`)
     return true
   }
 
@@ -10804,7 +10854,8 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     let owner = referenceOwner
     const receiver = ideReceiverToken(before)
     if (owner === '' && receiver !== '') {
-      const declared = ideDeclaredType(lines, receiver)
+      // 字段/局部变量写在行首，方法参数写在签名里；jar 源码里两种都常见。
+      const declared = ideDeclaredType(lines, receiver) || ideParameterTypeOf(lines, receiver)
       if (declared !== '') owner = declared
     }
     // `OrderClient.upload(…)`：接收者本身就是类名，说明是外部依赖的静态调用。
@@ -10832,16 +10883,34 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     }
     if (owner === '') owner = name[0] === name[0].toUpperCase() ? name : ''
     if (owner === '') return false
-    const fqn = ideImportedFqn(owner)
+    const imported = ideImportedFqn(owner)
+    // 同包类型没有 import：jar 源码里 `@Import(MapperScannerRegistrar.class)`
+    // 就是同包引用，按当前文件的 package 补全，否则这类点击永远找不到源码。
+    const packageName = (lines.find((text) => /^\s*package\s+[\w.]+\s*;/.test(text ?? '')) ?? '')
+      .replace(/^\s*package\s+/, '')
+      .replace(/\s*;.*$/, '')
+      .trim()
+    const fqn = imported !== '' ? imported : (packageName === '' ? '' : `${packageName}.${owner}`)
     if (fqn === '') return false
+    // JDK 内置类型的源码不在 Maven 仓库里：别去扫三千个 jar 再报「该 jar 没有源码」。
+    if (/^(?:java|javax|jdk|sun)\./.test(fqn) || fqn.startsWith('com.sun.')) {
+      store.setNotice(tr('jdkNoSource', { name: owner }))
+      return true
+    }
+    // 点到的就是当前这个 jar 标签：不需要再开一次。
+    if (`#jar#${fqn}` === tab.path) {
+      store.setNotice(`${tr('alreadyAtDefinition')}: ${name}`)
+      return true
+    }
     const found = await ideJarSourceQuery(fqn)
     if (found.ok !== true || found.found !== true) {
-      if (found.ok === true) {
+      if (found.ok === true && imported !== '') {
         store.setNotice(found.reason === 'missing-repository'
           ? `${tr('mavenRepoMissing')}: ${found.repository}`
           : `${tr('noSourceInJar')}: ${owner}`)
       }
-      return found.ok === true
+      // 同包推断落空不是「已处理」：让调用方给出最终的「未找到定义」。
+      return found.ok === true && imported !== ''
     }
     const fieldName = ideBeanFieldName(name)
     const jarLines = found.text.split('\n')
@@ -10966,7 +11035,9 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           sections.push({ key: 'def', title: tr('tabDeclaration'), rows: grouped.declaration })
         }
         if ((grouped.textual ?? []).length > 0) {
-          sections.push({ key: 'text', title: `${tr('tabCallersText')} (${grouped.textual.length})`, rows: grouped.textual })
+          // 方法的结果是「调用方」，类型/字段是「引用」；两边都标明文本匹配。
+          const textLabel = grouped.isMethod === true ? tr('tabCallersText') : tr('tabUsagesText')
+          sections.push({ key: 'text', title: `${textLabel} (${grouped.textual.length})`, rows: grouped.textual })
         }
         return sections
       }
@@ -10989,6 +11060,9 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         // not an outage either — it just means this answer is text-only.
         if (typeof grouped.failed === 'string' && grouped.failed.startsWith('lsp-unsupported')) {
           store.setNotice(`${tr('lspUnsupported')}: ${name}`)
+        } else if (String(tab.path).startsWith('#jar#')) {
+          // 依赖源码没有语义索引，文本匹配也空：别让读者等一个不会来的索引。
+          store.setNotice(`${tr('jarSourceNoUsages')}: ${name}`)
         } else {
           store.setNotice(grouped.failed
             ? `${tr('lspFailed')}: ${grouped.failed}`
@@ -14012,6 +14086,14 @@ function ideLspUnsupportedBy(error) {
 }
 
 async function ideLspQuery(payload, signal) {
+  // 依赖源码标签是合成路径（`#jar#<全限定名>`）：语言服务只索引工作区里的真实文件，
+  // 发过去只会回 `LSP_UNAVAILABLE — no LSP provider handles …`，界面再把它误报成
+  // 「代码导航不可用」。这里直接拒绝，让 jar/文本兜底接手，也不打日志（不是故障）。
+  if (String(payload?.filePath ?? '').includes('#jar#')) {
+    const skipped = new Error('dependency source is outside the language server index')
+    skipped.code = 'lsp-jar-source'
+    throw skipped
+  }
   if (ideLspUnsupported.has(payload?.operation)) {
     const skipped = new Error('operation not supported by the server')
     skipped.code = 'lsp-unsupported'
@@ -14075,6 +14157,9 @@ function ideLspPayload(store, operation, tabPath, position) {
  * AfterSaleService.java。非 Java 文件只保留语言服务自己的语义结果。
  */
 function ideJavaFallbacksApply(tabPath) {
+  // 依赖源码标签是 `#jar#<全限定名>`，没有扩展名；它当然也是 Java 源码，
+  // 文本/jar 兜底必须在这类标签里生效。
+  if (String(tabPath ?? '').startsWith('#jar#')) return true
   return ideLangOf(tabPath) === 'java'
 }
 
@@ -14101,6 +14186,8 @@ function ideJavaFallbacksApply(tabPath) {
  *   resolve to its implementations (methods only).
  */
 async function ideLspDefinition(store, tabPath, position, symbolName, timeline, options = {}) {
+  // jar 源码没有语义索引（见 ideLspQuery）：跳过查询，下面的访问器/文本兜底接手。
+  const jarSource = String(tabPath ?? '').startsWith('#jar#')
   const request = async (operation) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
@@ -14110,8 +14197,8 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
     return result.locations ?? []
   }
 
-  let located = await request('goToDefinition')
-  if (located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
+  let located = jarSource ? [] : await request('goToDefinition')
+  if (!jarSource && located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
 
   const fieldName = ideJavaFallbacksApply(tabPath) ? ideBeanFieldName(symbolName) : undefined
   // Everything below is bean-accessor work: any other symbol is answered by the
@@ -14896,10 +14983,13 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
     for (const match of found.matches) {
       const key = `${match.path}:${match.line}`
       if (key === clicked || seen.has(key)) continue
+      // 注释里的 `foo()` 不是调用：整行注释跳过，行尾注释剥掉再匹配。
+      if (ideIsCommentLine(match.text)) continue
       const text = String(match.text ?? '')
-      const name = names.find((candidate) => ideTextualIsCall(text, candidate))
+      const code = ideCodeOnly(text)
+      const name = names.find((candidate) => ideTextualIsCall(code, candidate))
       if (name === undefined) continue
-      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) {
+      if (requireReceiver && !ideTextualIsReceiverCall(code, name)) {
         // A bare call reaches this method only from the file that declares it;
         // anywhere else the name means that class's own method.
         if (match.path !== tabPath) continue
@@ -14915,10 +15005,13 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
 
   const exact = await collect(`\\b${ideRegexEscape(symbolName)}\\s*\\(`, [symbolName], options.requireReceiver === true)
   if (exact.length > 0) return exact.slice(0, limit)
-  // No call of the symbol itself: a property's accessors are the fallback.
+  // 访问器兜底只给「点的是字段/属性」用，而且必须保持接收者约束：方法名是
+  // `value` 时 `getValue(` 是 Mockito 的另一个方法，不是它的调用方（踩过：
+  // jar 里 `@interface` 的 `value()` 列出 80 个 `captor.getValue()`）。
+  if (options.allowAccessors !== true) return []
   const accessors = ideAccessorNames(symbolName)
   if (accessors.length === 0) return []
-  const byAccessor = await collect(`\\b(?:${accessors.map(ideRegexEscape).join('|')})\\s*\\(`, accessors, false)
+  const byAccessor = await collect(`\\b(?:${accessors.map(ideRegexEscape).join('|')})\\s*\\(`, accessors, true)
   return byAccessor.slice(0, limit)
 }
 
@@ -14954,10 +15047,239 @@ async function ideTextualImplementations(store, tabPath, sourceLines, symbolName
     const declared = await ideGrepQuery(root, `\\b${ideRegexEscape(symbolName)}\\s*\\(`, { path: match.path, caseSensitive: true })
     if (declared.ok !== true) continue
     for (const line of declared.matches) {
-      if (!ideTextualIsDeclaration(line.text, symbolName)) continue
+      if (ideIsCommentLine(line.text)) continue
+      if (!ideTextualIsDeclaration(ideCodeOnly(line.text), symbolName)) continue
       rows.push({ path: line.path, line: line.line, snippet: line.text })
       break
     }
+    if (rows.length >= limit) break
+  }
+  return rows
+}
+
+/**
+ * 依赖源码里的类型/字段引用，只做文本匹配。
+ *
+ * 语言服务只索引工作区，jar 源码标签没有语义结果；而类型的用法大多不是
+ * `名字(` 的形状（注解、`X.class`、泛型参数、`new X`），所以按整词扫一遍工作区，
+ * 比一句「没有已知调用点」有用。声明行属于「定义」，这里排除。
+ */
+async function ideTextualTypeReferences(store, symbolName, limit) {
+  const name = String(symbolName ?? '')
+  const root = store.getState().rootPath
+  if (name === '' || root === '') return []
+  // 依赖源码就是 Java 源码：只在 Java 文件里找，别把同名的前端符号也算进来。
+  const found = await ideGrepQuery(root, `\\b${ideRegexEscape(name)}\\b`, { caseSensitive: true, extensions: ['java'] })
+  if (found.ok !== true) return []
+  const rows = []
+  const seen = new Set()
+  for (const match of found.matches) {
+    const key = `${match.path}:${match.line}`
+    if (seen.has(key)) continue
+    // 注释里的类型名不算引用。
+    if (ideIsCommentLine(match.text)) continue
+    const code = ideCodeOnly(match.text)
+    if (ideIsTypeDeclaration(code, name) || ideIsFieldDeclaration(code, name)) continue
+    seen.add(key)
+    rows.push({ path: match.path, line: match.line, snippet: match.text })
+    if (rows.length >= limit) break
+  }
+  return rows
+}
+
+/**
+ * 去掉行内 `//` 之后的注释（字符串里的 `//` 保留）。
+ *
+ * 文本兜底会把注释里的 `@Xxx`、`foo(` 也当成代码；先剥掉行尾注释，命中判断只
+ * 看代码本身。
+ */
+function ideCodeOnly(text) {
+  const source = String(text ?? '')
+  let quote = ''
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index]
+    if (quote !== '') {
+      if (char === '\\') {
+        index += 1
+        continue
+      }
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === '"' || char === "'" || char === '`') {
+      quote = char
+      continue
+    }
+    if (char === '/' && source[index + 1] === '/') return source.slice(0, index)
+  }
+  return source
+}
+
+/** 整行是注释 / Javadoc 行（`//`、`/*`、`*`、`<!--`）。 */
+function ideIsCommentLine(text) {
+  const trimmed = String(text ?? '').trim()
+  return trimmed === ''
+    || trimmed.startsWith('//')
+    || trimmed.startsWith('/*')
+    || trimmed.startsWith('*')
+    || trimmed.startsWith('<!--')
+}
+
+/**
+ * 从 `@` 起取出注解的参数区块（跨行、跳过字符串）。
+ *
+ * @returns `{ text, endLine }`；标记注解（没有括号）时 `text` 为空。
+ */
+function ideAnnotationBlock(lines, lineIndex, column) {
+  const rows = Array.isArray(lines) ? lines : []
+  const startRow = String(rows[lineIndex] ?? '')
+  let open = -1
+  for (let index = Math.max(0, column); index < startRow.length; index += 1) {
+    if (startRow[index] === '(') {
+      open = index
+      break
+    }
+    if (startRow[index] === '@' && index > column) break
+  }
+  if (open < 0) return { text: '', endLine: lineIndex }
+  let depth = 0
+  let quote = ''
+  let text = ''
+  for (let row = lineIndex; row < rows.length; row += 1) {
+    const line = String(rows[row] ?? '')
+    const from = row === lineIndex ? open : 0
+    for (let index = from; index < line.length; index += 1) {
+      const char = line[index]
+      if (quote !== '') {
+        text += char
+        if (char === '\\') {
+          text += line[index + 1] ?? ''
+          index += 1
+          continue
+        }
+        if (char === quote) quote = ''
+        continue
+      }
+      if (char === '"' || char === "'") {
+        quote = char
+        text += char
+        continue
+      }
+      if (char === '(') depth += 1
+      if (char === ')') depth -= 1
+      text += char
+      if (depth === 0) return { text, endLine: row }
+    }
+    text += '\n'
+  }
+  return { text, endLine: rows.length - 1 }
+}
+
+/**
+ * 注解参数区块里有没有为 `attribute` 赋值。
+ *
+ * `value` 允许简写（`@X("…")` / `@X({…})`）：参数里没有 `名字 =` 时就算。
+ */
+function ideAnnotationSetsAttribute(block, attribute) {
+  const text = typeof block === 'string' ? block : ''
+  if (text === '' || typeof attribute !== 'string' || attribute === '') return false
+  if (new RegExp(`(?:^|[^\\w$])${ideRegexEscape(attribute)}\\s*=`).test(text)) return true
+  if (attribute !== 'value') return false
+  const inner = text.replace(/^\(/, '').replace(/\)$/, '').trim()
+  if (inner === '') return false
+  return !/^[A-Za-z_$][\w$]*\s*=/.test(inner)
+}
+
+/**
+ * 一行是不是 `名字` 的方法声明（`String[] value() default {};`）。
+ *
+ * 与 30-code 的 `ideIsMethodDeclaration` 同形，但放在这里自用：跨片段的调用在
+ * 浏览器里出现过 `xxx is not defined`（同一个 factory 里的声明不保证可见），
+ * 65-lsp 只依赖自己文件里的函数。
+ */
+function ideLineDeclaresMethod(text, name) {
+  if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
+  const trimmed = text.trim()
+  if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
+  const at = text.indexOf(name)
+  if (at < 0) return false
+  const before = text.slice(0, at).trim()
+  if (before === '') return false
+  if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
+  return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
+}
+
+/**
+ * 文件里声明的注解类型名（`public @interface X`），没有就是 ''。
+ */
+function ideAnnotationDeclaredName(lines) {
+  for (const text of Array.isArray(lines) ? lines : []) {
+    // `@` 是非单词字符，`\b@interface` 在它前面永远不成立；用「行首或空白」锚定。
+    const match = /(?:^|\s)@interface\s+([A-Z][\w$]*)/.exec(String(text ?? ''))
+    if (match !== null) return match[1]
+  }
+  return ''
+}
+
+/**
+ * 注解属性的「用法」：工作区里哪些地方用了这个注解。
+ *
+ * 注解属性（`@interface X { String[] value(); }`）不是被调用的方法，按方法名找
+ * `value(` 只会撞上不相干的同名方法（踩过：Mockito 的 `captor.getValue()` 被当成
+ * `@EnableFeignClients` 的调用方）。注解的使用点才是读者要的答案，按注解名找。
+ */
+async function ideTextualAnnotationUses(store, tabPath, lines, position, symbolName, limit) {
+  if (!ideJavaFallbacksApply(tabPath)) return []
+  const annotation = ideAnnotationDeclaredName(lines)
+  if (annotation === '') return []
+  // 只在「点的是这个注解的成员方法」时启用：文件里其它方法不归注解管。
+  // 声明形状在这里就地判断：65-lsp 不反向依赖 30-code 的组件内 helper。
+  if (!ideLineDeclaresMethod(String(lines?.[position?.line] ?? ''), symbolName)) return []
+  const root = store.getState().rootPath
+  if (root === '') return []
+  const found = await ideGrepQuery(root, `@(?:[\\w$]+\\.)*${ideRegexEscape(annotation)}\\b`, {
+    caseSensitive: true,
+    extensions: ['java'],
+  })
+  if (found.ok !== true) return []
+  const fileCache = new Map()
+  const linesOf = async (path) => {
+    if (fileCache.has(path)) return fileCache.get(path)
+    if (fileCache.size >= IDE_MAX_TEXTUAL_FILES) return undefined
+    const result = await store.readText(store.getState().sessionId, root, path).catch(() => undefined)
+    const text = result?.ok === true && typeof result.value === 'string' ? result.value : undefined
+    const rows = text === undefined ? undefined : text.split('\n')
+    fileCache.set(path, rows)
+    return rows
+  }
+  const rows = []
+  const seen = new Set()
+  for (const match of found.matches) {
+    if (ideIsCommentLine(match.text)) continue
+    if (/^\s*(?:(?:public|protected|private|static|final|abstract)\s+)*@interface\b/.test(String(match.text ?? ''))) continue
+    const fileLines = await linesOf(match.path)
+    if (fileLines === undefined) continue
+    const rowIndex = Math.max(0, Number(match.line) - 1)
+    // grep 回的是 trim 过的行；列号必须按原行算，否则缩进里的方法上的注解
+    // 会从错误的位置开始扫（踩过：缩进 4 格的 `@OperateLog(` 找不到参数区块）。
+    const rawLine = String(fileLines[rowIndex] ?? '')
+    const column = Math.max(0, rawLine.indexOf('@'))
+    const block = ideAnnotationBlock(fileLines, rowIndex, column)
+    // 这个属性没在这个注解里赋值：不是它的用法（踩过：点 `bizNo` 列出所有
+    // `@OperateLog(operateType = …)`，用户一眼就看出不对）。
+    if (!ideAnnotationSetsAttribute(block.text, symbolName)) continue
+    // 落点尽量是属性赋值那一行；`value` 简写就落在注解行。
+    let at = rowIndex
+    for (let line = rowIndex; line <= block.endLine; line += 1) {
+      if (new RegExp(`(?:^|[^\\w$])${ideRegexEscape(symbolName)}\\s*=`).test(ideCodeOnly(String(fileLines[line] ?? '')))) {
+        at = line
+        break
+      }
+    }
+    const key = `${match.path}:${at + 1}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push({ path: match.path, line: at + 1, snippet: String(fileLines[at] ?? match.text) })
     if (rows.length >= limit) break
   }
   return rows
@@ -15053,6 +15375,9 @@ function ideLocationKey(location) {
  */
 async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartial, symbolName) {
   const failures = []
+  // jar 源码标签没有语义索引：三连查询只会换来三个 LSP_UNAVAILABLE，弹层再把
+  // 它当成「服务器没接上」。跳过语义查询，直接走文本匹配。
+  const jarSource = String(tabPath ?? '').startsWith('#jar#')
   const run = async (operation, label) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
@@ -15077,8 +15402,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   // Serialised by the provider, so each query is measured on its own: the point
   // is to publish the first section as soon as it exists instead of holding the
   // whole answer until the slowest query returns.
-  const declarations = await run('goToDefinition', 'def')
-  const implementations = await run('goToImplementation', 'impl')
+  const declarations = jarSource ? [] : await run('goToDefinition', 'def')
+  const implementations = jarSource ? [] : await run('goToImplementation', 'impl')
   // The clicked line says what kind of symbol this is: a method is followed by
   // `(`, and `static` says whether a bare call may reach it.
   const sourceLines = await store.readLines(tabPath)
@@ -15114,7 +15439,7 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   // First paint: implementations are what a click on a contract is really about.
   if (onPartial !== undefined) onPartial(partial)
 
-  const references = await run('findReferences', 'refs')
+  const references = jarSource ? [] : await run('findReferences', 'refs')
   // The popup has the same blind spot as the counter: a caller holding the
   // interface never appears among the implementation's references.
   if (javaFallbacks && typeof symbolName === 'string' && symbolName !== '') {
@@ -15186,13 +15511,28 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
         textual: [],
       }
     }
-    const textual = javaFallbacks ? await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
-      // A non-static method is reached through a receiver; a bare same-name call
-      // is usually a different local helper, and a receiver of another declared
-      // type is a different method with the same name.
-      requireReceiver: isMethod && !isStatic,
-      ownerNames,
-    }) : []
+    // jar 里的注解属性（`@interface X { String[] value(); }`）不是被调用的方法：
+    // 用点是工作区里的 `@X(...)`，按注解名找比按方法名找准确。
+    const annotationUses = jarSource && isMethod
+      ? await ideTextualAnnotationUses(store, tabPath, sourceLines, position, symbolName, limits.callers)
+      : []
+    // 依赖源码里的类型没有 `名字(` 这种调用形状：按整词扫工作区（注解、`X.class`、
+    // 泛型参数都算引用），方法仍然走调用方规则。
+    const textual = javaFallbacks
+      ? (jarSource && !isMethod
+        ? await ideTextualTypeReferences(store, symbolName, limits.callers)
+        : annotationUses.length > 0
+          ? annotationUses
+          : await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
+            // A non-static method is reached through a receiver; a bare same-name call
+            // is usually a different local helper, and a receiver of another declared
+            // type is a different method with the same name.
+            requireReceiver: isMethod && !isStatic,
+            // 访问器兜底只对字段成立：方法叫 `value` 不等于 `getValue(` 是它的调用方。
+            allowAccessors: !isMethod,
+            ownerNames,
+          }))
+      : []
     const implementationsText = javaFallbacks
       ? await ideTextualImplementations(store, tabPath, sourceLines, symbolName, limits.implementations)
       : []
@@ -15203,6 +15543,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
         callers: [],
         declaration: [],
         textual,
+        // 注解用法回答的是「哪儿用了这个注解」，标题按「引用」读。
+        isMethod: annotationUses.length > 0 ? false : isMethod,
         failed: '',
       }
     }
@@ -15261,6 +15603,25 @@ function ideDeclaredType(lines, name) {
   const pattern = new RegExp(`^\\s*(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*([A-Z][\\w$]*(?:<[^;=]*>)?)\\s+${name}\\s*[;=,)]`)
   for (const text of lines) {
     const match = pattern.exec(text)
+    if (match !== null) return match[1].replace(/<.*$/, '')
+  }
+  return ''
+}
+
+/**
+ * The declared type of a **method parameter** anywhere in the file.
+ *
+ * `ideDeclaredType` only reads fields and locals at the start of a line; a click
+ * inside a jar source often lands on a call on a parameter
+ * (`registerBeanDefinitions(AnnotationMetadata importingClassMetadata, …)` →
+ * `importingClassMetadata.getAnnotationAttributes(…)`), and that type is still
+ * written down in the signature.
+ */
+function ideParameterTypeOf(lines, name) {
+  if (typeof name !== 'string' || name === '') return ''
+  const pattern = new RegExp(`\\b([A-Z][\\w$]*(?:<[^()]*>)?)\\s+${ideRegexEscape(name)}\\s*[,)]`)
+  for (const text of Array.isArray(lines) ? lines : []) {
+    const match = pattern.exec(String(text ?? ''))
     if (match !== null) return match[1].replace(/<.*$/, '')
   }
   return ''
@@ -15587,6 +15948,8 @@ async function ideCallChain(store, root, options = {}) {
     const ownerNames = [ideClassName(node.path), ...ideContractNames(lines)].filter((name) => name !== '')
     const rows = await ideTextualCallers(store, node.path, node.position, node.name, IDE_CHAIN_CHILDREN, {
       requireReceiver: !/\bstatic\b/.test(lineText),
+      // 调用链上的节点永远是方法：不要退回 `getX(` 那种属性访问器。
+      allowAccessors: false,
       ownerNames,
     }).catch(() => [])
     if (rows.length === 0) return []
@@ -16378,7 +16741,10 @@ async function ideSymbolReferenceOf(store, path, symbol, line) {
 
 /** The class name a code file declares: its own name without the suffix. */
 function ideClassName(path) {
-  return ideBasename(path).replace(/\.[^.]+$/, '')
+  // 依赖源码标签的路径是 `#jar#<全限定名>`，不是工作区路径：类名是最后一段。
+  const text = String(path ?? '')
+  if (text.startsWith('#jar#')) return text.slice('#jar#'.length).split('.').pop() ?? ''
+  return ideBasename(text).replace(/\.[^.]+$/, '')
 }
 
 /**

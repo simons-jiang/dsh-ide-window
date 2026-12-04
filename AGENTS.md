@@ -293,6 +293,20 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **类型位置不会被当成「方法声明」**：`extends ServiceImpl<…>` 这种行在 `ideIsMethodDeclaration` 眼里长得像「返回类型 + 名字」，于是双击类名会走「跳实现」分支——而对一个类来说 `goToImplementation` 返回的是**所有子类**（踩过：弹出「声明 (50)」一屏 Repository）。所以跳转前先过 `ideTypePositionAt`（`extends`/`implements`/`class`/`interface`/`enum`/`record` 之后、泛型参数位置、`new X` 之后都算类型位置），类型位置直接跳过实现兜底，走「类型 → 工作区文件 → jar 源码」那条链
   - 语言服务层的兜底也加了开关：`ideLspDefinition(..., { implementationFallback })`，只有**方法声明**才允许 `goToDefinition` 为空时退到 `goToImplementation`
 - 定义在依赖 jar 内时 → 自动去 sources jar 找源码（含「跳过 javadoc 里的 `{@link #x()}`」判定）
+- **jar 源码标签（`#jar#<全限定名>`）里也能导航**（这是合成路径，不是工作区文件）：
+  - **绝不把合成路径发给语言服务**：`ideLspQuery` 对含 `#jar#` 的 `filePath` 直接抛 `lsp-jar-source`（不发请求、不写日志），`ideLspDefinition`/`ideLspBrowse` 也先判 `startsWith('#jar#')` 跳过语义查询。以前会回 `LSP_UNAVAILABLE — no LSP provider handles …`，界面再误报「代码导航不可用」（用户实测）。
+  - `ideJavaFallbacksApply` 把 jar 路径也当 Java；`store.readLines` 对 jar 路径返回标签内存里的文本（文本兜底要读点击所在行）；`ideClassName` 对 `#jar#` 取全限定名最后一段。
+  - 点类型：工作区声明 → **同包/import 补全 FQN 后去 sources jar**（同包类型没有 import，按当前文件的 `package` 拼）；JDK 类型（`java.`/`javax.`/`jdk.`/`sun.`）直接提示「没有源码」，不去扫三千个 jar；命中的就是当前标签时用 `store.revealJarTab` 滚到行，不走 `openAt`。
+  - 点方法：接收者类型先看字段/局部变量，再看**方法参数签名**（`ideParameterTypeOf`；`AnnotationMetadata importingClassMetadata,` 这种行首不是声明的写法）。
+  - ⌘+单击：方法走文本调用方，类型/字段走 `ideTextualTypeReferences`（整词扫 Java 文件，排除声明行），弹层标题用「引用/调用方（文本匹配）」；文本兜底也空时提示「依赖源码里只做文本匹配」，不要写「等索引完成」。
+  - **注解属性**（`@interface X { String[] value(); }`）不是被调用的方法：`ideTextualAnnotationUses` 按注解名找工作区里的 `@X(...)`（简单名与全限定名都认），标题读「引用（文本匹配）」；**不要**按方法名找 `value(`（踩过：`captor.getValue()` 被当成 `@EnableFeignClients` 的 80 个调用方）。
+    - **只列真正设置了这个属性的使用点**：`ideAnnotationBlock` 跨行取出注解参数区块（跳过字符串、支持嵌套括号），`ideAnnotationSetsAttribute` 判断有没有 `属性 = `；`value` 允许简写（参数里没有 `名字 =` 时算）。点 `bizNo` 时 `@OperateLog(operateType = …)` 不能算它的用法（用户实测反馈）。
+    - **列号按原行算**：grep 回的是 trim 过的行，缩进的方法级注解要从原行的 `@` 开始扫，否则找不到参数区块（踩过：缩进 4 格的 `@OperateLog(` 一个都匹配不上）。
+  - **注释不算代码**：所有文本兜底（调用方、类型引用、实现方、注解用法）都先 `ideIsCommentLine` 跳过整行注释（`//`、`/*`、`*`、`<!--`），行内匹配用 `ideCodeOnly` 剥掉行尾 `//` 注释（字符串里的 `//` 保留）。Javadoc 里写的 `@OperateLog(...)` 不是用法（用户实测反馈）。
+  - **访问器兜底（`getX/setX/isX`）只给字段用**：`ideTextualCallers` 的 `allowAccessors` 由调用方显式打开（`!isMethod`），并且收集访问器时同样走接收者类型校验；方法名恰好叫 `value` 时绝不能退回 `getValue(`。
+  - 65-lsp **不跨片段调用** 30-code 的组件 helper：声明判定用本文件内的 `ideLineDeclaresMethod`（同形逻辑）。跨片段的函数声明在浏览器里出现过 `xxx is not defined`，注释里记一笔。
+  - **注解属性只在属性真的存在时才打开**：`@Import(Foo.class)` 里的 `Foo` 是类型实参，`openAnnotationAttribute` 在 `ideAttributeLineIn` 找不到时必须 `return false`（踩过：点 `MapperScannerRegistrar` 打开了 `Import.java`）。
+  - jar 标签**不进视图持久化**（`saveView` 过滤、`restoreView` 跳过旧数据）：下次会话没有原文可恢复，恢复出来只是一个读不出来的假文件。
 - 兜底链：LSP → 注解属性 → **工作区内文本声明**（声明形状 `类型 名字(` 的 grep，避免常见名撞上 200 条上限）→ import FQN → jar 源码 → 文本提示。工作区那一步按「接收者声明类型」锁定同名文件（`ideDeclaredType` 容忍 `private final` 修饰符），再按 `ideIsMethodDeclaration` 排除调用行；接收者由 `ideReceiverChain` 解析——返回**点号链的最左段**（`OrderStatusEnum.TO_PURCHASE.matches(...)` → 取 `OrderStatusEnum`；`field.method(...)` → 取声明类型）；**链式调用换行时（上一行是接收者、本行以 `.` 开头）会往上找 16 行**，这是 `.listByPaymentTradeNos(...)` 这类写法能找到声明的前提；没有接收者时只认本文件里的声明，绝不取工作区里第一个同名方法。它排在 jar 之前，因为工作区文件才是真正的源码
 - **jar 源码扫描上限**：设置项（默认 3000，范围 100–20000），随 `/dsh-ide/jar` 请求以 `budget` 传给宿主，宿主再用 `jarBudgetOf()` 夹一次（非法值回落默认，超过上限截断）；安装引导第 5 步让用户装完顺手确认一次。
 - **Maven 仓库位置**：发版给别人用的时候**不假设** `~/.m2/repository`——`/dsh-ide/jar` 每次请求按「插件设置 `mavenRepo` → `~/.m2/settings.xml` 的 `<localRepository>`（先剥掉 `<!-- -->` 注释，否则会读到模板里的 `/path/to/local/repo`，且要求路径真实存在）→ `~/.m2/repository`」解析，查找缓存按 `仓库|类路径` 记录；仓库不存在时返回 `{found:false, reason:'missing-repository'}`，界面提示「Maven 本地仓库不存在: <路径>」。设置项在插件设置里，留空=自动检测；**下面一行直接显示实际在用的路径**（来自 `/dsh-ide/doctor`），目录不存在时变黄标「目录不存在」——placeholder 太淡，不能当检测结果

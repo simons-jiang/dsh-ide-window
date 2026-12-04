@@ -1115,6 +1115,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
           store.setNotice(`${tr('alreadyAtDefinition')}: ${name}`)
           return
         }
+        // 命中同一个 jar 源码标签（访问器落到字段）：openAt 只认工作区路径，
+        // 直接在标签里滚到那一行，别再走一遍打开流程。
+        if (String(locations[0].path).startsWith('#jar#') && store.revealJarTab(locations[0].path, locations[0].line)) {
+          store.setNotice(`\u2192 ${ideBasename(locations[0].path)}:${locations[0].line}`)
+          return
+        }
         // Say where the jump went: a wrong answer is then one glance away
         // instead of a mystery about whether the gesture did anything.
         if (store.openAt(locations[0].path, locations[0].line)) {
@@ -1158,6 +1164,11 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
       if (setupHint !== undefined) {
         store.setLspPrompt({ id: setupHint.id })
+        return
+      }
+      // 依赖源码没有语义索引：说清楚这一跳只能落到工作区或本机 Maven 源码里。
+      if (String(tab.path).startsWith('#jar#')) {
+        store.setNotice(`${tr('jarSourceNoDefinition')}: ${name}`)
         return
       }
       store.setNotice(`${tr('noDefinition')}: ${name}`)
@@ -1498,14 +1509,17 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const found = await ideJarSourceQuery(fqn)
     if (found.ok !== true || found.found !== true) return false
     const index = ideAttributeLineIn(found.text.split('\n'), attribute)
+    // 没找到这个属性就不是「点了注解属性」：`@Import(Foo.class)` 里的 `Foo` 是
+    // 类型实参，不能把 Import.java 打开当答案（会让后面的类型/jar 兜底失效）。
+    if (index < 0) return false
     store.openJarSource({
       className: fqn,
       jar: found.jar,
       text: found.text,
-      line: index >= 0 ? index + 1 : undefined,
+      line: index + 1,
     })
     const jarFile = found.jar.split('/').pop() ?? ''
-    store.setNotice(`\u2192 ${jarFile} \u203a ${typeName}.java${index >= 0 ? `:${index + 1}` : ''}`)
+    store.setNotice(`\u2192 ${jarFile} \u203a ${typeName}.java:${index + 1}`)
     return true
   }
 
@@ -1521,7 +1535,8 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     let owner = referenceOwner
     const receiver = ideReceiverToken(before)
     if (owner === '' && receiver !== '') {
-      const declared = ideDeclaredType(lines, receiver)
+      // 字段/局部变量写在行首，方法参数写在签名里；jar 源码里两种都常见。
+      const declared = ideDeclaredType(lines, receiver) || ideParameterTypeOf(lines, receiver)
       if (declared !== '') owner = declared
     }
     // `OrderClient.upload(…)`：接收者本身就是类名，说明是外部依赖的静态调用。
@@ -1549,16 +1564,34 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     }
     if (owner === '') owner = name[0] === name[0].toUpperCase() ? name : ''
     if (owner === '') return false
-    const fqn = ideImportedFqn(owner)
+    const imported = ideImportedFqn(owner)
+    // 同包类型没有 import：jar 源码里 `@Import(MapperScannerRegistrar.class)`
+    // 就是同包引用，按当前文件的 package 补全，否则这类点击永远找不到源码。
+    const packageName = (lines.find((text) => /^\s*package\s+[\w.]+\s*;/.test(text ?? '')) ?? '')
+      .replace(/^\s*package\s+/, '')
+      .replace(/\s*;.*$/, '')
+      .trim()
+    const fqn = imported !== '' ? imported : (packageName === '' ? '' : `${packageName}.${owner}`)
     if (fqn === '') return false
+    // JDK 内置类型的源码不在 Maven 仓库里：别去扫三千个 jar 再报「该 jar 没有源码」。
+    if (/^(?:java|javax|jdk|sun)\./.test(fqn) || fqn.startsWith('com.sun.')) {
+      store.setNotice(tr('jdkNoSource', { name: owner }))
+      return true
+    }
+    // 点到的就是当前这个 jar 标签：不需要再开一次。
+    if (`#jar#${fqn}` === tab.path) {
+      store.setNotice(`${tr('alreadyAtDefinition')}: ${name}`)
+      return true
+    }
     const found = await ideJarSourceQuery(fqn)
     if (found.ok !== true || found.found !== true) {
-      if (found.ok === true) {
+      if (found.ok === true && imported !== '') {
         store.setNotice(found.reason === 'missing-repository'
           ? `${tr('mavenRepoMissing')}: ${found.repository}`
           : `${tr('noSourceInJar')}: ${owner}`)
       }
-      return found.ok === true
+      // 同包推断落空不是「已处理」：让调用方给出最终的「未找到定义」。
+      return found.ok === true && imported !== ''
     }
     const fieldName = ideBeanFieldName(name)
     const jarLines = found.text.split('\n')
@@ -1683,7 +1716,9 @@ function idePickDeclaration(candidates, arityOf, callArity) {
           sections.push({ key: 'def', title: tr('tabDeclaration'), rows: grouped.declaration })
         }
         if ((grouped.textual ?? []).length > 0) {
-          sections.push({ key: 'text', title: `${tr('tabCallersText')} (${grouped.textual.length})`, rows: grouped.textual })
+          // 方法的结果是「调用方」，类型/字段是「引用」；两边都标明文本匹配。
+          const textLabel = grouped.isMethod === true ? tr('tabCallersText') : tr('tabUsagesText')
+          sections.push({ key: 'text', title: `${textLabel} (${grouped.textual.length})`, rows: grouped.textual })
         }
         return sections
       }
@@ -1706,6 +1741,9 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         // not an outage either — it just means this answer is text-only.
         if (typeof grouped.failed === 'string' && grouped.failed.startsWith('lsp-unsupported')) {
           store.setNotice(`${tr('lspUnsupported')}: ${name}`)
+        } else if (String(tab.path).startsWith('#jar#')) {
+          // 依赖源码没有语义索引，文本匹配也空：别让读者等一个不会来的索引。
+          store.setNotice(`${tr('jarSourceNoUsages')}: ${name}`)
         } else {
           store.setNotice(grouped.failed
             ? `${tr('lspFailed')}: ${grouped.failed}`

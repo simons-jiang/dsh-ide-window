@@ -223,7 +223,10 @@ async function ideSymbolReferenceOf(store, path, symbol, line) {
 
 /** The class name a code file declares: its own name without the suffix. */
 function ideClassName(path) {
-  return ideBasename(path).replace(/\.[^.]+$/, '')
+  // 依赖源码标签的路径是 `#jar#<全限定名>`，不是工作区路径：类名是最后一段。
+  const text = String(path ?? '')
+  if (text.startsWith('#jar#')) return text.slice('#jar#'.length).split('.').pop() ?? ''
+  return ideBasename(text).replace(/\.[^.]+$/, '')
 }
 
 /**

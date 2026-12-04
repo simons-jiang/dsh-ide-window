@@ -616,5 +616,9 @@
   "settingsLspUpdateStale": "Still {to} after the install (expected {latest})",
   "visionUsagesOne": "{count} usage",
   "visionImplementationsOne": "{count} implementation",
-  "close": "Close"
+  "close": "Close",
+  "tabUsagesText": "References (text match)",
+  "jdkNoSource": "No source is available for JDK types: {name}",
+  "jarSourceNoDefinition": "No definition found in dependency sources: only workspace files and local Maven sources are jumpable",
+  "jarSourceNoUsages": "No references found from dependency sources (text matching only)"
 }

@@ -260,6 +260,8 @@ async function ideCallChain(store, root, options = {}) {
     const ownerNames = [ideClassName(node.path), ...ideContractNames(lines)].filter((name) => name !== '')
     const rows = await ideTextualCallers(store, node.path, node.position, node.name, IDE_CHAIN_CHILDREN, {
       requireReceiver: !/\bstatic\b/.test(lineText),
+      // 调用链上的节点永远是方法：不要退回 `getX(` 那种属性访问器。
+      allowAccessors: false,
       ownerNames,
     }).catch(() => [])
     if (rows.length === 0) return []

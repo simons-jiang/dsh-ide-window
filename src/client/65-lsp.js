@@ -42,6 +42,14 @@ function ideLspUnsupportedBy(error) {
 }
 
 async function ideLspQuery(payload, signal) {
+  // 依赖源码标签是合成路径（`#jar#<全限定名>`）：语言服务只索引工作区里的真实文件，
+  // 发过去只会回 `LSP_UNAVAILABLE — no LSP provider handles …`，界面再把它误报成
+  // 「代码导航不可用」。这里直接拒绝，让 jar/文本兜底接手，也不打日志（不是故障）。
+  if (String(payload?.filePath ?? '').includes('#jar#')) {
+    const skipped = new Error('dependency source is outside the language server index')
+    skipped.code = 'lsp-jar-source'
+    throw skipped
+  }
   if (ideLspUnsupported.has(payload?.operation)) {
     const skipped = new Error('operation not supported by the server')
     skipped.code = 'lsp-unsupported'
@@ -105,6 +113,9 @@ function ideLspPayload(store, operation, tabPath, position) {
  * AfterSaleService.java。非 Java 文件只保留语言服务自己的语义结果。
  */
 function ideJavaFallbacksApply(tabPath) {
+  // 依赖源码标签是 `#jar#<全限定名>`，没有扩展名；它当然也是 Java 源码，
+  // 文本/jar 兜底必须在这类标签里生效。
+  if (String(tabPath ?? '').startsWith('#jar#')) return true
   return ideLangOf(tabPath) === 'java'
 }
 
@@ -131,6 +142,8 @@ function ideJavaFallbacksApply(tabPath) {
  *   resolve to its implementations (methods only).
  */
 async function ideLspDefinition(store, tabPath, position, symbolName, timeline, options = {}) {
+  // jar 源码没有语义索引（见 ideLspQuery）：跳过查询，下面的访问器/文本兜底接手。
+  const jarSource = String(tabPath ?? '').startsWith('#jar#')
   const request = async (operation) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
@@ -140,8 +153,8 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
     return result.locations ?? []
   }
 
-  let located = await request('goToDefinition')
-  if (located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
+  let located = jarSource ? [] : await request('goToDefinition')
+  if (!jarSource && located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
 
   const fieldName = ideJavaFallbacksApply(tabPath) ? ideBeanFieldName(symbolName) : undefined
   // Everything below is bean-accessor work: any other symbol is answered by the
@@ -926,10 +939,13 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
     for (const match of found.matches) {
       const key = `${match.path}:${match.line}`
       if (key === clicked || seen.has(key)) continue
+      // 注释里的 `foo()` 不是调用：整行注释跳过，行尾注释剥掉再匹配。
+      if (ideIsCommentLine(match.text)) continue
       const text = String(match.text ?? '')
-      const name = names.find((candidate) => ideTextualIsCall(text, candidate))
+      const code = ideCodeOnly(text)
+      const name = names.find((candidate) => ideTextualIsCall(code, candidate))
       if (name === undefined) continue
-      if (requireReceiver && !ideTextualIsReceiverCall(text, name)) {
+      if (requireReceiver && !ideTextualIsReceiverCall(code, name)) {
         // A bare call reaches this method only from the file that declares it;
         // anywhere else the name means that class's own method.
         if (match.path !== tabPath) continue
@@ -945,10 +961,13 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
 
   const exact = await collect(`\\b${ideRegexEscape(symbolName)}\\s*\\(`, [symbolName], options.requireReceiver === true)
   if (exact.length > 0) return exact.slice(0, limit)
-  // No call of the symbol itself: a property's accessors are the fallback.
+  // 访问器兜底只给「点的是字段/属性」用，而且必须保持接收者约束：方法名是
+  // `value` 时 `getValue(` 是 Mockito 的另一个方法，不是它的调用方（踩过：
+  // jar 里 `@interface` 的 `value()` 列出 80 个 `captor.getValue()`）。
+  if (options.allowAccessors !== true) return []
   const accessors = ideAccessorNames(symbolName)
   if (accessors.length === 0) return []
-  const byAccessor = await collect(`\\b(?:${accessors.map(ideRegexEscape).join('|')})\\s*\\(`, accessors, false)
+  const byAccessor = await collect(`\\b(?:${accessors.map(ideRegexEscape).join('|')})\\s*\\(`, accessors, true)
   return byAccessor.slice(0, limit)
 }
 
@@ -984,10 +1003,239 @@ async function ideTextualImplementations(store, tabPath, sourceLines, symbolName
     const declared = await ideGrepQuery(root, `\\b${ideRegexEscape(symbolName)}\\s*\\(`, { path: match.path, caseSensitive: true })
     if (declared.ok !== true) continue
     for (const line of declared.matches) {
-      if (!ideTextualIsDeclaration(line.text, symbolName)) continue
+      if (ideIsCommentLine(line.text)) continue
+      if (!ideTextualIsDeclaration(ideCodeOnly(line.text), symbolName)) continue
       rows.push({ path: line.path, line: line.line, snippet: line.text })
       break
     }
+    if (rows.length >= limit) break
+  }
+  return rows
+}
+
+/**
+ * 依赖源码里的类型/字段引用，只做文本匹配。
+ *
+ * 语言服务只索引工作区，jar 源码标签没有语义结果；而类型的用法大多不是
+ * `名字(` 的形状（注解、`X.class`、泛型参数、`new X`），所以按整词扫一遍工作区，
+ * 比一句「没有已知调用点」有用。声明行属于「定义」，这里排除。
+ */
+async function ideTextualTypeReferences(store, symbolName, limit) {
+  const name = String(symbolName ?? '')
+  const root = store.getState().rootPath
+  if (name === '' || root === '') return []
+  // 依赖源码就是 Java 源码：只在 Java 文件里找，别把同名的前端符号也算进来。
+  const found = await ideGrepQuery(root, `\\b${ideRegexEscape(name)}\\b`, { caseSensitive: true, extensions: ['java'] })
+  if (found.ok !== true) return []
+  const rows = []
+  const seen = new Set()
+  for (const match of found.matches) {
+    const key = `${match.path}:${match.line}`
+    if (seen.has(key)) continue
+    // 注释里的类型名不算引用。
+    if (ideIsCommentLine(match.text)) continue
+    const code = ideCodeOnly(match.text)
+    if (ideIsTypeDeclaration(code, name) || ideIsFieldDeclaration(code, name)) continue
+    seen.add(key)
+    rows.push({ path: match.path, line: match.line, snippet: match.text })
+    if (rows.length >= limit) break
+  }
+  return rows
+}
+
+/**
+ * 去掉行内 `//` 之后的注释（字符串里的 `//` 保留）。
+ *
+ * 文本兜底会把注释里的 `@Xxx`、`foo(` 也当成代码；先剥掉行尾注释，命中判断只
+ * 看代码本身。
+ */
+function ideCodeOnly(text) {
+  const source = String(text ?? '')
+  let quote = ''
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index]
+    if (quote !== '') {
+      if (char === '\\') {
+        index += 1
+        continue
+      }
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === '"' || char === "'" || char === '`') {
+      quote = char
+      continue
+    }
+    if (char === '/' && source[index + 1] === '/') return source.slice(0, index)
+  }
+  return source
+}
+
+/** 整行是注释 / Javadoc 行（`//`、`/*`、`*`、`<!--`）。 */
+function ideIsCommentLine(text) {
+  const trimmed = String(text ?? '').trim()
+  return trimmed === ''
+    || trimmed.startsWith('//')
+    || trimmed.startsWith('/*')
+    || trimmed.startsWith('*')
+    || trimmed.startsWith('<!--')
+}
+
+/**
+ * 从 `@` 起取出注解的参数区块（跨行、跳过字符串）。
+ *
+ * @returns `{ text, endLine }`；标记注解（没有括号）时 `text` 为空。
+ */
+function ideAnnotationBlock(lines, lineIndex, column) {
+  const rows = Array.isArray(lines) ? lines : []
+  const startRow = String(rows[lineIndex] ?? '')
+  let open = -1
+  for (let index = Math.max(0, column); index < startRow.length; index += 1) {
+    if (startRow[index] === '(') {
+      open = index
+      break
+    }
+    if (startRow[index] === '@' && index > column) break
+  }
+  if (open < 0) return { text: '', endLine: lineIndex }
+  let depth = 0
+  let quote = ''
+  let text = ''
+  for (let row = lineIndex; row < rows.length; row += 1) {
+    const line = String(rows[row] ?? '')
+    const from = row === lineIndex ? open : 0
+    for (let index = from; index < line.length; index += 1) {
+      const char = line[index]
+      if (quote !== '') {
+        text += char
+        if (char === '\\') {
+          text += line[index + 1] ?? ''
+          index += 1
+          continue
+        }
+        if (char === quote) quote = ''
+        continue
+      }
+      if (char === '"' || char === "'") {
+        quote = char
+        text += char
+        continue
+      }
+      if (char === '(') depth += 1
+      if (char === ')') depth -= 1
+      text += char
+      if (depth === 0) return { text, endLine: row }
+    }
+    text += '\n'
+  }
+  return { text, endLine: rows.length - 1 }
+}
+
+/**
+ * 注解参数区块里有没有为 `attribute` 赋值。
+ *
+ * `value` 允许简写（`@X("…")` / `@X({…})`）：参数里没有 `名字 =` 时就算。
+ */
+function ideAnnotationSetsAttribute(block, attribute) {
+  const text = typeof block === 'string' ? block : ''
+  if (text === '' || typeof attribute !== 'string' || attribute === '') return false
+  if (new RegExp(`(?:^|[^\\w$])${ideRegexEscape(attribute)}\\s*=`).test(text)) return true
+  if (attribute !== 'value') return false
+  const inner = text.replace(/^\(/, '').replace(/\)$/, '').trim()
+  if (inner === '') return false
+  return !/^[A-Za-z_$][\w$]*\s*=/.test(inner)
+}
+
+/**
+ * 一行是不是 `名字` 的方法声明（`String[] value() default {};`）。
+ *
+ * 与 30-code 的 `ideIsMethodDeclaration` 同形，但放在这里自用：跨片段的调用在
+ * 浏览器里出现过 `xxx is not defined`（同一个 factory 里的声明不保证可见），
+ * 65-lsp 只依赖自己文件里的函数。
+ */
+function ideLineDeclaresMethod(text, name) {
+  if (typeof text !== 'string' || typeof name !== 'string' || name === '') return false
+  const trimmed = text.trim()
+  if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
+  const at = text.indexOf(name)
+  if (at < 0) return false
+  const before = text.slice(0, at).trim()
+  if (before === '') return false
+  if (/[.=(,+\-*/&|!?:]$/.test(before)) return false
+  return /(?:^|\s)[A-Za-z_$][\w$.]*(?:<[^()]*>)?(?:\[\])?$/.test(before)
+}
+
+/**
+ * 文件里声明的注解类型名（`public @interface X`），没有就是 ''。
+ */
+function ideAnnotationDeclaredName(lines) {
+  for (const text of Array.isArray(lines) ? lines : []) {
+    // `@` 是非单词字符，`\b@interface` 在它前面永远不成立；用「行首或空白」锚定。
+    const match = /(?:^|\s)@interface\s+([A-Z][\w$]*)/.exec(String(text ?? ''))
+    if (match !== null) return match[1]
+  }
+  return ''
+}
+
+/**
+ * 注解属性的「用法」：工作区里哪些地方用了这个注解。
+ *
+ * 注解属性（`@interface X { String[] value(); }`）不是被调用的方法，按方法名找
+ * `value(` 只会撞上不相干的同名方法（踩过：Mockito 的 `captor.getValue()` 被当成
+ * `@EnableFeignClients` 的调用方）。注解的使用点才是读者要的答案，按注解名找。
+ */
+async function ideTextualAnnotationUses(store, tabPath, lines, position, symbolName, limit) {
+  if (!ideJavaFallbacksApply(tabPath)) return []
+  const annotation = ideAnnotationDeclaredName(lines)
+  if (annotation === '') return []
+  // 只在「点的是这个注解的成员方法」时启用：文件里其它方法不归注解管。
+  // 声明形状在这里就地判断：65-lsp 不反向依赖 30-code 的组件内 helper。
+  if (!ideLineDeclaresMethod(String(lines?.[position?.line] ?? ''), symbolName)) return []
+  const root = store.getState().rootPath
+  if (root === '') return []
+  const found = await ideGrepQuery(root, `@(?:[\\w$]+\\.)*${ideRegexEscape(annotation)}\\b`, {
+    caseSensitive: true,
+    extensions: ['java'],
+  })
+  if (found.ok !== true) return []
+  const fileCache = new Map()
+  const linesOf = async (path) => {
+    if (fileCache.has(path)) return fileCache.get(path)
+    if (fileCache.size >= IDE_MAX_TEXTUAL_FILES) return undefined
+    const result = await store.readText(store.getState().sessionId, root, path).catch(() => undefined)
+    const text = result?.ok === true && typeof result.value === 'string' ? result.value : undefined
+    const rows = text === undefined ? undefined : text.split('\n')
+    fileCache.set(path, rows)
+    return rows
+  }
+  const rows = []
+  const seen = new Set()
+  for (const match of found.matches) {
+    if (ideIsCommentLine(match.text)) continue
+    if (/^\s*(?:(?:public|protected|private|static|final|abstract)\s+)*@interface\b/.test(String(match.text ?? ''))) continue
+    const fileLines = await linesOf(match.path)
+    if (fileLines === undefined) continue
+    const rowIndex = Math.max(0, Number(match.line) - 1)
+    // grep 回的是 trim 过的行；列号必须按原行算，否则缩进里的方法上的注解
+    // 会从错误的位置开始扫（踩过：缩进 4 格的 `@OperateLog(` 找不到参数区块）。
+    const rawLine = String(fileLines[rowIndex] ?? '')
+    const column = Math.max(0, rawLine.indexOf('@'))
+    const block = ideAnnotationBlock(fileLines, rowIndex, column)
+    // 这个属性没在这个注解里赋值：不是它的用法（踩过：点 `bizNo` 列出所有
+    // `@OperateLog(operateType = …)`，用户一眼就看出不对）。
+    if (!ideAnnotationSetsAttribute(block.text, symbolName)) continue
+    // 落点尽量是属性赋值那一行；`value` 简写就落在注解行。
+    let at = rowIndex
+    for (let line = rowIndex; line <= block.endLine; line += 1) {
+      if (new RegExp(`(?:^|[^\\w$])${ideRegexEscape(symbolName)}\\s*=`).test(ideCodeOnly(String(fileLines[line] ?? '')))) {
+        at = line
+        break
+      }
+    }
+    const key = `${match.path}:${at + 1}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    rows.push({ path: match.path, line: at + 1, snippet: String(fileLines[at] ?? match.text) })
     if (rows.length >= limit) break
   }
   return rows
@@ -1083,6 +1331,9 @@ function ideLocationKey(location) {
  */
 async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartial, symbolName) {
   const failures = []
+  // jar 源码标签没有语义索引：三连查询只会换来三个 LSP_UNAVAILABLE，弹层再把
+  // 它当成「服务器没接上」。跳过语义查询，直接走文本匹配。
+  const jarSource = String(tabPath ?? '').startsWith('#jar#')
   const run = async (operation, label) => {
     const started = ideNow()
     const result = await ideLspQuery(ideLspPayload(store, operation, tabPath, position))
@@ -1107,8 +1358,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   // Serialised by the provider, so each query is measured on its own: the point
   // is to publish the first section as soon as it exists instead of holding the
   // whole answer until the slowest query returns.
-  const declarations = await run('goToDefinition', 'def')
-  const implementations = await run('goToImplementation', 'impl')
+  const declarations = jarSource ? [] : await run('goToDefinition', 'def')
+  const implementations = jarSource ? [] : await run('goToImplementation', 'impl')
   // The clicked line says what kind of symbol this is: a method is followed by
   // `(`, and `static` says whether a bare call may reach it.
   const sourceLines = await store.readLines(tabPath)
@@ -1144,7 +1395,7 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   // First paint: implementations are what a click on a contract is really about.
   if (onPartial !== undefined) onPartial(partial)
 
-  const references = await run('findReferences', 'refs')
+  const references = jarSource ? [] : await run('findReferences', 'refs')
   // The popup has the same blind spot as the counter: a caller holding the
   // interface never appears among the implementation's references.
   if (javaFallbacks && typeof symbolName === 'string' && symbolName !== '') {
@@ -1216,13 +1467,28 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
         textual: [],
       }
     }
-    const textual = javaFallbacks ? await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
-      // A non-static method is reached through a receiver; a bare same-name call
-      // is usually a different local helper, and a receiver of another declared
-      // type is a different method with the same name.
-      requireReceiver: isMethod && !isStatic,
-      ownerNames,
-    }) : []
+    // jar 里的注解属性（`@interface X { String[] value(); }`）不是被调用的方法：
+    // 用点是工作区里的 `@X(...)`，按注解名找比按方法名找准确。
+    const annotationUses = jarSource && isMethod
+      ? await ideTextualAnnotationUses(store, tabPath, sourceLines, position, symbolName, limits.callers)
+      : []
+    // 依赖源码里的类型没有 `名字(` 这种调用形状：按整词扫工作区（注解、`X.class`、
+    // 泛型参数都算引用），方法仍然走调用方规则。
+    const textual = javaFallbacks
+      ? (jarSource && !isMethod
+        ? await ideTextualTypeReferences(store, symbolName, limits.callers)
+        : annotationUses.length > 0
+          ? annotationUses
+          : await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
+            // A non-static method is reached through a receiver; a bare same-name call
+            // is usually a different local helper, and a receiver of another declared
+            // type is a different method with the same name.
+            requireReceiver: isMethod && !isStatic,
+            // 访问器兜底只对字段成立：方法叫 `value` 不等于 `getValue(` 是它的调用方。
+            allowAccessors: !isMethod,
+            ownerNames,
+          }))
+      : []
     const implementationsText = javaFallbacks
       ? await ideTextualImplementations(store, tabPath, sourceLines, symbolName, limits.implementations)
       : []
@@ -1233,6 +1499,8 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
         callers: [],
         declaration: [],
         textual,
+        // 注解用法回答的是「哪儿用了这个注解」，标题按「引用」读。
+        isMethod: annotationUses.length > 0 ? false : isMethod,
         failed: '',
       }
     }
@@ -1291,6 +1559,25 @@ function ideDeclaredType(lines, name) {
   const pattern = new RegExp(`^\\s*(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*([A-Z][\\w$]*(?:<[^;=]*>)?)\\s+${name}\\s*[;=,)]`)
   for (const text of lines) {
     const match = pattern.exec(text)
+    if (match !== null) return match[1].replace(/<.*$/, '')
+  }
+  return ''
+}
+
+/**
+ * The declared type of a **method parameter** anywhere in the file.
+ *
+ * `ideDeclaredType` only reads fields and locals at the start of a line; a click
+ * inside a jar source often lands on a call on a parameter
+ * (`registerBeanDefinitions(AnnotationMetadata importingClassMetadata, …)` →
+ * `importingClassMetadata.getAnnotationAttributes(…)`), and that type is still
+ * written down in the signature.
+ */
+function ideParameterTypeOf(lines, name) {
+  if (typeof name !== 'string' || name === '') return ''
+  const pattern = new RegExp(`\\b([A-Z][\\w$]*(?:<[^()]*>)?)\\s+${ideRegexEscape(name)}\\s*[,)]`)
+  for (const text of Array.isArray(lines) ? lines : []) {
+    const match = pattern.exec(String(text ?? ''))
     if (match !== null) return match[1].replace(/<.*$/, '')
   }
   return ''
