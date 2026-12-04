@@ -32,6 +32,21 @@ DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「
 
 引导里写清了：怎么探测系统、DSH 版本和 profile；`dsh plugin … add` 的两种写法（`dsh` 不在 PATH 时用应用自带 CLI）；怎么确认 bundle 真登记了；从仓库装、升级、DSH 升级后恢复、卸载；以及一张失败对照表。AI 照着做并核对，你只需要在它要重启 DSH 时配合一下。
 
+### 方式三：从插件市场（发现）安装
+
+DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源；本仓库自带一份索引，加进去就能像市面上的插件一样浏览、安装、更新：
+
+1. 「插件」→「实验性插件」里打开「**自定义插件索引**」（旧版叫「自定义插件市场」）
+2. 回到「插件」，切到「**发现**」→「**添加索引源**」，粘贴：
+
+   ```text
+   https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/market/index.json
+   ```
+
+3. 搜索「代码工作区」，点「安装」；以后有新版，同一张卡片上就是「更新」
+
+索引文件是 [`market/index.json`](market/index.json)（format 1），由 `node tools/gen-market-index.mjs` 从 npm registry 自动生成——发版后重跑一次这个脚本即可，不用手改版本号。
+
 ### 验证 / 更新 / 卸载
 
 | 做什么 | 怎么做 |
