@@ -1,6 +1,6 @@
 {
   "name": "dsh-ide-window",
-  "version": "0.5.10",
+  "version": "0.5.11",
   "description": "Code workspace for DeepSeek Harness: a centre panel with a workspace file tree, editor tabs and live-updating source; the left navigation column hides while it is open.",
   "type": "module",
   "icon": "icon.svg",
@@ -29,8 +29,6 @@
     "docs/guides/navigation.en.md",
     "docs/guides/lsp-install.en.md",
     "docs/guides/lsp-remove.en.md",
-    "docs/DETAIL.md",
-    "docs/preview.png",
     "assets/"
   ],
   "scripts": {

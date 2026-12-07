@@ -2,14 +2,14 @@
 
 DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「文件树 + 编辑标签页 + 实时源码」，进入时自动收起左侧导航栏，对话随时可切回。
 
+![代码工作区：文件树、编辑标签页与实时源码](assets/screenshot-workspace.png)
+
+![⌘+单击方法名，弹出引用与耗时](assets/screenshot-usages.png)
+
 - 目标 DSH：**0.2.2-rc.3 及以上（0.2.x）**（桌面版或 Web 版都可以，`engines.dsh` 会拦住 0.3 及更旧版本）
 - LSP 管道包版本**跟随当前 DSH**（安装引导会读取当前版本，不写死），DSH 升级后把导航引导重跑一次即可
 - 仓库：<https://github.com/simons-jiang/dsh-ide-window>
 - 包名：`dsh-ide-window`（已发布到 npm）
-
-![代码工作区：文件树、编辑标签页与实时源码](assets/screenshot-workspace.png)
-
-![⌘+单击方法名，弹出引用与耗时](assets/screenshot-usages.png)
 
 ---
 

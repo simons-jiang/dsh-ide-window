@@ -63,8 +63,7 @@
   "shortcutFloatToggle": "显示 / 收起悬浮框",
   "meta": {
     "title": "代码工作区",
-    "description": "把中央区域切成代码工作区：左侧工作区文件树、编辑标签页与实时刷新的源码视图，同时隐藏左侧导航栏。",
-    "detail": "docs/DETAIL.md"
+    "description": "把中央区域切成代码工作区：左侧工作区文件树、编辑标签页与实时刷新的源码视图，同时隐藏左侧导航栏。"
   },
   "title": "代码工作区",
   "subtitle": "工作区",
