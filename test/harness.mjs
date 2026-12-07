@@ -2827,6 +2827,43 @@ function floatTranscriptSource() {
     check(hueA !== hueOf('/ws/beta'), 'two workspaces differ', `${hueA} vs ${hueOf('/ws/beta')}`)
     check(hueA >= 0 && hueA < 360, 'a hue stays in range', String(hueA))
     check(hueOf('') === 214, 'no workspace falls back to a neutral hue', String(hueOf('')))
+    // 同一个工作区的不同写法必须同色：菜单行的 key 去掉了尾斜杠，会话的 cwd
+    // 可能还带着；Windows 上还有反斜杠。
+    check(hueOf('/ws/alpha/') === hueA, 'a trailing slash keeps the same hue', String(hueOf('/ws/alpha/')))
+    check(hueOf('C:\\ws\\alpha') === hueOf('C:/ws/alpha'), 'backslashes and slashes agree', String(hueOf('C:\\ws\\alpha')))
+
+    // 标题色相属于「卡片里这个会话的工作区」：面板换工作区不该给没换会话的
+    // 卡片换颜色（用户实测反馈：每次切工作区，悬浮框会话没变、颜色却变了）。
+    const titleHueOf = new Function(`${grabSource('ideFloatWorkspaceHue', '74-float.js')}\n${grabSource('ideFloatTitleHue', '74-float.js')}\nreturn ideFloatTitleHue`)()
+    const cardGroups = [
+      { cwd: '/ws/alpha', hue: hueA, ungrouped: false, sessions: [{ sessionId: 's1' }, { sessionId: 's2' }] },
+      { cwd: '/ws/beta', hue: hueOf('/ws/beta'), ungrouped: false, sessions: [{ sessionId: 's3' }] },
+      { cwd: '', hue: null, ungrouped: true, sessions: [{ sessionId: 's4' }] },
+    ]
+    check(titleHueOf(cardGroups, { sessionId: 's1', cwd: '/ws/alpha' }, '/ws/beta') === hueA,
+      '标题跟卡片里的会话的工作区走，不跟面板走', String(titleHueOf(cardGroups, { sessionId: 's1', cwd: '/ws/alpha' }, '/ws/beta')))
+    check(titleHueOf(cardGroups, { sessionId: 's3', cwd: '/ws/beta' }, '/ws/alpha') === hueOf('/ws/beta'),
+      '换到别的工作区的会话，颜色才跟着换', String(titleHueOf(cardGroups, { sessionId: 's3', cwd: '/ws/beta' }, '/ws/alpha')))
+    check(titleHueOf(cardGroups, { sessionId: 's4', cwd: '/ws/alpha' }, '/ws/beta') === hueA,
+      '未分组的会话按自己的目录取色，不退回面板', String(titleHueOf(cardGroups, { sessionId: 's4', cwd: '/ws/alpha' }, '/ws/beta')))
+    check(titleHueOf(cardGroups, undefined, '/ws/beta') === hueOf('/ws/beta'),
+      '会话行还没加载时退回面板根目录', String(titleHueOf(cardGroups, undefined, '/ws/beta')))
+    check(titleHueOf(cardGroups, undefined, '/ws/beta', '/ws/alpha') === hueA,
+      '会话行不在当前列表里时按工作区账本取色（切工作区不变色）', String(titleHueOf(cardGroups, undefined, '/ws/beta', '/ws/alpha')))
+
+    // 会话行会从列表里消失（切到别的工作区后列表只列当前工作区的会话），工作区
+    // 账本是这时候唯一还知道「这个会话属于谁」的地方。
+    const sessionWsOf = new Function(`${grabSource('ideFloatSessionWorkspace', '74-float.js')}\nreturn ideFloatSessionWorkspace`)()
+    const ledger = [
+      { path: '/ws/alpha', title: 'A', sessionIds: ['s1', 's2'] },
+      { path: '/ws/beta', title: 'B', sessionIds: ['s3'] },
+      null,
+      { path: '', sessionIds: ['s5'] },
+    ]
+    check(sessionWsOf(ledger, 's3') === '/ws/beta', '工作区账本能给出会话所属目录', String(sessionWsOf(ledger, 's3')))
+    check(sessionWsOf(ledger, 's9') === '', '账本里没有的会话返回空串', String(sessionWsOf(ledger, 's9')))
+    check(sessionWsOf(ledger, '') === '' && sessionWsOf(undefined, 's1') === '', '空会话 / 没有账本都不炸')
+    check(sessionWsOf(ledger, 's5') === '', '账本里的空路径当作没有', String(sessionWsOf(ledger, 's5')))
     check(bundle.includes('session.loadOlder()') && bundle.includes('floatLoadingOlder'),
       'the card asks the session for one older page and says so while loading')
     // 「已经到会话开头」只有在窗口没有更早的页、且卡片上限也没截掉东西时才成立。

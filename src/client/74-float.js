@@ -303,13 +303,60 @@ function ideFloatTitleText(text, limit = IDE_FLOAT_TITLE_CHARS) {
  * 只给表头标题上色，且和正文主色混合，浅色/深色主题下都保持可读。
  */
 function ideFloatWorkspaceHue(path) {
-  const text = String(path ?? '').trim()
+  // 同一个工作区的写法可能差一个尾斜杠（Windows 还可能用反斜杠）：先归一化，
+  // 否则 `/ws/a` 和 `/ws/a/` 会拿到两种颜色，菜单行和标题也会对不上。
+  const text = String(path ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '')
   if (text === '') return 214
   let hash = 0
   for (let index = 0; index < text.length; index += 1) {
     hash = (hash * 33 + text.charCodeAt(index)) % 360
   }
   return hash
+}
+
+/**
+ * 表头标题的色相属于「卡片里这个会话的工作区」，不是面板当前的工作区。
+ *
+ * 卡片可以不跟随面板（`floatFollow` 关掉后钉在一个会话上）：这时切面板的
+ * 工作区，卡片里的会话没变、颜色却跟着变，那条颜色就没有任何含义了。优先取
+ * 这个会话所属的会话分组（会话菜单里那一行用的是同一个 hue），其次是工作区
+ * 账本给的目录、会话行自己的 cwd，最后才退回面板根目录。
+ *
+ * @returns 0–359 的色相。
+ */
+function ideFloatTitleHue(sessionGroups, currentRow, rootPath, workspacePath = '') {
+  const groups = Array.isArray(sessionGroups) ? sessionGroups : []
+  const sessionId = typeof currentRow?.sessionId === 'string' ? currentRow.sessionId : ''
+  const owner = groups.find((group) => group?.ungrouped !== true
+    && Array.isArray(group?.sessions)
+    && group.sessions.some((row) => row?.sessionId === sessionId))
+  if (owner !== undefined && Number.isInteger(owner.hue)) return owner.hue
+  for (const candidate of [workspacePath, currentRow?.cwd]) {
+    if (typeof candidate === 'string' && candidate !== '') return ideFloatWorkspaceHue(candidate)
+  }
+  return ideFloatWorkspaceHue(rootPath ?? '')
+}
+
+/**
+ * 这个会话属于哪个工作区目录。
+ *
+ * `sessions.list` 可能只列当前工作区的会话：切到别的工作区之后，卡片钉住的
+ * 那个会话就不再有一行，但工作区账本仍然记着它属于谁。没有这份账本，标题
+ * 的颜色（和没标题时的兜底名称）只能退回面板根目录，于是「会话没换、颜色
+ * 却变了」（用户实测反馈）。
+ *
+ * @returns 账本里的工作区路径；账本里没有这个会话时是空串。
+ */
+function ideFloatSessionWorkspace(workspaces, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId === '') return ''
+  const list = Array.isArray(workspaces) ? workspaces : []
+  for (const space of list) {
+    if (space === null || typeof space !== 'object') continue
+    const ids = Array.isArray(space.sessionIds) ? space.sessionIds : []
+    if (!ids.includes(sessionId)) continue
+    if (typeof space.path === 'string' && space.path !== '') return space.path
+  }
+  return ''
 }
 
 /** 审批结果的一句话说法；后续版本出现新结果时原样显示，不吞掉。 */
@@ -3505,9 +3552,15 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
 
   // The header names the conversation, not the folder: that is what the menu
   // switches. The workspace stays available in the tooltip and the empty state.
+  //
+  // 卡片钉住的会话可能已经不在当前列表里了（切到别的工作区后，列表只列当前
+  // 工作区的会话）：这时工作区账本仍然知道它属于谁，标题的颜色与兜底名称都
+  // 跟着那条路径走，而不是面板现在打开的工作区。
+  const cardWorkspace = ideFloatSessionWorkspace(workspaceSnapshot?.items, sessionId)
+  const cardRoot = cardWorkspace !== '' ? cardWorkspace : (state.rootPath ?? '')
   const currentRow = sessionRows.find((row) => row.sessionId === sessionId)
   const sessionGroups = ideFloatSessionGroups(sessionRows, state.rootPath ?? '', workspaceSnapshot?.items)
-  const workspace = ideBasename(state.rootPath ?? '') || tr('floatNoWorkspace')
+  const workspace = ideBasename(cardRoot) || tr('floatNoWorkspace')
   const sessionTitle = (currentRow?.title ?? '') !== ''
     ? currentRow.title
     : (workspace === '' || workspace === tr('floatNoWorkspace') ? tr('floatNoSession') : workspace)
@@ -3984,8 +4037,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       width: `${box?.width ?? size.width}px`,
       height: `${box?.height ?? size.height}px`,
       fontSize: font,
-      // 表头标题按工作区取色；同一个目录永远同一个色相。
-      '--iw-float-hue': String(ideFloatWorkspaceHue(state.rootPath ?? '')),
+      // 表头标题按「卡片里这个会话的工作区」取色（会话菜单里那一行同色）；
+      // 面板切到别的工作区时，一个没换会话的卡片不该跟着变色。
+      '--iw-float-hue': String(ideFloatTitleHue(sessionGroups, currentRow, cardRoot, cardWorkspace)),
     },
   }, children))
 
@@ -4020,7 +4074,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         ref: titleBtnRef,
         className: 'iw-float-title iw-float-title-btn',
         // 悬停给完整标题 + 工作区路径：标题本身最多 20 个字。
-        title: `${sessionTitle} · ${state.rootPath ?? ''}`,
+        title: `${sessionTitle} · ${cardRoot}`,
         onClick: () => {
           if (menu === 'sessions') {
             setMenu('')
