@@ -1985,10 +1985,17 @@ function ideCreateStore(refs) {
     if (options.record !== false) recordHistory()
     // Going back to a place the user had scrolled to: seed the offset first, so
     // the code view mounts straight there instead of at the top of the file.
+    //
+    // `scrollStamp` 是给代码视图的「这是一次新的位置恢复」信号：同一个文件里
+    // 连续回退时行号一直是 0（只按偏移量恢复），`reveal`/`revealApplied` 都不
+    // 变，视图的定位效果不会重新执行，滚动条停在原地——看上去就像中间那几步
+    // 被吞掉了。票号每次自增，效果依赖它才能真的滚过去。
     if (typeof options.top === 'number' && options.top > 0) {
       patch({
         scroll: { ...state.scroll, [relative]: Math.round(options.top) },
-        tabs: state.tabs.map((tab) => (tab.path === relative ? { ...tab, reveal: 0, revealApplied: 0 } : tab)),
+        tabs: state.tabs.map((tab) => (tab.path === relative
+          ? { ...tab, reveal: 0, revealApplied: 0, scrollStamp: (tab.scrollStamp ?? 0) + 1 }
+          : tab)),
       })
       openFile(relative, { line: 0 })
       void Promise.resolve().then(() => revealInTree(relative))
@@ -2292,7 +2299,14 @@ function ideCreateStore(refs) {
   function recordHistory() {
     const position = currentPosition()
     if (position === undefined) return
-    const back = [...state.historyBack, position]
+    // 与栈顶相同的位置不重复入栈：双击一个「定义就在当前行」的符号、或点了
+    // 已经在看的用法行，都会留下一条一模一样的记录，回退时先白跳一步。
+    const last = state.historyBack[state.historyBack.length - 1]
+    const repeated = last !== undefined
+      && last.path === position.path
+      && last.line === position.line
+      && last.top === position.top
+    const back = repeated ? state.historyBack : [...state.historyBack, position]
     const trimmed = back.length > IDE_HISTORY_LIMIT ? back.slice(back.length - IDE_HISTORY_LIMIT) : back
     patch({ historyBack: trimmed, historyForward: [] })
   }

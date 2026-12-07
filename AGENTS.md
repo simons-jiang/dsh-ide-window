@@ -270,6 +270,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **文件树右键菜单**：在代码工作区打开 / 复制文件内容、**复制引用回对话**、绝对路径、仓库相对路径、限定类名；**Git 分组**：使用 Git 追溯注解、显示差异（叠加层展示 unified diff）、显示历史记录、与修订比较…（最近提交列表）、与分支或标签比较…（分支/标签列表）；差异弹层与选择器用 `iw-overlay`，Esc 关闭
 - 窗口聚焦：重读当前标签（`reloadActive`，内容 + git 色带）
 - **导航历史记「看到哪」**：条目 `{path, line, top}`，`top` 来自 `state.scroll[path]`；`openAt(path,line,{top})` 先种 `scroll` 再清 `reveal`，否则返回会跳回第一行（有用例）
+  - **同一文件里连续回退要给视图一张「票」**：只按偏移量恢复时 `reveal`/`revealApplied` 恒为 0，代码视图的定位效果依赖不变就不会重跑，滚动条停在上一处——用户看到的是「上一步点了没反应、中间几步被吞了」（实测：`Impl:259@4805` 退到 `Impl:102@1654` 时视口不动，再退直接跳到接口文件）。所以 `openAt` 的 `top` 分支会给标签 `scrollStamp + 1`，`30-code.js` 的定位效果把它放进依赖里
+  - 与栈顶相同的 `{path,line,top}` 不重复入栈（`recordHistory`），避免「定义就在当前行」这类空跳在历史里留下原地一步
 - 项目跟随会话：面板根目录**永远由当前会话决定**（`45-tracker` 解析会话 → 工作区）；项目下拉只做「切到该工作区的会话」，不再持久化手动选择（原 `preferredRoot` 已删除）；切换项目走 `enterProject(root, session)`，**会话与根目录一次 patch、一次 restart**（分两步会让旧标签以新会话作用域重读，闪出 `outside-workspace` 红字）；面板里读 `getState()` 判断而非订阅 `rootPath`，避免手动切换被跟随逻辑回滚
 - 对话里的文件卡片点开都走本插件工作区，不再打开右侧预览（捕获阶段拦 `click`，随后 `selectPanel`）：
   - **「已编辑 N 个文件」卡片**：点**文件行**进工作区（行内隐藏 span 带绝对路径）；**卡片头部仍打开官方 review**——一个列表最有用的事就是看整体差异

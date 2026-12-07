@@ -541,6 +541,42 @@ check(afterScrollBack.activePath === 'src/App.ts', 'back returns to the scrolled
 check(afterScrollBack.scroll['src/App.ts'] === 2400, 'back restores the scroll offset', String(afterScrollBack.scroll['src/App.ts']))
 check((afterScrollBack.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal ?? 0) === 0, 'restoring the offset drops the stale reveal line', String(afterScrollBack.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal))
 
+// 同一个文件里连续「上一步」：行号一直是 0（只按偏移量恢复），代码视图的定位
+// 效果如果只盯 `reveal` 就不会重新执行，滚动条停在上一处，用户看到的是「中间
+// 几步被吞掉了」。`scrollStamp` 就是让视图重新定位的那张票。
+navStore.openAt('src/App.ts', 20)
+await tick()
+navStore.rememberScroll('src/App.ts', 1200)
+navStore.openAt('src/App.ts', 60)
+await tick()
+navStore.rememberScroll('src/App.ts', 4800)
+navStore.openAt('Main.java', 12)
+await tick()
+check(navStore.goBack() === true, '回退到同一文件里的后一处位置')
+await tick()
+const sameFileLater = navStore.getState()
+const laterTab = sameFileLater.tabs.find((entry) => entry.path === 'src/App.ts')
+check(sameFileLater.scroll['src/App.ts'] === 4800, '第一次回退恢复后一处的偏移量', String(sameFileLater.scroll['src/App.ts']))
+check(navStore.goBack() === true, '再回退到同一文件里的前一处位置')
+await tick()
+const sameFileEarlier = navStore.getState()
+const earlierTab = sameFileEarlier.tabs.find((entry) => entry.path === 'src/App.ts')
+check(sameFileEarlier.activePath === 'src/App.ts', '第二次回退仍在同一文件', String(sameFileEarlier.activePath))
+check(sameFileEarlier.scroll['src/App.ts'] === 1200, '第二次回退恢复前一处偏移量', String(sameFileEarlier.scroll['src/App.ts']))
+check((earlierTab?.reveal ?? 0) === 0 && (laterTab?.reveal ?? 0) === 0, '两次恢复的行号都是 0（偏移量恢复不靠 reveal）')
+check((earlierTab?.scrollStamp ?? 0) > (laterTab?.scrollStamp ?? 0), '每恢复一次位置，标签的 scrollStamp 都会自增（代码视图靠它重新定位）', `${laterTab?.scrollStamp} -> ${earlierTab?.scrollStamp}`)
+
+// 同一个位置连续「跳转」只在历史里留一条：双击一个定义就在当前行的符号，不该
+// 多出一步原地不动的回退。
+navStore.openAt('Main.java', 12)
+await tick()
+navStore.openAt('Main.java', 12)
+await tick()
+const repeatedLength = (navStore.getState().historyBack ?? []).length
+navStore.openAt('Main.java', 12)
+await tick()
+check((navStore.getState().historyBack ?? []).length === repeatedLength, '重复跳回同一处不再多留一步', `${repeatedLength} -> ${(navStore.getState().historyBack ?? []).length}`)
+
 
 // An untracked file has no blame rows at all; the column must still say so
 // instead of rendering empty cells.

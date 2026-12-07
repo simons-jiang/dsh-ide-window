@@ -7681,10 +7681,17 @@ function ideCreateStore(refs) {
     if (options.record !== false) recordHistory()
     // Going back to a place the user had scrolled to: seed the offset first, so
     // the code view mounts straight there instead of at the top of the file.
+    //
+    // `scrollStamp` 是给代码视图的「这是一次新的位置恢复」信号：同一个文件里
+    // 连续回退时行号一直是 0（只按偏移量恢复），`reveal`/`revealApplied` 都不
+    // 变，视图的定位效果不会重新执行，滚动条停在原地——看上去就像中间那几步
+    // 被吞掉了。票号每次自增，效果依赖它才能真的滚过去。
     if (typeof options.top === 'number' && options.top > 0) {
       patch({
         scroll: { ...state.scroll, [relative]: Math.round(options.top) },
-        tabs: state.tabs.map((tab) => (tab.path === relative ? { ...tab, reveal: 0, revealApplied: 0 } : tab)),
+        tabs: state.tabs.map((tab) => (tab.path === relative
+          ? { ...tab, reveal: 0, revealApplied: 0, scrollStamp: (tab.scrollStamp ?? 0) + 1 }
+          : tab)),
       })
       openFile(relative, { line: 0 })
       void Promise.resolve().then(() => revealInTree(relative))
@@ -7988,7 +7995,14 @@ function ideCreateStore(refs) {
   function recordHistory() {
     const position = currentPosition()
     if (position === undefined) return
-    const back = [...state.historyBack, position]
+    // 与栈顶相同的位置不重复入栈：双击一个「定义就在当前行」的符号、或点了
+    // 已经在看的用法行，都会留下一条一模一样的记录，回退时先白跳一步。
+    const last = state.historyBack[state.historyBack.length - 1]
+    const repeated = last !== undefined
+      && last.path === position.path
+      && last.line === position.line
+      && last.top === position.top
+    const back = repeated ? state.historyBack : [...state.historyBack, position]
     const trimmed = back.length > IDE_HISTORY_LIMIT ? back.slice(back.length - IDE_HISTORY_LIMIT) : back
     patch({ historyBack: trimmed, historyForward: [] })
   }
@@ -11081,6 +11095,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   // to put the reader back where they were. Only a *new* jump line overrides the
   // remembered offset — otherwise returning to a tab would always jump to the top.
   const reveal = tab.reveal
+  // 同一个文件里连续「上一步」只换偏移量、不换行号（`reveal` 一直是 0），
+  // 光看 `reveal`/`revealApplied` 这个效果不会重新执行，滚动条就停在上一处，
+  // 于是历史里连续的几步看起来被吞掉了。`scrollStamp` 是 store 每次恢复位置
+  // 时自增的票号，把它放进依赖里，恢复才真的会滚过去。
+  const scrollStamp = tab.scrollStamp ?? 0
   useEffect(() => {
     // Read the ref rather than the state: the ref is attached during commit,
     // so the first paint already lands on the remembered line.
@@ -11093,7 +11112,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, scrollStamp, store, scrollHost])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.

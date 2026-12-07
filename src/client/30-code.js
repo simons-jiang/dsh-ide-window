@@ -1762,6 +1762,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   // to put the reader back where they were. Only a *new* jump line overrides the
   // remembered offset — otherwise returning to a tab would always jump to the top.
   const reveal = tab.reveal
+  // 同一个文件里连续「上一步」只换偏移量、不换行号（`reveal` 一直是 0），
+  // 光看 `reveal`/`revealApplied` 这个效果不会重新执行，滚动条就停在上一处，
+  // 于是历史里连续的几步看起来被吞掉了。`scrollStamp` 是 store 每次恢复位置
+  // 时自增的票号，把它放进依赖里，恢复才真的会滚过去。
+  const scrollStamp = tab.scrollStamp ?? 0
   useEffect(() => {
     // Read the ref rather than the state: the ref is attached during commit,
     // so the first paint already lands on the remembered line.
@@ -1774,7 +1779,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, scrollStamp, store, scrollHost])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.
