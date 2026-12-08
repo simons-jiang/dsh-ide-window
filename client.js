@@ -18618,7 +18618,7 @@ function IdeScreenshotEditor({ store, tr, onInsert, onCopy, onOpenSettings, onCl
         h('div', { key: 'title', className: 'iw-shot-title' }, needsPermission ? tr('shotNoPermissionTitle') : tr('shotFailed')),
         h('div', { key: 'guide', className: 'iw-shot-guide' }, needsPermission
           ? (isMac ? tr('shotNoPermissionMac') : tr('shotNoPermissionWindows'))
-          : (shot.message === '' ? tr('shotFailed') : tr('shotFailedWith', { detail: shot.message }))),
+          : (shot.message === '' ? tr('shotFailed') : tr('shotFailedWith', { failed: tr('shotFailed'), detail: shot.message }))),
         h('div', { key: 'actions', className: 'iw-shot-actions' }, actions),
       ]),
     ]))
@@ -23677,7 +23677,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     running
       ? h('div', { key: 'think', className: 'iw-float-thinking' }, [
         h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
-        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
+        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { running: tr('floatRunning'), elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
       ])
       : null,
     viewing === null ? null : h('div', { key: 'viewer', className: 'iw-float-viewer' }, [

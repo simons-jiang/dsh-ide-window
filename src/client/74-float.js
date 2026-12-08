@@ -4207,7 +4207,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     running
       ? h('div', { key: 'think', className: 'iw-float-thinking' }, [
         h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
-        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
+        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { running: tr('floatRunning'), elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
       ])
       : null,
     viewing === null ? null : h('div', { key: 'viewer', className: 'iw-float-viewer' }, [

@@ -688,7 +688,7 @@ function IdeScreenshotEditor({ store, tr, onInsert, onCopy, onOpenSettings, onCl
         h('div', { key: 'title', className: 'iw-shot-title' }, needsPermission ? tr('shotNoPermissionTitle') : tr('shotFailed')),
         h('div', { key: 'guide', className: 'iw-shot-guide' }, needsPermission
           ? (isMac ? tr('shotNoPermissionMac') : tr('shotNoPermissionWindows'))
-          : (shot.message === '' ? tr('shotFailed') : tr('shotFailedWith', { detail: shot.message }))),
+          : (shot.message === '' ? tr('shotFailed') : tr('shotFailedWith', { failed: tr('shotFailed'), detail: shot.message }))),
         h('div', { key: 'actions', className: 'iw-shot-actions' }, actions),
       ]),
     ]))

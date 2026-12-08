@@ -74,6 +74,48 @@ console.log('\ni18n: 代码里用到的每个字面量键都在两个字典里')
   check(missing.length === 0, 'no code key is missing from a dictionary', missing.slice(0, 8).join(','))
 }
 
+console.log('\ni18n: 带占位符的模板，调用点把参数都传了')
+{
+  // 只查「键 + 字面量对象」这种调用；对象里出现该标识符就算传了（含 { source } 简写），
+  // 带展开符的调用跳过（参数在运行期才拼出来）。
+  const wanted = new Map()
+  for (const [key, text] of Object.entries(zh)) {
+    if (key === 'meta' || typeof text !== 'string') continue
+    const names = [...text.matchAll(/\{(\w+)\}/gu)].map((match) => match[1])
+    if (names.length > 0) wanted.set(key, names)
+  }
+  const misses = []
+  for (const name of readdirSync(sourceDir)) {
+    if (!name.endsWith('.js')) continue
+    const text = sourceOf(name)
+    for (const [key, names] of wanted) {
+      const literal = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const call = new RegExp("\\b(?:tr|translate|storeTranslate|t)\\(\\s*'" + literal + "'\\s*,\\s*\\{", 'gu')
+      for (const match of text.matchAll(call)) {
+        let index = match.index + match[0].length - 1
+        let depth = 0
+        let end = index
+        for (; end < text.length; end += 1) {
+          const ch = text[end]
+          if (ch === '{') depth += 1
+          else if (ch === '}') {
+            depth -= 1
+            if (depth === 0) break
+          }
+        }
+        const body = text.slice(index, end + 1)
+        if (body.includes('...')) continue
+        const missing = names.filter((param) => !new RegExp('(^|[^\\w$])' + param + '([^\\w$]|$)', 'u').test(body))
+        if (missing.length > 0) {
+          const line = text.slice(0, index).split('\n').length
+          misses.push(name + ':' + line + ':' + key + ' → ' + missing.join(','))
+        }
+      }
+    }
+  }
+  check(misses.length === 0, 'every {placeholder} is passed at its call site', misses.slice(0, 8).join(' '))
+}
+
 console.log('\ni18n: 安装引导按语言取原文')
 {
   for (const [name, english] of [['navigation', 'navigation.en.md'], ['lsp-install', 'lsp-install.en.md'], ['lsp-remove', 'lsp-remove.en.md']]) {
