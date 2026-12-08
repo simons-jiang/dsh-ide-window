@@ -24,6 +24,9 @@ const scoped = (mode, root = '/work/app') => fakeCtx({
   sandboxPolicy: { resolve: () => ({ mode, workspaceRoot: root }) },
 })
 
+/** 注册表：一个工作区装若干会话（面板显示的根来自它）。 */
+const registryOf = (path, ids) => ({ list: () => ids.map((id) => ({ path, sessionIds: [id] })) })
+
 // ── 工作区根的比较 ───────────────────────────────────────────────
 check(sameWorkspaceRoot('/work/app', '/work/app') === true, '同一个根保持相等', '/work/app')
 check(sameWorkspaceRoot('/work/app/', '/work/app') === true, '末尾斜杠不影响比较', '/work/app/')
@@ -41,16 +44,40 @@ check(insideRoot('/work/app', '/work/app/./src/a.js') === true, '根内的 . 段
 
 // ── 会话作用域 ──────────────────────────────────────────────────
 const scope = sessionScopeOf(scoped('workspace-write'), 'session-1')
-check(scope?.root === '/work/app' && scope?.mode === 'workspace-write', '沙箱策略给出根与模式', JSON.stringify(scope && { root: scope.root, mode: scope.mode }))
+check(scope?.roots?.[0] === '/work/app' && scope?.mode === 'workspace-write', '沙箱策略给出根与模式', JSON.stringify(scope && { roots: scope.roots, mode: scope.mode }))
 check(sessionScopeOf(scoped('read-only'), 'session-1')?.mode === 'read-only', '只读会话读得出来', 'read-only')
 
 const withoutPolicy = fakeCtx({ sessions: { get: () => session } })
 const cwdScope = sessionScopeOf(withoutPolicy, 'session-1')
-check(cwdScope?.root === '/work/app' && cwdScope?.mode === 'read-only', '没有沙箱策略时退回会话 cwd 并当只读', JSON.stringify(cwdScope && { root: cwdScope.root, mode: cwdScope.mode }))
+check(cwdScope?.roots?.[0] === '/work/app' && cwdScope?.mode === 'read-only', '没有沙箱策略时退回会话 cwd 并当只读', JSON.stringify(cwdScope && { roots: cwdScope.roots, mode: cwdScope.mode }))
 
 check(sessionScopeOf(fakeCtx({ sessions: { get: () => undefined } }), 'session-1') === undefined, '不是活的会话就没有作用域', 'missing session')
 check(sessionScopeOf(scoped('workspace-write'), '') === undefined, '空会话 id 没有作用域', 'empty id')
-check(sessionScopeOf(fakeCtx({ sessions: { get: () => ({ header: {} }) } }), 'session-1') === undefined, '没有 cwd 的会话没有作用域', 'no cwd')
+
+// 真实踩到的两个场景：会话 cwd 在工作区子目录；切会话时宿主还没物化这个会话。
+const subdirCtx = fakeCtx({
+  connection: { requestRejection: () => undefined },
+  sessions: { get: () => ({ header: { cwd: '/work/app/packages/api' } }) },
+  sandboxPolicy: { resolve: () => ({ mode: 'workspace-write', workspaceRoot: '/work/app/packages/api' }) },
+  workspaceRegistry: registryOf('/work/app', ['session-1']),
+})
+const subdirScope = sessionScopeOf(subdirCtx, 'session-1')
+check(subdirScope?.roots?.length === 2, '会话 cwd 与工作区根都算合法根', JSON.stringify(subdirScope?.roots))
+check(scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/status') === undefined, '面板的工作区根被接受（不只认 cwd）', 'workspace root')
+check(scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app/packages/api' }, '/dsh-ide/status') === undefined, '会话自己的 cwd 也被接受', 'cwd')
+
+const coldCtx = fakeCtx({
+  connection: { requestRejection: () => undefined },
+  sessions: { get: () => undefined },
+  workspaceRegistry: registryOf('/work/app', ['session-1']),
+})
+const coldScope = sessionScopeOf(coldCtx, 'session-1')
+check(coldScope?.roots?.[0] === '/work/app' && coldScope?.mode === 'read-only', '还没物化的会话靠工作区记录解析，且当只读', JSON.stringify(coldScope && { roots: coldScope.roots, mode: coldScope.mode }))
+check(scopeRefusal(coldCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/diff') === undefined, '切会话瞬间的读请求不再被拒', 'allowed')
+check(scopeRefusal(coldCtx, { sessionId: 'session-1' }, '/dsh-ide/lsp-update')?.code === 'read-only-session', '没物化的会话不能写宿主', 'read-only-session')
+check(scopeRefusal(coldCtx, { sessionId: 'session-2', workspaceRoot: '/work/app' }, '/dsh-ide/diff')?.code === 'unknown-session', '不认识的会话仍被拒', 'unknown-session')
+const noRoots = sessionScopeOf(fakeCtx({ sessions: { get: () => ({ header: {} }) } }), 'session-1')
+check(noRoots?.roots?.length === 0, '没有 cwd 也没有工作区记录时根为空（文件路由会因此拒绝）', JSON.stringify(noRoots?.roots))
 
 // ── 鉴权（fail-closed） ────────────────────────────────────────
 const anonymous = fakeCtx({})

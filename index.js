@@ -1819,34 +1819,74 @@ export function insideRoot(root, target) {
  * immutable `cwd` as the write boundary. Without that service the `cwd` is still
  * authoritative for the workspace, and the mode falls back to the safest one.
  */
+/**
+ * The workspace that owns one Session, as the registry records it.
+ *
+ * A Session's `cwd` is its sandbox boundary, not the workspace the panel shows:
+ * a Session started in a subdirectory (or moved with the working-directory
+ * tool) has a `cwd` below the workspace root, and a Session that is still cold
+ * has no live `cwd` at all. The registry's path is what the sidebar calls the
+ * workspace, so it is one of the roots a request may name.
+ */
+export function workspaceRootOf(ctx, sessionId) {
+  let list
+  try {
+    list = ctx.get('workspaceRegistry')?.list?.()
+  } catch (error) {
+    void error
+    return undefined
+  }
+  if (!Array.isArray(list)) return undefined
+  const hit = list.find((workspace) => Array.isArray(workspace?.sessionIds) && workspace.sessionIds.includes(sessionId))
+  return typeof hit?.path === 'string' && hit.path.trim() !== '' ? hit.path : undefined
+}
+
+/**
+ * The workspace and permission mode of one Session.
+ *
+ * `sandboxPolicy.resolve()` owns the mode and the sandbox boundary (the
+ * Session's immutable `cwd`); the workspace registry owns the workspace path
+ * the panel displays. Both are legitimate roots for a request, so they travel
+ * together instead of one standing in for the other. A Session the host has not
+ * materialized yet still resolves through the registry — as read-only, because
+ * no policy is available for it.
+ */
 export function sessionScopeOf(ctx, sessionId) {
   if (typeof sessionId !== 'string' || sessionId.trim() === '') return undefined
+  const id = sessionId.trim()
   let session
   try {
-    session = ctx.get('sessions')?.get?.(sessionId.trim())
+    session = ctx.get('sessions')?.get?.(id)
   } catch (error) {
     void error
     session = undefined
   }
-  if (session === undefined) return undefined
   let policy
-  try {
-    policy = ctx.get('sandboxPolicy')?.resolve?.({ session })
-  } catch (error) {
-    logEvent('warn', 'scope', 'sandbox policy could not resolve', error?.message ?? String(error))
-    policy = undefined
+  if (session !== undefined) {
+    try {
+      policy = ctx.get('sandboxPolicy')?.resolve?.({ session })
+    } catch (error) {
+      logEvent('warn', 'scope', 'sandbox policy could not resolve', error?.message ?? String(error))
+      policy = undefined
+    }
   }
   let cwd
   try {
-    cwd = session.header?.cwd
+    cwd = session?.header?.cwd
   } catch (error) {
     void error
     cwd = undefined
   }
-  const root = typeof policy?.workspaceRoot === 'string' ? policy.workspaceRoot : cwd
-  if (typeof root !== 'string' || root.trim() === '') return undefined
+  // 根的来源按可信度排：沙箱策略 > 会话 cwd > workspace 记录；去重后一起比对。
+  const candidates = [policy?.workspaceRoot, cwd, workspaceRootOf(ctx, id)]
+  const roots = []
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || candidate.trim() === '') continue
+    if (!roots.some((known) => sameWorkspaceRoot(known, candidate))) roots.push(candidate)
+  }
+  if (session === undefined && roots.length === 0) return undefined
   const mode = typeof policy?.mode === 'string' ? policy.mode : 'read-only'
-  return { session, root, mode }
+  return { session, roots, mode }
 }
 
 /**
@@ -1885,7 +1925,7 @@ export function scopeRefusal(ctx, payload, route) {
     return new RouteError(403, 'unknown-session', 'the current session is not live')
   }
   const requested = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
-  if (requested.trim() !== '' && !sameWorkspaceRoot(requested, scope.root)) {
+  if (requested.trim() !== '' && !scope.roots.some((root) => sameWorkspaceRoot(requested, root))) {
     return new RouteError(403, 'workspace-mismatch', 'workspaceRoot is not the workspace of this session')
   }
   if (scope.mode === 'read-only' && WRITE_ROUTES.has(route)) {
