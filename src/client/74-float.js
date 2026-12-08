@@ -4056,7 +4056,8 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
       'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
     }, [
-      'AI',
+      // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
+      tr('floatBallLabel'),
       waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
     ])], 'iw-float-collapsed', { width: IDE_FLOAT_BALL, height: IDE_FLOAT_BALL })
   }

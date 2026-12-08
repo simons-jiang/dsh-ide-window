@@ -640,5 +640,6 @@
   "settingsVersionLinked": "Linked local install; update the source repository instead",
   "settingsVersionNoRegistry": "Cannot reach the npm registry",
   "settingsVersionUnavailable": "This profile has no plugin manager",
-  "settingsVersionRefused": "This install cannot update itself (only npm/Git installs can)"
+  "settingsVersionRefused": "This install cannot update itself (only npm/Git installs can)",
+  "floatBallLabel": "Chat"
 }

@@ -640,5 +640,6 @@
   "settingsVersionLinked": "当前是本地链接安装，请更新源码仓库",
   "settingsVersionNoRegistry": "连不上 npm registry",
   "settingsVersionUnavailable": "当前 profile 没有插件管理器",
-  "settingsVersionRefused": "当前安装方式不支持自动更新（只有 npm / Git 安装能更新）"
+  "settingsVersionRefused": "当前安装方式不支持自动更新（只有 npm / Git 安装能更新）",
+  "floatBallLabel": "对话"
 }
