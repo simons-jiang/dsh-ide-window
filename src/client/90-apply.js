@@ -177,6 +177,9 @@ function apply(ctx) {
   const store = ideCreateStore(refs)
   // 字体设置和主题一样对外发布一次：后加载的插件读 localStorage 就能同步。
   idePublishFont(ideFontSnapshot(store.getState()))
+  // 刷新/更新后 FontFace 不会自己回来：按保存的字族补下载一次（失败静默）。
+  const savedFamily = store.getState().codeFontFamily
+  if (typeof savedFamily === 'string' && savedFamily !== '') void ideEnsureWebFont(savedFamily)
   // 语言由 DSH 的「设置 → 通用 → 语言」决定：把 locale 服务交给纯函数用（安装
   // 引导按语言取原文），也把翻译函数交给 store（状态栏里的句子不能写死中文）。
   ideSetLocaleService(typeof ctx.get === 'function' ? (ctx.locale ?? ctx.get('locale')) : ctx.locale)

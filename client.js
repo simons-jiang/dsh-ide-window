@@ -13236,6 +13236,23 @@ function ideFontInstalled(family) {
   return installed
 }
 
+/**
+ * 把保存的可下载字体补装回来。
+ *
+ * `FontFace` 注册只活在当前页面：插件更新、刷新页面之后，选过的 JetBrains Mono
+ * 就不再是「已装字体」，CSS 退回系统等宽，用户得重新在菜单里点一次才会下载
+ * （用户实测「每次更新插件都要重新下载字体」）。启动时按保存的字族补一次，
+ * 字节多数命中浏览器 HTTP 缓存，失败就安静地退回系统等宽。
+ */
+async function ideEnsureWebFont(family) {
+  const name = String(family ?? '').trim()
+  if (name === '') return false
+  const entry = IDE_FONT_FAMILIES.find((item) => item.name === name)
+  if (entry === undefined || entry.url === '') return false
+  if (ideFontInstalled(name)) return true
+  return ideLoadWebFont(name, entry.url)
+}
+
 /** 设置里的字体预览：样例代码用编辑器同款字号与行高，调一下就能看到效果。 */
 function IdeFontPreview({ tr, size, lineHeight, family }) {
   const pixel = ideCodeLineHeightPx(size, lineHeight)
@@ -13608,14 +13625,21 @@ function IdeWorkspaceSettingsSection(props) {
     const onKey = (event) => {
       if (event.key === 'Escape') close()
     }
+    // 菜单自己可以滚动（14 个字体超过 260px），在列表里滚轮不能把它关掉：
+    // 只有别处的滚动才收起菜单。捕获阶段的 scroll 看不到 target 时按外部处理。
+    const onScroll = (event) => {
+      const inside = event.target?.closest?.('.iw-font-menu')
+      if (inside !== null && inside !== undefined) return
+      close()
+    }
     globalThis.addEventListener('pointerdown', onDown, true)
     globalThis.addEventListener('keydown', onKey, true)
-    globalThis.addEventListener('scroll', close, true)
+    globalThis.addEventListener('scroll', onScroll, true)
     globalThis.addEventListener('resize', close)
     return () => {
       globalThis.removeEventListener('pointerdown', onDown, true)
       globalThis.removeEventListener('keydown', onKey, true)
-      globalThis.removeEventListener('scroll', close, true)
+      globalThis.removeEventListener('scroll', onScroll, true)
       globalThis.removeEventListener('resize', close)
     }
   }, [fontMenu])
@@ -24165,6 +24189,9 @@ function apply(ctx) {
   const store = ideCreateStore(refs)
   // 字体设置和主题一样对外发布一次：后加载的插件读 localStorage 就能同步。
   idePublishFont(ideFontSnapshot(store.getState()))
+  // 刷新/更新后 FontFace 不会自己回来：按保存的字族补下载一次（失败静默）。
+  const savedFamily = store.getState().codeFontFamily
+  if (typeof savedFamily === 'string' && savedFamily !== '') void ideEnsureWebFont(savedFamily)
   // 语言由 DSH 的「设置 → 通用 → 语言」决定：把 locale 服务交给纯函数用（安装
   // 引导按语言取原文），也把翻译函数交给 store（状态栏里的句子不能写死中文）。
   ideSetLocaleService(typeof ctx.get === 'function' ? (ctx.locale ?? ctx.get('locale')) : ctx.locale)

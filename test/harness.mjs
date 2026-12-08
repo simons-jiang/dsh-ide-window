@@ -820,6 +820,21 @@ function sourceFunction(name, file = undefined) {
   check(families.every((item) => item.url === '' || (item.url.startsWith('https://cdn.jsdelivr.net/') && item.url.endsWith('.woff2'))),
     'downloadable fonts point at a woff2 on the CDN', JSON.stringify(families.filter((item) => item.url !== '').map((item) => item.name)))
   check(stack.ideFontStack('Bad"; color: red').startsWith('"Bad color: red", '), 'a family with a quote is cleaned before quoting')
+
+  // 刷新/更新后 FontFace 不会自己回来：启动时要按保存的字族补下载一次。
+  const ensureSource = [
+    familiesSource,
+    sourceFunction('ideEnsureWebFont', '59-gesture-settings.js'),
+  ].join('\n')
+  const downloads = []
+  const ensure = new Function('ideFontInstalled', 'ideLoadWebFont',
+    `${ensureSource}\nreturn ideEnsureWebFont`)((name) => name === 'Menlo',
+    async (name) => { downloads.push(name); return true })
+  check(await ensure('') === false, 'an empty family never downloads')
+  check(await ensure('Menlo') === false && downloads.length === 0, 'an installed system font is not downloaded')
+  check(await ensure('JetBrains Mono') === true && downloads.includes('JetBrains Mono'),
+    'a saved downloadable font is fetched again at start-up', downloads.join(','))
+  check(await ensure('No Such Font') === false && downloads.length === 1, 'an unknown family is left alone')
 }
 
 // ---- 弹窗拖动 -------------------------------------------------------------

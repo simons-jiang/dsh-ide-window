@@ -367,6 +367,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **字体是否装了要查出来**：`ideFontInstalled(family)` 用 canvas 量 `mmmmmmmmmmlli` 的宽度、和一个不存在的哨兵字族比较（**不要用 `document.fonts.check`**——未安装的系统字体它也返回 true）。
 - **没装的字体按需下载**：`IDE_FONT_FAMILIES` 每项是 `{ name, url }`；开源字体带 jsDelivr 的 fontsource woff2（JetBrains Mono / Fira Code / Source Code Pro / Cascadia Code / IBM Plex Mono / DejaVu Sans Mono / Ubuntu Mono），`ideLoadWebFont` 用 `FontFace` 下载并注册（失败自动试 `fastly.jsdelivr.net` 镜像），成功前不动当前字体。菜单里这些标「（可下载）」，点击即下载；下载失败给橙色提示并保持原选择。
 - **没有下载源的字体只在系统里装了才出现**（Consolas / Menlo / Monaco / SF Mono / Lucida Console / Andale Mono / Courier New）：`visibleFamilies = 已安装 ∪ 有 url`。用户明确要求「找不到下载源的就别展示」，避免出现选了没反应的条目。
+- **菜单里滚轮不能把菜单关掉**：`.iw-font-menu` 自己可滚动（14 个字体超过 260px），关闭监听挂在 window 的捕获阶段——以前任何 `scroll` 都会 `close()`，在列表里一滚菜单就「闪退」（用户实测）。现在 `onScroll` 先看 `event.target.closest('.iw-font-menu')`，列表内部滚动不动菜单，外部滚动才收起。
+- **刷新/更新后要自动补装选过的字体**：`FontFace` 注册只活在当前页面，页面重载后选过的 JetBrains Mono 会退回系统等宽，用户得重新点一次才会下载（用户实测「每次更新插件都要重新下载字体」）。`apply()` 里按保存的 `codeFontFamily` 调一次 `ideEnsureWebFont`（失败静默、HTTP 缓存兜底），测试锁在 harness 的字体块。
 - 字号/行高/文件树字号三行照旧：**代码字号**（10–24px，0.5 步进）、**行高**（倍数 1.0–3.0，0.1 步进，默认 1.6）、**文件树字号**（10–24px）；每行都有「恢复默认」，值存在 `localStorage` 的偏好里（`codeFontSize` / `codeLineHeight` / `treeFontSize`）。`.iw-gesture-chip { white-space: nowrap }`，否则「恢复默认」在窄列里折成两行。
 - 展开区右侧是**实时预览**：样例代码用编辑器同款字族、字号与行高（`IdeFontPreview`），改任一值立刻反映；颜色取当前主题的语法色，不另造颜色。
 - 行高存的是**倍数**，像素值由 `ideCodeLineHeightPx(字号, 倍数)` 算（夹回 1–3、四舍五入到像素），`40-panel` 把它写成 `--iw-code-line-height`；预览用同一个函数，所以两边永远一致。
