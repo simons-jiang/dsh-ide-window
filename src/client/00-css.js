@@ -639,6 +639,15 @@ html.iw-select-code .iw-code .iw-vision {
   font-size: 12.5px;
   color: var(--dsw-alias-label-primary, inherit);
 }
+/* 状态 + 安装/卸载 是一组：换行时整组下去，别把「安装」「卸载」拆到两行。 */
+.iw-lsp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
 .iw-lsp-meta {
   flex: 1 1 auto;
   min-width: 160px;
@@ -2787,6 +2796,82 @@ html.iw-select-code .iw-code .iw-vision {
   padding: 4px 0 16px;
   max-width: 720px;
 }
+
+/* 设置页两列（版面参考 dsh-im）：左列分区标题，右列只画当前分区。
+   以前每块都是一行折叠项，要再点一次「设置 ▾ / 查看 N」；现在点标题就是展开。 */
+.iw-settings-split {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 760px;
+}
+.iw-settings-nav {
+  flex: 0 0 148px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+.iw-settings-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+/* 选中态用 DSH 自己左侧导航的颜色（浅色主题 #ebeef2），别拿 bg-layer-*：
+   那三个 token 在浅色主题里全是 #fff，选中了也看不出来。 */
+.iw-settings-nav-item:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, .06)); }
+.iw-settings-nav-item.on {
+  background: var(--dsw-specific-sidebar-nav-item-active, rgba(127, 127, 127, .16));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
+}
+.iw-settings-nav-item:focus-visible {
+  outline: 1.5px solid var(--dsw-alias-brand-primary, rgba(80, 130, 255, .8));
+  outline-offset: -1.5px;
+}
+.iw-settings-nav-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, .14));
+  color: var(--dsw-alias-label-caption, inherit);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+}
+.iw-settings-pane {
+  flex: 1 1 auto;
+  min-width: 260px;
+}
+.iw-settings-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.iw-settings-pane-body .iw-settings-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+/* 右栏比整页窄：字体预览放到控件下面，别和输入框挤成两条。 */
+.iw-settings-pane .iw-font-settings { flex-direction: column; gap: 10px; }
+.iw-settings-pane .iw-font-preview { width: 100%; max-height: 150px; }
+/* 右栏窄，语言服务行的说明文字别把按钮挤到下一行。 */
+.iw-settings-pane .iw-lsp-meta { min-width: 96px; }
+.iw-settings-pane .iw-lsp-lang { font-size: 12px; }
+
+/* 语言服务在右栏里直接铺开，不需要再套一层折叠的边框。 */
+.iw-lsp-pane { display: flex; flex-direction: column; gap: 2px; }
 .iw-settings-section .iw-settings-item:first-child { border-top: 0; padding-top: 0; }
 .iw-settings-item {
   display: flex;

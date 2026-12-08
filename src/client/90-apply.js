@@ -41,6 +41,50 @@ function ideSidebarCollapsed() {
   }
 }
 
+/** MutationObserver 的观察项：只看内联 style 的变化。 */
+const IDE_STYLE_WATCH = { attributes: true, attributeFilter: ['style'] }
+
+/**
+ * 把收起后那条导航轨道整条收掉。
+ *
+ * 网页版（浏览器里没有 `data-platform=darwin`）DSH 把收起的导航栏算成一条
+ * 56px 宽的网格轨道：只把 sidebarCol 藏掉，轨道照样占位，中栏左边就留一条
+ * 白边（桌面 macOS 上这条轨道本来就是 0，所以只有网页版露得出来）。
+ *
+ * 轨道宽度是外壳按内联 style 算的——`grid-template-columns: <导航>px minmax(…)`——
+ * 样式表的 `!important` 会把右侧栏的上限一起压掉，所以这里只替换第一段，其余
+ * 原样保留；外壳每次重算都会写回内联样式，用 MutationObserver 盯住再补一次。
+ * 返回的函数在离开工作区时解除监听，并把那条轨道还给外壳。
+ */
+function ideHideSidebarTrack() {
+  const layer = document.querySelector('[data-shell-overlay]')
+  const frame = layer === null ? null : layer.parentElement
+  if (frame === null || frame.style === undefined) return () => {}
+  let original = ''
+  const apply = () => {
+    if (!frame.hasAttribute('data-sidebar-collapsed')) return
+    const value = frame.style.gridTemplateColumns
+    const gap = value.indexOf(' ')
+    if (gap <= 0) return
+    if (value.slice(0, gap) === '0px') return
+    if (original === '') original = value.slice(0, gap)
+    frame.style.gridTemplateColumns = '0px' + value.slice(gap)
+  }
+  apply()
+  // 测试用的 DOM 桩没有 MutationObserver：能补一次就够，别为了观察把调用方打挂。
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(apply) : undefined
+  observer?.observe(frame, IDE_STYLE_WATCH)
+  return () => {
+    observer?.disconnect()
+    if (original === '') return
+    // 用户自己把导航栏展开时外壳会写回正确宽度，别回写；仍是收起态才还原轨道。
+    if (!frame.hasAttribute('data-sidebar-collapsed')) return
+    const value = frame.style.gridTemplateColumns
+    if (value.slice(0, 4) !== '0px ') return
+    frame.style.gridTemplateColumns = original + value.slice(3)
+  }
+}
+
 /**
  * 导航栏「这一轮是谁收起的」台账（和 dsh-data-window 共用，见 AGENTS.md）。
  *
@@ -1000,10 +1044,13 @@ function apply(ctx) {
     // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
     // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
     if (typeof document !== 'undefined') document.documentElement.setAttribute('data-iw-code-open', '1')
+    // 内容藏掉了，它占的那条 56px 轨道也一并收掉（网页版才有）。
+    const restoreSidebarTrack = ideHideSidebarTrack()
     return () => {
       if (!immersive) return
       immersive = false
       if (typeof document !== 'undefined') document.documentElement.removeAttribute('data-iw-code-open')
+      restoreSidebarTrack()
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)

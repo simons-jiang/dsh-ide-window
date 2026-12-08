@@ -275,13 +275,19 @@ const window = {
 // and `layout.toggleSidebar()` flips it — one shared flag so a fold is visible to
 // the next restore, the way it is in the real shell.
 const column = { collapsed: false }
+// 外壳的网格轨道：网页版收起导航栏时第一段是 56px（桌面 macOS 是 0），插件要把
+// 这条轨道一起收掉，否则左边留一条白边。桩里给个共享的 style，断言才看得见。
+const frameEl = {
+  hasAttribute: (name) => name === 'data-sidebar-collapsed' && column.collapsed,
+  style: { gridTemplateColumns: '56px minmax(0px, 1fr) minmax(0px, 0px)' },
+}
 const sandbox = {
   window,
   console,
   React: undefined,
   document: {
     querySelector: (selector) => (selector === '[data-shell-overlay]'
-      ? { parentElement: { hasAttribute: (name) => name === 'data-sidebar-collapsed' && column.collapsed } }
+      ? { parentElement: frameEl }
       : null),
     // 外壳节点也要能记属性：面板进入时会在 <html> 上打「代码工作区打开」的标记，
     // CSS 靠它把收起后的导航窄条藏掉。
@@ -3770,6 +3776,8 @@ check(mode.record.sidebarToggles === 1, 'entering hides the navigation column', 
 check(sandbox.document.documentElement.getAttribute('data-iw-code-open') === '1',
   '打开代码工作区时给外壳打标记（CSS 据此藏掉导航窄条）', String(sandbox.document.documentElement.getAttribute('data-iw-code-open')))
 check(column.collapsed === true, 'the column really is collapsed after entering')
+check(frameEl.style.gridTemplateColumns === '0px minmax(0px, 1fr) minmax(0px, 0px)',
+  '进入时把收起态导航占的 56px 轨道也收掉（其余轨道原样保留）', frameEl.style.gridTemplateColumns)
 check(mode.record.selected === selectionsBeforeMount, 'entering never re-selects a panel', String(mode.record.selected))
 check(typeof mainInject.onEnter() === 'function', 'a repeated mount effect is a no-op cleanup')
 mainInject.onEnter()()
@@ -3798,6 +3806,22 @@ check(mode.record.sidebarToggles === 3, 'returning from a sibling panel does not
 leaveBack()
 await tick()
 check(mode.record.sidebarToggles === 4, 'leaving to the conversation restores it again', String(mode.record.sidebarToggles))
+
+// 用户本来就收着导航栏：进入照样收掉那条 56px 轨道，离开只还原轨道、不展开栏。
+column.collapsed = true
+sandbox.__DSH_PANEL_SIDEBAR_FOLDED__ = false
+frameEl.style.gridTemplateColumns = '56px minmax(0px, 1fr) minmax(0px, 0px)'
+const togglesBeforeAlready = mode.record.sidebarToggles
+const leaveAlready = mainInject.onEnter()
+check(frameEl.style.gridTemplateColumns.startsWith('0px '),
+  '导航栏本来就收着时进入也收掉轨道', frameEl.style.gridTemplateColumns)
+leaveAlready()
+await tick()
+check(mode.record.sidebarToggles === togglesBeforeAlready,
+  '本来就收着时离开不展开导航栏', String(mode.record.sidebarToggles))
+check(frameEl.style.gridTemplateColumns === '56px minmax(0px, 1fr) minmax(0px, 0px)',
+  '离开后把 56px 轨道还回去', frameEl.style.gridTemplateColumns)
+column.collapsed = false
 
 
 

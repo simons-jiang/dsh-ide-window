@@ -256,6 +256,7 @@
   "alreadyAtDefinition": "Already at the definition",
   "lspUnsupported": "The language server does not support this query; results are text matches",
   "settingsMavenRepo": "Maven repository",
+  "settingsDepsGroup": "Dependencies & sources",
   "settingsMavenRepoHint": "Dependency sources (-sources.jar) are read from here; leave empty to use Maven settings.xml and ~/.m2/repository",
   "settingsMavenRepoAuto": "Detected automatically",
   "mavenRepoMissing": "Maven repository not found",

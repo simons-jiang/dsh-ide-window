@@ -256,6 +256,7 @@
   "alreadyAtDefinition": "当前位置就是定义",
   "lspUnsupported": "当前语言服务不支持这项查询，结果只能按文本匹配",
   "settingsMavenRepo": "Maven 本地仓库",
+  "settingsDepsGroup": "依赖与源码",
   "settingsMavenRepoHint": "依赖源码（-sources.jar）从这里读取；留空则自动检测 Maven 的 settings.xml 与 ~/.m2/repository",
   "settingsMavenRepoAuto": "自动检测",
   "mavenRepoMissing": "Maven 本地仓库不存在",

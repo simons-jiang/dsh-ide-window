@@ -262,6 +262,7 @@ window.__ModuleLoader__.load({
     "alreadyAtDefinition": "Already at the definition",
     "lspUnsupported": "The language server does not support this query; results are text matches",
     "settingsMavenRepo": "Maven repository",
+    "settingsDepsGroup": "Dependencies & sources",
     "settingsMavenRepoHint": "Dependency sources (-sources.jar) are read from here; leave empty to use Maven settings.xml and ~/.m2/repository",
     "settingsMavenRepoAuto": "Detected automatically",
     "mavenRepoMissing": "Maven repository not found",
@@ -887,6 +888,7 @@ window.__ModuleLoader__.load({
     "alreadyAtDefinition": "当前位置就是定义",
     "lspUnsupported": "当前语言服务不支持这项查询，结果只能按文本匹配",
     "settingsMavenRepo": "Maven 本地仓库",
+    "settingsDepsGroup": "依赖与源码",
     "settingsMavenRepoHint": "依赖源码（-sources.jar）从这里读取；留空则自动检测 Maven 的 settings.xml 与 ~/.m2/repository",
     "settingsMavenRepoAuto": "自动检测",
     "mavenRepoMissing": "Maven 本地仓库不存在",
@@ -1908,6 +1910,15 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-lsp-lang {
   font-size: 12.5px;
   color: var(--dsw-alias-label-primary, inherit);
+}
+/* 状态 + 安装/卸载 是一组：换行时整组下去，别把「安装」「卸载」拆到两行。 */
+.iw-lsp-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
 }
 .iw-lsp-meta {
   flex: 1 1 auto;
@@ -4057,6 +4068,82 @@ html.iw-select-code .iw-code .iw-vision {
   padding: 4px 0 16px;
   max-width: 720px;
 }
+
+/* 设置页两列（版面参考 dsh-im）：左列分区标题，右列只画当前分区。
+   以前每块都是一行折叠项，要再点一次「设置 ▾ / 查看 N」；现在点标题就是展开。 */
+.iw-settings-split {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 18px;
+  max-width: 760px;
+}
+.iw-settings-nav {
+  flex: 0 0 148px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+}
+.iw-settings-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+/* 选中态用 DSH 自己左侧导航的颜色（浅色主题 #ebeef2），别拿 bg-layer-*：
+   那三个 token 在浅色主题里全是 #fff，选中了也看不出来。 */
+.iw-settings-nav-item:hover { background: var(--dsw-alias-interactive-bg-hover, rgba(38, 49, 72, .06)); }
+.iw-settings-nav-item.on {
+  background: var(--dsw-specific-sidebar-nav-item-active, rgba(127, 127, 127, .16));
+  color: var(--dsw-alias-label-primary, inherit);
+  font-weight: 600;
+}
+.iw-settings-nav-item:focus-visible {
+  outline: 1.5px solid var(--dsw-alias-brand-primary, rgba(80, 130, 255, .8));
+  outline-offset: -1.5px;
+}
+.iw-settings-nav-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, .14));
+  color: var(--dsw-alias-label-caption, inherit);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: center;
+}
+.iw-settings-pane {
+  flex: 1 1 auto;
+  min-width: 260px;
+}
+.iw-settings-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.iw-settings-pane-body .iw-settings-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+/* 右栏比整页窄：字体预览放到控件下面，别和输入框挤成两条。 */
+.iw-settings-pane .iw-font-settings { flex-direction: column; gap: 10px; }
+.iw-settings-pane .iw-font-preview { width: 100%; max-height: 150px; }
+/* 右栏窄，语言服务行的说明文字别把按钮挤到下一行。 */
+.iw-settings-pane .iw-lsp-meta { min-width: 96px; }
+.iw-settings-pane .iw-lsp-lang { font-size: 12px; }
+
+/* 语言服务在右栏里直接铺开，不需要再套一层折叠的边框。 */
+.iw-lsp-pane { display: flex; flex-direction: column; gap: 2px; }
 .iw-settings-section .iw-settings-item:first-child { border-top: 0; padding-top: 0; }
 .iw-settings-item {
   display: flex;
@@ -12719,7 +12806,6 @@ function ideLspUpdateText(status, tr) {
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
 function IdeLspServersGroup({ tr, store }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
-  const [open, setOpen] = React.useState(false)
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
@@ -12778,27 +12864,16 @@ function IdeLspServersGroup({ tr, store }) {
     if (status === 'missing') return tr('settingsLspMissing')
     return tr('settingsLspUnknown')
   }
-  return h('div', { key: 'lsp', className: 'iw-settings-maven' }, [
-    h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
-      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsLspGroup')),
-      h('button', {
-        key: 'b',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        title: tr('settingsLspHint'),
-        onClick: () => setOpen(!open),
-      }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
-    ]),
-    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
-    // Java 的服务器是插件默认装的那一个：单独一行，带版本检查和一键更新。
-    h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
-      h('div', { key: 'head', className: 'iw-lsp-head' }, [
-        h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
-        h('span', {
-          key: 'meta',
-          className: 'iw-lsp-meta',
-          title: update.status?.path ?? '',
-        }, ideLspUpdateText(update.status, tr)),
+  // Java 的服务器是插件默认装的那一个：放进同一个列表，带版本检查和一键更新。
+  const javaRow = h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
+    h('div', { key: 'head', className: 'iw-lsp-head' }, [
+      h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
+      h('span', {
+        key: 'meta',
+        className: 'iw-lsp-meta',
+        title: update.status?.path ?? '',
+      }, ideLspUpdateText(update.status, tr)),
+      h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
         update.status?.updateAvailable === true
           ? h('span', { key: 'state', className: 'iw-lsp-state missing' }, tr('settingsLspUpdateAvailable'))
           : null,
@@ -12817,81 +12892,89 @@ function IdeLspServersGroup({ tr, store }) {
           onClick: () => void runUpdate(),
         }, update.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')),
       ]),
-      update.message === ''
-        ? null
-        : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
-      // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
-      update.command === ''
-        ? null
-        : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
-          h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+    ]),
+    update.message === ''
+      ? null
+      : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
+    // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
+    update.command === ''
+      ? null
+      : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
+        h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+        h('button', {
+          key: 'copy',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => {
+            const done = ideCopyToClipboard(update.command)
+            setUpdate((previous) => ({ ...previous, copied: done }))
+          },
+        }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
+      ]),
+  ])
+
+  // 列表本体：Java 在第一行，其余按目录顺序。右栏直接用它，旧的折叠区也用它。
+  const listNode = h('div', { key: 'list', className: 'iw-lsp-list' }, [javaRow, ...IDE_LSP_SERVERS.map((entry) => h('div', {
+    key: entry.id,
+    className: 'iw-lsp-row',
+  }, [
+    h('div', { key: 'head', className: 'iw-lsp-head' }, [
+      h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
+      h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
+      h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
+        h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+        h('button', {
+          key: 'install',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => openGuide(entry, 'install'),
+        }, tr('settingsLspInstall')),
+        h('button', {
+          key: 'remove',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => openGuide(entry, 'remove'),
+        }, tr('settingsLspRemove')),
+      ]),
+    ]),
+    h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
+    guide !== null && guide.id === entry.id
+      ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
+        h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
           h('button', {
             key: 'copy',
             type: 'button',
-            className: 'iw-btn',
-            onClick: () => {
-              const done = ideCopyToClipboard(update.command)
-              setUpdate((previous) => ({ ...previous, copied: done }))
-            },
-          }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
-        ]),
-    ]),
-    open
-      ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
-        key: entry.id,
-        className: 'iw-lsp-row',
-      }, [
-        h('div', { key: 'head', className: 'iw-lsp-head' }, [
-          h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
-          h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
-          h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+            className: 'iw-btn primary',
+            onClick: () => copyGuide(entry, guide.action),
+          }, tr('settingsLspCopyWithAction', { copy: tr('settingsLspCopy'), action: guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall') })),
           h('button', {
-            key: 'install',
+            key: 'close',
             type: 'button',
             className: 'iw-btn',
-            onClick: () => openGuide(entry, 'install'),
-          }, tr('settingsLspInstall')),
-          h('button', {
-            key: 'remove',
-            type: 'button',
-            className: 'iw-btn',
-            onClick: () => openGuide(entry, 'remove'),
-          }, tr('settingsLspRemove')),
+            onClick: () => { setGuide(null); setCopyState('') },
+          }, tr('settingsLspClose')),
         ]),
-        h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
-        guide !== null && guide.id === entry.id
-          ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
-            h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
-              h('button', {
-                key: 'copy',
-                type: 'button',
-                className: 'iw-btn primary',
-                onClick: () => copyGuide(entry, guide.action),
-              }, tr('settingsLspCopyWithAction', { copy: tr('settingsLspCopy'), action: guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall') })),
-              h('button', {
-                key: 'close',
-                type: 'button',
-                className: 'iw-btn',
-                onClick: () => { setGuide(null); setCopyState('') },
-              }, tr('settingsLspClose')),
-            ]),
-            copyState === '' ? null : h('div', {
-              key: 'status',
-              className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
-              role: 'status',
-            }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
-            h('textarea', {
-              key: 'text',
-              className: 'iw-lsp-guide-text',
-              readOnly: true,
-              rows: 8,
-              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action, tr)}`,
-              onFocus: (event) => event.target.select(),
-            }),
-          ])
-          : null,
-      ])))
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
+        h('textarea', {
+          key: 'text',
+          className: 'iw-lsp-guide-text',
+          readOnly: true,
+          rows: 8,
+          value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action, tr)}`,
+          onFocus: (event) => event.target.select(),
+        }),
+      ])
       : null,
+  ]))])
+
+  // 设置页的左栏标题已经写着「语言服务」，这里直接把服务器列表铺开。
+  return h('div', { key: 'lsp', className: 'iw-lsp-pane' }, [
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    listNode,
   ])
 }
 
@@ -13209,9 +13292,8 @@ function IdeWorkspaceSettingsSection(props) {
   const { store, platform, runtime, onPick, onRecord, onReset } = props
   const tr = ideTranslateOf(props)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
-  const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
-  const [fontsOpen, setFontsOpen] = React.useState(false)
-  const [floatSizeOpen, setFloatSizeOpen] = React.useState(false)
+  // 左栏当前选中的分区 id；右栏只画这一块（版面参考 dsh-im 的设置页）。
+  const [pane, setPane] = React.useState('shortcuts')
   // The detected repository is only known after the Host answers; ask once if
   // the panel was never mounted, so the row can show what is really in use.
   React.useEffect(() => {
@@ -13428,245 +13510,235 @@ function IdeWorkspaceSettingsSection(props) {
     }, tr('settingsFontCustom')),
   ])
 
+  // 设置分两列（参考 dsh-im 的设置页）：左列是分区标题，右列只画当前分区的内容。
+  // 以前每块都要点「设置 ▾ / 查看 N」才展开；现在点标题就是展开，右栏直接把内容铺开。
+  const shortcutsBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('gestureHint')),
+    state.gestureIssue === '' ? null : h('div', { key: 'issue', className: 'iw-gesture-issue' }, state.gestureIssue),
+    h('div', { key: 'rows', className: 'iw-gesture-rows' }, rows.map((entry) => h(IdeShortcutRow, {
+      key: entry.id,
+      entry,
+      tr,
+      platform,
+      onPick,
+      onRecord,
+      onReset,
+      recording: state.gestureRecording === entry.id,
+      busy: state.gestureBusy === true,
+    }))),
+  ])
+
+  const fontBody = h('div', { key: 'body', className: 'iw-settings-pane-body iw-font-settings' }, [
+    h('div', { key: 'controls', className: 'iw-font-settings-controls' }, [
+      h('div', { key: 'family', className: 'iw-font-family' }, [
+        h('span', { key: 'l', className: 'iw-font-family-label' }, tr('settingsFontFamily')),
+        h('button', {
+          key: 's',
+          ref: fontButtonRef,
+          type: 'button',
+          className: 'iw-settings-select',
+          title: tr('settingsFontFamilyHint'),
+          'aria-haspopup': 'listbox',
+          'aria-expanded': fontMenuOpen,
+          onClick: toggleFontMenu,
+        }, [
+          h('span', { key: 'v', className: 'iw-settings-select-value' },
+            customMode ? (fontFamily === '' ? tr('settingsFontCustom') : fontFamily) : (fontFamily === '' ? tr('settingsFontSystem') : fontFamily)),
+          h('span', { key: 'c', className: 'iw-settings-select-caret' }),
+        ]),
+      ]),
+      fontStatus.state === 'loading'
+        ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloading', { name: fontStatus.name }))
+        : fontStatus.state === 'failed'
+          ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloadFailed', { name: fontStatus.name }))
+          : fontFamily !== '' && !familyInstalled
+            ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontNotInstalled', { name: fontFamily }))
+            : null,
+      customMode ? h('div', { key: 'custom', className: 'iw-font-family' }, [
+        h('span', { key: 'l', className: 'iw-font-family-label' }, ''),
+        h('input', {
+          key: 'i',
+          className: 'iw-settings-input',
+          type: 'text',
+          spellCheck: false,
+          placeholder: tr('settingsFontCustomPlaceholder'),
+          value: fontFamily,
+          onChange: (event) => store.setCodeFontFamily(event.target.value),
+        }),
+      ]) : null,
+      stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next), { min: 10 }),
+      stepper('line', tr('settingsCodeLineHeight'), lineHeight, (next) => store.setCodeLineHeight(next), {
+        step: 0.1,
+        fallback: IDE_CODE_LINE_HEIGHT_DEFAULT,
+        format: (value) => Number(value).toFixed(1),
+      }),
+      stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next), { fallback: 14.5 }),
+    ]),
+    h(IdeFontPreview, { key: 'preview', tr, size: codeSize, lineHeight, family: fontFamily }),
+  ])
+
+  const depsBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h('div', { key: 'maven', className: 'iw-settings-maven' }, [
+      h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+        h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsMavenRepo')),
+        h('input', {
+          key: 'i',
+          className: 'iw-settings-input',
+          type: 'text',
+          spellCheck: false,
+          defaultValue: state.mavenRepo,
+          placeholder: tr('settingsMavenRepoAuto'),
+          title: tr('settingsMavenRepoHint'),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          },
+          onBlur: (event) => store.setMavenRepo(event.target.value),
+        }),
+      ]),
+      mavenRowHint(tr, state),
+    ]),
+    // 依赖源码扫描上限：数字输入，回车或失焦生效（值会被夹回范围再写回输入框）。
+    h('div', { key: 'jarbudget', className: 'iw-settings-maven' }, [
+      h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+        h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsJarBudget')),
+        h('input', {
+          key: 'i',
+          className: 'iw-settings-input',
+          type: 'number',
+          min: IDE_JAR_BUDGET_MIN,
+          max: IDE_JAR_BUDGET_MAX,
+          step: 100,
+          defaultValue: String(state.jarBudget),
+          title: tr('settingsJarBudgetHint'),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          },
+          onBlur: (event) => {
+            store.setJarBudget(event.target.value)
+            const applied = store.getState().jarBudget
+            if (Number.isFinite(applied)) event.target.value = String(applied)
+          },
+        }),
+      ]),
+      h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsJarBudgetHint')),
+    ]),
+  ])
+
+  // 语言服务：左栏标题已经写着「语言服务」，右栏直接列服务器，不再套一层「查看 N」。
+  const lspBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h(IdeLspServersGroup, { key: 'lspservers', tr, store }),
+  ])
+
+  const floatBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    // The floating card is on by default; this is where it is turned off.
+    h('div', { key: 'float', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatEnable')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.floatEnabled !== false ? ' on' : ''}`,
+        title: tr('settingsFloatHint'),
+        onClick: () => store.setFloatEnabled(state.floatEnabled === false),
+      }, state.floatEnabled !== false ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    // 默认跟随当前会话；关掉后 DSH 里切会话不带动卡片，只能在卡片里切。
+    h('div', { key: 'floatfollow', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatFollow')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.floatFollow !== false ? ' on' : ''}`,
+        title: tr('settingsFloatFollowHint'),
+        onClick: () => store.setFloatFollow(state.floatFollow === false),
+      }, state.floatFollow !== false ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    // A card that lives on its own stays visible in other panels too.
+    h('div', { key: 'floatdetach', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatDetach')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.floatDetached === true ? ' on' : ''}`,
+        title: tr('settingsFloatDetachHint'),
+        onClick: () => store.setFloatDetached(state.floatDetached !== true),
+      }, state.floatDetached === true ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    // Everything the Session logs besides messages: jobs, compaction, retries,
+    // approvals, model and permission switches. Off by default — it is a log,
+    // and a long turn produces hundreds of rows.
+    h('div', { key: 'floatevents', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatEvents')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.floatEvents === true ? ' on' : ''}`,
+        title: tr('settingsFloatEventsHint'),
+        onClick: () => store.setFloatEvents(state.floatEvents !== true),
+      }, state.floatEvents === true ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    // 行数上限：卡片最多画多少行。数字输入，回车或失焦生效（填的值会被夹回范围，
+    // 夹完把输入框改回真实生效值，免得显示和实际不一致）。
+    h('div', { key: 'floatrows', className: 'iw-settings-maven' }, [
+      h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
+        h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatRows')),
+        h('input', {
+          key: 'i',
+          className: 'iw-settings-input',
+          type: 'number',
+          min: IDE_FLOAT_ROW_LIMIT_MIN,
+          max: IDE_FLOAT_ROW_LIMIT_MAX,
+          step: 100,
+          defaultValue: String(floatRows),
+          title: tr('settingsFloatRowsHint'),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          },
+          onBlur: (event) => {
+            store.setFloatRowLimit(event.target.value)
+            const applied = store.getState().floatRowLimit
+            if (Number.isFinite(applied)) event.target.value = String(applied)
+          },
+        }),
+      ]),
+      h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsFloatRowsHint')),
+    ]),
+    h('div', { key: 'floatsize', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatSize')),
+      h('span', { key: 'v', className: 'iw-gesture-keys' }, `${floatWidth} × ${floatHeight} px`),
+    ]),
+    h('div', { key: 'sizehint', className: 'iw-gesture-hint' }, tr('settingsFloatSizeHint')),
+    floatSizeStepper('floatw', tr('settingsFloatWidth'), floatWidth,
+      IDE_FLOAT_MIN_WIDTH, IDE_FLOAT_MAX_WIDTH, IDE_FLOAT_DEFAULT_WIDTH,
+      (next) => store.setFloatDefaultSize(next, floatHeight)),
+    floatSizeStepper('floath', tr('settingsFloatHeight'), floatHeight,
+      IDE_FLOAT_MIN_HEIGHT, IDE_FLOAT_MAX_HEIGHT, IDE_FLOAT_DEFAULT_HEIGHT,
+      (next) => store.setFloatDefaultSize(floatWidth, next)),
+  ])
+
+  const panes = [
+    { id: 'shortcuts', label: tr('gestureSection'), body: shortcutsBody },
+    { id: 'font', label: tr('settingsFont'), body: fontBody },
+    { id: 'deps', label: tr('settingsDepsGroup'), body: depsBody },
+    { id: 'lsp', label: tr('settingsLspGroup'), count: IDE_LSP_SERVERS.length + 1, body: lspBody },
+    { id: 'float', label: tr('settingsFloatGroup'), body: floatBody },
+  ]
+  const activePane = panes.find((item) => item.id === pane) ?? panes[0]
+
   return h(React.Fragment, null, [
     h(IdeStyles, { key: 'style' }),
-    h('div', { key: 'panel', className: 'iw-settings-section' }, [
-        // Shortcuts: a sub-item, so the section keeps room for more settings.
-        h('div', { key: 'sc', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('gestureSection')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: 'iw-gesture-chip',
-            onClick: () => setShortcutsOpen(!shortcutsOpen),
-          }, shortcutsOpen ? tr('settingsCollapse') : `${tr('gestureEdit')} (${rows.length})`),
-        ]),
-        shortcutsOpen
-          ? h('div', { key: 'sclist', className: 'iw-settings-body' }, [
-            h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('gestureHint')),
-            state.gestureIssue === '' ? null : h('div', { key: 'issue', className: 'iw-gesture-issue' }, state.gestureIssue),
-            h('div', { key: 'rows', className: 'iw-gesture-rows' }, rows.map((entry) => h(IdeShortcutRow, {
-              key: entry.id,
-              entry,
-              tr,
-              platform,
-              onPick,
-              onRecord,
-              onReset,
-              recording: state.gestureRecording === entry.id,
-              busy: state.gestureBusy === true,
-            }))),
-          ])
-          : null,
-        h('div', { key: 'basic', className: 'iw-settings-group' }, tr('settingsBasic')),
-        h('div', { key: 'font', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFont')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: `iw-gesture-chip iw-settings-fold${fontsOpen ? ' active' : ''}`,
-            title: tr('settingsFontHint'),
-            'aria-expanded': fontsOpen,
-            onClick: () => setFontsOpen(!fontsOpen),
-          }, [
-            h('span', { key: 't' }, fontsOpen ? tr('settingsCollapse') : tr('settingsFontEdit')),
-            h('span', { key: 'c', className: `iw-settings-fold-caret${fontsOpen ? ' open' : ''}` }),
-          ]),
-        ]),
-        fontsOpen
-          ? h('div', { key: 'fontbody', className: 'iw-settings-body iw-font-settings' }, [
-            h('div', { key: 'controls', className: 'iw-font-settings-controls' }, [
-              h('div', { key: 'family', className: 'iw-font-family' }, [
-                h('span', { key: 'l', className: 'iw-font-family-label' }, tr('settingsFontFamily')),
-                h('button', {
-                  key: 's',
-                  ref: fontButtonRef,
-                  type: 'button',
-                  className: 'iw-settings-select',
-                  title: tr('settingsFontFamilyHint'),
-                  'aria-haspopup': 'listbox',
-                  'aria-expanded': fontMenuOpen,
-                  onClick: toggleFontMenu,
-                }, [
-                  h('span', { key: 'v', className: 'iw-settings-select-value' },
-                    customMode ? (fontFamily === '' ? tr('settingsFontCustom') : fontFamily) : (fontFamily === '' ? tr('settingsFontSystem') : fontFamily)),
-                  h('span', { key: 'c', className: 'iw-settings-select-caret' }),
-                ]),
-              ]),
-
-              fontStatus.state === 'loading'
-                ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloading', { name: fontStatus.name }))
-                : fontStatus.state === 'failed'
-                  ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontDownloadFailed', { name: fontStatus.name }))
-                  : fontFamily !== '' && !familyInstalled
-                    ? h('div', { key: 'missing', className: 'iw-font-hint' }, tr('settingsFontNotInstalled', { name: fontFamily }))
-                    : null,
-              customMode ? h('div', { key: 'custom', className: 'iw-font-family' }, [
-                h('span', { key: 'l', className: 'iw-font-family-label' }, ''),
-                h('input', {
-                  key: 'i',
-                  className: 'iw-settings-input',
-                  type: 'text',
-                  spellCheck: false,
-                  placeholder: tr('settingsFontCustomPlaceholder'),
-                  value: fontFamily,
-                  onChange: (event) => store.setCodeFontFamily(event.target.value),
-                }),
-              ]) : null,
-              stepper('code', tr('settingsCodeFont'), codeSize, (next) => store.setCodeFontSize(next), { min: 10 }),
-              stepper('line', tr('settingsCodeLineHeight'), lineHeight, (next) => store.setCodeLineHeight(next), {
-                step: 0.1,
-                fallback: IDE_CODE_LINE_HEIGHT_DEFAULT,
-                format: (value) => Number(value).toFixed(1),
-              }),
-              stepper('tree', tr('settingsTreeFont'), treeSize, (next) => store.setTreeFontSize(next), { fallback: 14.5 }),
-            ]),
-            h(IdeFontPreview, { key: 'preview', tr, size: codeSize, lineHeight, family: fontFamily }),
-          ])
-          : null,
-        h('div', { key: 'maven', className: 'iw-settings-maven' }, [
-          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
-            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsMavenRepo')),
-            h('input', {
-              key: 'i',
-              className: 'iw-settings-input',
-              type: 'text',
-              spellCheck: false,
-              defaultValue: state.mavenRepo,
-              placeholder: tr('settingsMavenRepoAuto'),
-              title: tr('settingsMavenRepoHint'),
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              },
-              onBlur: (event) => store.setMavenRepo(event.target.value),
-            }),
-          ]),
-          mavenRowHint(tr, state),
-        ]),
-        // 依赖源码扫描上限：数字输入，回车或失焦生效（值会被夹回范围再写回输入框）。
-        h('div', { key: 'jarbudget', className: 'iw-settings-maven' }, [
-          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
-            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsJarBudget')),
-            h('input', {
-              key: 'i',
-              className: 'iw-settings-input',
-              type: 'number',
-              min: IDE_JAR_BUDGET_MIN,
-              max: IDE_JAR_BUDGET_MAX,
-              step: 100,
-              defaultValue: String(state.jarBudget),
-              title: tr('settingsJarBudgetHint'),
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              },
-              onBlur: (event) => {
-                store.setJarBudget(event.target.value)
-                const applied = store.getState().jarBudget
-                if (Number.isFinite(applied)) event.target.value = String(applied)
-              },
-            }),
-          ]),
-          h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsJarBudgetHint')),
-        ]),
-        // 语言服务：每行一个服务器，状态来自实际查询；安装/卸载给的是给 AI 的引导。
-        h(IdeLspServersGroup, { key: 'lspservers', tr, store }),
-        // 悬浮卡自己的那一组：启用、跟随、脱离、详细过程、默认大小，跟其它设置分开。
-        h('div', { key: 'floatgroup', className: 'iw-settings-group' }, tr('settingsFloatGroup')),
-        // The floating card is on by default; this is where it is turned off.
-        h('div', { key: 'float', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatEnable')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: `iw-gesture-chip${state.floatEnabled !== false ? ' on' : ''}`,
-            title: tr('settingsFloatHint'),
-            onClick: () => store.setFloatEnabled(state.floatEnabled === false),
-          }, state.floatEnabled !== false ? tr('settingsOn') : tr('settingsOff')),
-        ]),
-        // 默认跟随当前会话；关掉后 DSH 里切会话不带动卡片，只能在卡片里切。
-        h('div', { key: 'floatfollow', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatFollow')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: `iw-gesture-chip${state.floatFollow !== false ? ' on' : ''}`,
-            title: tr('settingsFloatFollowHint'),
-            onClick: () => store.setFloatFollow(state.floatFollow === false),
-          }, state.floatFollow !== false ? tr('settingsOn') : tr('settingsOff')),
-        ]),
-        // A card that lives on its own stays visible in other panels too.
-        h('div', { key: 'floatdetach', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatDetach')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: `iw-gesture-chip${state.floatDetached === true ? ' on' : ''}`,
-            title: tr('settingsFloatDetachHint'),
-            onClick: () => store.setFloatDetached(state.floatDetached !== true),
-          }, state.floatDetached === true ? tr('settingsOn') : tr('settingsOff')),
-        ]),
-        // Everything the Session logs besides messages: jobs, compaction, retries,
-        // approvals, model and permission switches. Off by default — it is a log,
-        // and a long turn produces hundreds of rows.
-        h('div', { key: 'floatevents', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatEvents')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: `iw-gesture-chip${state.floatEvents === true ? ' on' : ''}`,
-            title: tr('settingsFloatEventsHint'),
-            onClick: () => store.setFloatEvents(state.floatEvents !== true),
-          }, state.floatEvents === true ? tr('settingsOn') : tr('settingsOff')),
-        ]),
-        // 行数上限：卡片最多画多少行。数字输入，回车或失焦生效（填的值会被夹回范围，
-        // 夹完把输入框改回真实生效值，免得显示和实际不一致）。
-        h('div', { key: 'floatrows', className: 'iw-settings-maven' }, [
-          h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
-            h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatRows')),
-            h('input', {
-              key: 'i',
-              className: 'iw-settings-input',
-              type: 'number',
-              min: IDE_FLOAT_ROW_LIMIT_MIN,
-              max: IDE_FLOAT_ROW_LIMIT_MAX,
-              step: 100,
-              defaultValue: String(floatRows),
-              title: tr('settingsFloatRowsHint'),
-              onKeyDown: (event) => {
-                if (event.key === 'Enter') event.currentTarget.blur()
-              },
-              onBlur: (event) => {
-                store.setFloatRowLimit(event.target.value)
-                const applied = store.getState().floatRowLimit
-                if (Number.isFinite(applied)) event.target.value = String(applied)
-              },
-            }),
-          ]),
-          h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsFloatRowsHint')),
-        ]),
-        h('div', { key: 'floatsize', className: 'iw-settings-item' }, [
-          h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsFloatSize')),
-          h('button', {
-            key: 'b',
-            type: 'button',
-            className: 'iw-gesture-chip',
-            title: tr('settingsFloatSizeHint'),
-            onClick: () => setFloatSizeOpen(!floatSizeOpen),
-          }, floatSizeOpen ? tr('settingsCollapse') : `${floatWidth} × ${floatHeight} px`),
-        ]),
-        floatSizeOpen
-          ? h('div', { key: 'floatsizebody', className: 'iw-settings-body' }, [
-            h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsFloatSizeHint')),
-            floatSizeStepper('floatw', tr('settingsFloatWidth'), floatWidth,
-              IDE_FLOAT_MIN_WIDTH, IDE_FLOAT_MAX_WIDTH, IDE_FLOAT_DEFAULT_WIDTH,
-              (next) => store.setFloatDefaultSize(next, floatHeight)),
-            floatSizeStepper('floath', tr('settingsFloatHeight'), floatHeight,
-              IDE_FLOAT_MIN_HEIGHT, IDE_FLOAT_MAX_HEIGHT, IDE_FLOAT_DEFAULT_HEIGHT,
-              (next) => store.setFloatDefaultSize(floatWidth, next)),
-          ])
-          : null,
-        // Dependency sources come from a Maven repository; the Host detects the
-        // usual places, and this field covers repositories kept anywhere else.
+    h('div', { key: 'panel', className: 'iw-settings-section iw-settings-split' }, [
+      h('div', { key: 'nav', className: 'iw-settings-nav', role: 'tablist' }, panes.map((item) => h('button', {
+        key: item.id,
+        type: 'button',
+        role: 'tab',
+        'aria-selected': item.id === activePane.id,
+        className: `iw-settings-nav-item${item.id === activePane.id ? ' on' : ''}`,
+        onClick: () => setPane(item.id),
+      }, [
+        h('span', { key: 'label', className: 'iw-settings-nav-label' }, item.label),
+        item.count === undefined ? null : h('span', { key: 'count', className: 'iw-settings-nav-count' }, `${item.count}`),
+      ]))),
+      h('div', { key: 'pane', className: 'iw-settings-pane', role: 'tabpanel' }, activePane.body),
     ]),
     fontMenuNode,
   ])
@@ -23745,6 +23817,50 @@ function ideSidebarCollapsed() {
   }
 }
 
+/** MutationObserver 的观察项：只看内联 style 的变化。 */
+const IDE_STYLE_WATCH = { attributes: true, attributeFilter: ['style'] }
+
+/**
+ * 把收起后那条导航轨道整条收掉。
+ *
+ * 网页版（浏览器里没有 `data-platform=darwin`）DSH 把收起的导航栏算成一条
+ * 56px 宽的网格轨道：只把 sidebarCol 藏掉，轨道照样占位，中栏左边就留一条
+ * 白边（桌面 macOS 上这条轨道本来就是 0，所以只有网页版露得出来）。
+ *
+ * 轨道宽度是外壳按内联 style 算的——`grid-template-columns: <导航>px minmax(…)`——
+ * 样式表的 `!important` 会把右侧栏的上限一起压掉，所以这里只替换第一段，其余
+ * 原样保留；外壳每次重算都会写回内联样式，用 MutationObserver 盯住再补一次。
+ * 返回的函数在离开工作区时解除监听，并把那条轨道还给外壳。
+ */
+function ideHideSidebarTrack() {
+  const layer = document.querySelector('[data-shell-overlay]')
+  const frame = layer === null ? null : layer.parentElement
+  if (frame === null || frame.style === undefined) return () => {}
+  let original = ''
+  const apply = () => {
+    if (!frame.hasAttribute('data-sidebar-collapsed')) return
+    const value = frame.style.gridTemplateColumns
+    const gap = value.indexOf(' ')
+    if (gap <= 0) return
+    if (value.slice(0, gap) === '0px') return
+    if (original === '') original = value.slice(0, gap)
+    frame.style.gridTemplateColumns = '0px' + value.slice(gap)
+  }
+  apply()
+  // 测试用的 DOM 桩没有 MutationObserver：能补一次就够，别为了观察把调用方打挂。
+  const observer = typeof MutationObserver === 'function' ? new MutationObserver(apply) : undefined
+  observer?.observe(frame, IDE_STYLE_WATCH)
+  return () => {
+    observer?.disconnect()
+    if (original === '') return
+    // 用户自己把导航栏展开时外壳会写回正确宽度，别回写；仍是收起态才还原轨道。
+    if (!frame.hasAttribute('data-sidebar-collapsed')) return
+    const value = frame.style.gridTemplateColumns
+    if (value.slice(0, 4) !== '0px ') return
+    frame.style.gridTemplateColumns = original + value.slice(3)
+  }
+}
+
 /**
  * 导航栏「这一轮是谁收起的」台账（和 dsh-data-window 共用，见 AGENTS.md）。
  *
@@ -24704,10 +24820,13 @@ function apply(ctx) {
     // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
     // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
     if (typeof document !== 'undefined') document.documentElement.setAttribute('data-iw-code-open', '1')
+    // 内容藏掉了，它占的那条 56px 轨道也一并收掉（网页版才有）。
+    const restoreSidebarTrack = ideHideSidebarTrack()
     return () => {
       if (!immersive) return
       immersive = false
       if (typeof document !== 'undefined') document.documentElement.removeAttribute('data-iw-code-open')
+      restoreSidebarTrack()
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)

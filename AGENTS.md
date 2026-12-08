@@ -330,7 +330,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 点到没有服务器的语言（目录里有）时：双击 / ⌘+单击失败会弹 `IdeLspPromptDialog`（`40-panel.js` 渲染，`state.lspPrompt`），里面是安装引导 + 「设置 → 代码工作区 → 语言服务」的指路；目录外的语言维持原来的「未找到定义」。
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
-  - **Java 服务器单独一行**：显示 `dsh-lsp-java` 的已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
+  - **Java 服务器在列表第一行**：这个区在设置左栏的叫「语言服务」，右侧带一个数量小标（N = Java + 目录里的服务器，当前 8）；右栏里 `dsh-lsp-java` 和别的服务器在同一个 `iw-lsp-list` 里，显示已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成字典里的 `lspPlaceholderNode` / `lspPlaceholderPrefix`（「<node 绝对路径>」「<npm 全局包目录>」）；说明与 clangd 的系统安装步骤在 `noteKey` / `installKey` / `removeKey` 指向的字典里。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`dev · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 
@@ -358,7 +358,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 ### 4.1.2 字体设置（设置 → 代码工作区 → 字体）
 
-- 配置行按钮只有 **「设置 ▾」**（展开后「收起 ▴」），不展示当前字号（信息在展开区里）；倒三角用 CSS 画（14×8 的 `border` 三角形，`transform: rotate(180deg)` 翻转），别用 10px 的 `▾` 字形——太小。`title` 提示「点开设置字体、字号、行高，右侧可实时预览」。
+- 设置左栏点「字体」进来，控件直接铺开（两列布局之后没有「设置 ▾」折叠）；右栏窄，字体预览落在控件下面。
 - 点开后有**字体选择**：自绘菜单列 14 个常见等宽字体（JetBrains Mono、Fira Code、Source Code Pro、Hack、Cascadia Code、Consolas、Menlo、Monaco、SF Mono、DejaVu Sans Mono、Ubuntu Mono、Lucida Console、Andale Mono、Courier New，对齐 IDEA 字体页常见选择）+ **系统默认等宽** + **自定义…**（输入任意字体名）。选择存 `codeFontFamily`。
 - **不要用原生 `<select>`**：用户实测在 DSH 里点它弹不出列表（原生弹出层在嵌在 Electron/对话框里时会被吞掉）。现用自绘菜单：触发按钮 `.iw-settings-select`（按钮 + 三角形）、列表 `.iw-font-menu`（`position: fixed` 在按钮下方、不透明 `bg-layer-1`、`z-index: 140`）、选项 `.iw-font-option`；菜单必须渲染在**所有控件之后**（否则后面「代码字号/行高」行会盖在它上面），点空白 / Esc / 滚动 / 缩放都关闭。
 - **字体是否装了要查出来**：`ideFontInstalled(family)` 用 canvas 量 `mmmmmmmmmmlli` 的宽度、和一个不存在的哨兵字族比较（**不要用 `document.fonts.check`**——未安装的系统字体它也返回 true）。
@@ -370,6 +370,16 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - 字族由 `ideFontStack(名字)` 拼成 `"名字", ui-monospace, …`（空 = 纯系统等宽栈；名字里的引号/分号/反斜杠会被清掉，避免破坏 CSS），`40-panel` 写成 `--iw-font-mono`；**设置弹窗不在 `.iw-root` 内**，预览必须自己 inline 带上 `fontFamily`，不能只靠变量。
 - **字体相关的 CSS 全部在 `src/client/font.css`**：代码区字族/字号/行高、文件树字号、预览样式。`build.mjs` 把它内联成 `IDE_FONT_CSS`，`00-css.js` 用 `${IDE_FONT_CSS}` 拼进样式表——**不要**再把 `font-family`/`font-size`/`line-height` 写回 `00-css.js`，以后加字体只改 `font.css`。
 - 改字号/行高的入口：`store.setCodeFontSize`、`store.setCodeLineHeight`、`store.setTreeFontSize`；`test/harness.mjs` 有 `ideCodeLineHeightPx` 的边界用例，`test/guide.mjs` 断言 bundle 里真的带上了 `font.css` 的内容。
+
+### 4.1.3 设置页两列布局
+
+设置 →「代码工作区」是**两列**（版面参考 dsh-im）：左列是分区标题，右列只画当前分区的内容。
+
+- 左列分区：快捷键 / 字体 / 依赖与源码 / 语言服务（带数量小标）/ 悬浮助手卡；点标题切换，选中项用 DSH 自己的导航色（`--dsw-specific-sidebar-nav-item-active`，浅色主题是 `#ebeef2`）。
+- **不要用 `--dsw-alias-bg-layer-*` 做选中态**：浅色主题里这三个 token 全是 `#fff`，选中了看不出来（实测）。
+- 右栏不再套折叠：以前每块是一行「设置 ▾ / 查看 N」，两列之后点左栏就是展开，右栏直接铺开；`IdeLspServersGroup` 也因此只剩「提示 + 列表」，没有自己的标题行。
+- 右栏比整页窄（约 400px）：字体预览在右栏里改成一列（`.iw-settings-pane .iw-font-settings`），语言服务行的 `.iw-lsp-meta` 最小宽度收到 96px，免得按钮被挤到下一行。
+- 结构在 `src/client/59-gesture-settings.js` 的 `IdeWorkspaceSettingsSection`：`panes` 数组（`{id,label,count?,body}`）+ `pane` state，样式在 `00-css.js` 的 `.iw-settings-split / .iw-settings-nav / .iw-settings-pane`。新增一块设置 = 往 `panes` 加一条，不要再往页面里平铺一行。
 
 ### 4.2.1 截图编辑器
 

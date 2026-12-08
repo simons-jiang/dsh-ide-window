@@ -339,7 +339,6 @@ function ideLspUpdateText(status, tr) {
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
 function IdeLspServersGroup({ tr, store }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
-  const [open, setOpen] = React.useState(false)
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
@@ -398,27 +397,16 @@ function IdeLspServersGroup({ tr, store }) {
     if (status === 'missing') return tr('settingsLspMissing')
     return tr('settingsLspUnknown')
   }
-  return h('div', { key: 'lsp', className: 'iw-settings-maven' }, [
-    h('div', { key: 'row', className: 'iw-settings-maven-row' }, [
-      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsLspGroup')),
-      h('button', {
-        key: 'b',
-        type: 'button',
-        className: 'iw-gesture-chip',
-        title: tr('settingsLspHint'),
-        onClick: () => setOpen(!open),
-      }, open ? tr('settingsCollapse') : `${IDE_LSP_SERVERS.length}`),
-    ]),
-    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
-    // Java 的服务器是插件默认装的那一个：单独一行，带版本检查和一键更新。
-    h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
-      h('div', { key: 'head', className: 'iw-lsp-head' }, [
-        h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
-        h('span', {
-          key: 'meta',
-          className: 'iw-lsp-meta',
-          title: update.status?.path ?? '',
-        }, ideLspUpdateText(update.status, tr)),
+  // Java 的服务器是插件默认装的那一个：放进同一个列表，带版本检查和一键更新。
+  const javaRow = h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
+    h('div', { key: 'head', className: 'iw-lsp-head' }, [
+      h('span', { key: 'lang', className: 'iw-lsp-lang' }, tr('settingsLspJava')),
+      h('span', {
+        key: 'meta',
+        className: 'iw-lsp-meta',
+        title: update.status?.path ?? '',
+      }, ideLspUpdateText(update.status, tr)),
+      h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
         update.status?.updateAvailable === true
           ? h('span', { key: 'state', className: 'iw-lsp-state missing' }, tr('settingsLspUpdateAvailable'))
           : null,
@@ -437,81 +425,89 @@ function IdeLspServersGroup({ tr, store }) {
           onClick: () => void runUpdate(),
         }, update.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')),
       ]),
-      update.message === ''
-        ? null
-        : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
-      // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
-      update.command === ''
-        ? null
-        : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
-          h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+    ]),
+    update.message === ''
+      ? null
+      : h('div', { key: 'msg', className: 'iw-gesture-hint' }, update.message),
+    // 失败时把实际执行的命令摆出来：复制到终端就能手动重跑。
+    update.command === ''
+      ? null
+      : h('div', { key: 'cmd', className: 'iw-lsp-cmd' }, [
+        h('code', { key: 'text', className: 'iw-lsp-cmd-text' }, update.command),
+        h('button', {
+          key: 'copy',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => {
+            const done = ideCopyToClipboard(update.command)
+            setUpdate((previous) => ({ ...previous, copied: done }))
+          },
+        }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
+      ]),
+  ])
+
+  // 列表本体：Java 在第一行，其余按目录顺序。右栏直接用它，旧的折叠区也用它。
+  const listNode = h('div', { key: 'list', className: 'iw-lsp-list' }, [javaRow, ...IDE_LSP_SERVERS.map((entry) => h('div', {
+    key: entry.id,
+    className: 'iw-lsp-row',
+  }, [
+    h('div', { key: 'head', className: 'iw-lsp-head' }, [
+      h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
+      h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
+      h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
+        h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+        h('button', {
+          key: 'install',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => openGuide(entry, 'install'),
+        }, tr('settingsLspInstall')),
+        h('button', {
+          key: 'remove',
+          type: 'button',
+          className: 'iw-btn',
+          onClick: () => openGuide(entry, 'remove'),
+        }, tr('settingsLspRemove')),
+      ]),
+    ]),
+    h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
+    guide !== null && guide.id === entry.id
+      ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
+        h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
           h('button', {
             key: 'copy',
             type: 'button',
-            className: 'iw-btn',
-            onClick: () => {
-              const done = ideCopyToClipboard(update.command)
-              setUpdate((previous) => ({ ...previous, copied: done }))
-            },
-          }, update.copied ? tr('settingsLspCommandCopied') : tr('settingsLspCopyCommand')),
-        ]),
-    ]),
-    open
-      ? h('div', { key: 'list', className: 'iw-lsp-list' }, IDE_LSP_SERVERS.map((entry) => h('div', {
-        key: entry.id,
-        className: 'iw-lsp-row',
-      }, [
-        h('div', { key: 'head', className: 'iw-lsp-head' }, [
-          h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
-          h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
-          h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+            className: 'iw-btn primary',
+            onClick: () => copyGuide(entry, guide.action),
+          }, tr('settingsLspCopyWithAction', { copy: tr('settingsLspCopy'), action: guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall') })),
           h('button', {
-            key: 'install',
+            key: 'close',
             type: 'button',
             className: 'iw-btn',
-            onClick: () => openGuide(entry, 'install'),
-          }, tr('settingsLspInstall')),
-          h('button', {
-            key: 'remove',
-            type: 'button',
-            className: 'iw-btn',
-            onClick: () => openGuide(entry, 'remove'),
-          }, tr('settingsLspRemove')),
+            onClick: () => { setGuide(null); setCopyState('') },
+          }, tr('settingsLspClose')),
         ]),
-        h('div', { key: 'desc', className: 'iw-lsp-desc' }, `${entry.start} · ${entry.exts}`),
-        guide !== null && guide.id === entry.id
-          ? h('div', { key: 'guide', className: 'iw-lsp-guide' }, [
-            h('div', { key: 'actions', className: 'iw-lsp-guide-actions' }, [
-              h('button', {
-                key: 'copy',
-                type: 'button',
-                className: 'iw-btn primary',
-                onClick: () => copyGuide(entry, guide.action),
-              }, tr('settingsLspCopyWithAction', { copy: tr('settingsLspCopy'), action: guide.action === 'remove' ? tr('settingsLspRemove') : tr('settingsLspInstall') })),
-              h('button', {
-                key: 'close',
-                type: 'button',
-                className: 'iw-btn',
-                onClick: () => { setGuide(null); setCopyState('') },
-              }, tr('settingsLspClose')),
-            ]),
-            copyState === '' ? null : h('div', {
-              key: 'status',
-              className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
-              role: 'status',
-            }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
-            h('textarea', {
-              key: 'text',
-              className: 'iw-lsp-guide-text',
-              readOnly: true,
-              rows: 8,
-              value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action, tr)}`,
-              onFocus: (event) => event.target.select(),
-            }),
-          ])
-          : null,
-      ])))
+        copyState === '' ? null : h('div', {
+          key: 'status',
+          className: `iw-setup-status${copyState === 'failed' ? ' failed' : ''}`,
+          role: 'status',
+        }, copyState === 'done' ? tr('settingsLspCopied') : tr('settingsLspCopyFailed')),
+        h('textarea', {
+          key: 'text',
+          className: 'iw-lsp-guide-text',
+          readOnly: true,
+          rows: 8,
+          value: `${tr('lspGuidePrefix')}\n\n${ideLspGuide(entry, guide.action, tr)}`,
+          onFocus: (event) => event.target.select(),
+        }),
+      ])
       : null,
+  ]))])
+
+  // 设置页的左栏标题已经写着「语言服务」，这里直接把服务器列表铺开。
+  return h('div', { key: 'lsp', className: 'iw-lsp-pane' }, [
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    listNode,
   ])
 }
 
