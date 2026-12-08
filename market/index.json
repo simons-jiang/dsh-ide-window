@@ -25,7 +25,35 @@
       "repository": {
         "url": "https://github.com/simons-jiang/dsh-ide-window"
       },
+      "screenshots": [
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/workspace.jpg",
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/search-everywhere.jpg",
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/references.jpg",
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/code-navigation.jpg",
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/blame-annotate.jpg",
+        "https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/assets/features/float-card.jpg"
+      ],
       "versions": [
+        {
+          "version": "0.5.15",
+          "publishTimestamp": 1796701006,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.2-rc.3"
+          }
+        },
+        {
+          "version": "0.5.14",
+          "publishTimestamp": 1796695637,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "^0.2.2-rc.3"
+          }
+        },
         {
           "version": "0.5.13",
           "publishTimestamp": 1796694547,

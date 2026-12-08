@@ -22,6 +22,12 @@ const OUTPUT = join(root, 'market/index.json')
 const ICON = join(root, 'assets/icon-180.png')
 
 /** 索引显示名与简介：索引源下拉里看到的就是这两行 */
+const SCREENSHOTS = join(root, 'screenshots.json')
+/** 市场详情页最多展示 6 张，顺序由仓库根的 screenshots.json 决定。 */
+const SCREENSHOT_LIMIT = 6
+/** 截图直链：和索引一样走 jsDelivr，国内也能开。 */
+const SCREENSHOT_BASE = 'https://cdn.jsdelivr.net/gh/simons-jiang/dsh-ide-window@main/'
+
 const INDEX_TITLE = { en: 'simons-jiang plugins', zh: 'simons-jiang 插件' }
 const INDEX_DESCRIPTION = {
   en: 'Self-hosted index for the DeepSeek Harness plugins published by simons-jiang.',
@@ -61,6 +67,22 @@ const iconDataUrl = () => {
   return 'data:image/png;base64,' + bytes.toString('base64')
 }
 
+/**
+ * 仓库里声明的截图清单 → 市场能直接用的 https 直链。
+ *
+ * screenshots.json 用的是仓库内相对路径（公开商店读同一份文件），索引这边
+ * 必须换成绝对地址：catalogs.js 只收 `https://` 开头的条目。
+ */
+const screenshotUrls = () => {
+  if (!existsSync(SCREENSHOTS)) return []
+  const declared = JSON.parse(readFileSync(SCREENSHOTS, 'utf8'))
+  if (!Array.isArray(declared)) return []
+  return declared
+    .filter((item) => typeof item === 'string' && item !== '' && !/\.\.?\//.test(item))
+    .slice(0, SCREENSHOT_LIMIT)
+    .map((item) => SCREENSHOT_BASE + item.replace(/^\/+/, ''))
+}
+
 const buildIndex = async () => {
   const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(PACKAGE)}`)
   if (!response.ok) throw new Error(`registry 返回 ${response.status}`)
@@ -83,6 +105,7 @@ const buildIndex = async () => {
         author: 'simons-jiang',
         homepage: 'https://github.com/simons-jiang/dsh-ide-window#readme',
         repository: { url: 'https://github.com/simons-jiang/dsh-ide-window' },
+        ...(screenshotUrls().length === 0 ? {} : { screenshots: screenshotUrls() }),
         versions,
       },
     ],

@@ -2,9 +2,9 @@
 
 DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「文件树 + 编辑标签页 + 实时源码」，进入时自动收起左侧导航栏，对话随时可切回。
 
-![代码工作区：文件树、编辑标签页与实时源码](assets/screenshot-workspace.png)
+![代码工作区：文件树、编辑标签页与实时源码](assets/features/workspace.jpg)
 
-![⌘+单击方法名，弹出引用与耗时](assets/screenshot-usages.png)
+![⌘+单击方法名，弹出引用与耗时](assets/features/references.jpg)
 
 - 目标 DSH：**0.2.2-rc.3 及以上（0.2.x）**（桌面版或 Web 版都可以，`engines.dsh` 会拦住 0.3 及更旧版本）
 - LSP 管道包版本**跟随当前 DSH**（安装引导会读取当前版本，不写死），DSH 升级后把导航引导重跑一次即可
@@ -82,6 +82,8 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 
 进代码工作区：`⌘2`（Web：`⌥⌘I`）；回对话：`⌘1`（Web：`⌥⌘U`）。
 
+搜索、引用、代码导航、Git 追溯注解、主题、悬浮助手卡，以及和数据窗口的联动，逐项截图见 **[功能图解](docs/features.md)**。
+
 ---
 
 ## 三、功能
@@ -107,16 +109,22 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 - Code Vision：方法行尾显示 `N 个用法 · M 个实现` + 该行最后提交人
 - 没有 LSP、或语言服务只回了声明时，全部退回文本匹配，并明确标注「文本匹配」
 
+![双击调用跳到声明，顶部横幅给出查询与载入耗时](assets/features/code-navigation.jpg)
+
 **搜索**
 
 - Search Everywhere（双击 `Shift`）：所有（默认）/ 类 / 符号 / 文件 / 文本 / 操作
 - 全仓库按名搜索：`⌘P`（Windows：`Ctrl+P`）聚焦搜索框
 - 「符号」是声明形状的文本启发式，不是符号索引
 
+![Search Everywhere：类、API、方法、文件、文本、操作一起搜](assets/features/search-everywhere.jpg)
+
 **Git**
 
 - 追溯注解：代码左侧右键 →「使用 Git 追溯注解」，逐行显示日期与作者，再点一次关闭
 - 文件树 Git 分组：显示差异 / 显示历史记录 / 与修订比较… / 与分支或标签比较…
+
+![Git 追溯注解：逐行显示日期与作者，相邻提交交替底色](assets/features/blame-annotate.jpg)
 
 **引用**
 
@@ -140,8 +148,8 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 状态栏右下角可以切换**代码工作区自己的配色**，不会影响 DSH 外壳：
 
 - **跟随 DSH**（默认）：直接使用宿主的设计 token，深浅色随 DSH 走
-- 深色 5 套：海洋蓝 Oceanic、淡紫夜色 Palenight、德古拉 Dracula、Monokai Pro、夜枭 Night Owl
-- 浅色 5 套：Material 浅色、GitHub 浅色、Atom One 浅色、Solarized 浅色、经典浅色
+- 深色 21 套：海洋蓝 Oceanic、淡紫夜色 Palenight、德古拉 Dracula、Monokai Pro、夜枭 Night Owl、极暗 Darker、深海 Deep Ocean、森林 Forest、火山 Volcano、星海 Space……
+- 浅色 8 套：Material 浅色、GitHub 浅色、Atom One 浅色、Solarized 浅色、经典浅色、天蓝 Sky Blue、沙滩 Sandy Beach、地平线 Bright
 
 每套主题就是一个文件：`themes/<id>.css`。它只做一件事——把 DSH 的 alias token 作用域内改掉：
 
@@ -165,7 +173,31 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 
 - 组件样式**一行都不用改**，切换主题只是把 `<link id="iw-theme-link">` 指到另一个文件（外加一个 `data-dsh-theme` 属性）
 - 改调色板**不需要重新构建** `client.js`，刷新页面即可看到
-- 新增一套主题 = 放一个 `themes/<id>.css` + 在 `src/client/12-theme.js` 的注册表加一行（`themes/index.json`、`test/theme.mjs` 会校验三处一致：10 套、5 深 5 浅、变量集合完全相同）
+- 新增一套主题 = 放一个 `themes/<id>.css` + 在 `src/client/12-theme.js` 的注册表加一行（`themes/index.json`、`test/theme.mjs` 会校验三处一致：29 套、21 深 8 浅、变量集合完全相同）
+
+![主题切换器：29 套配色，每套前面一个主色圆点](assets/features/theme-switcher.jpg)
+
+**悬浮助手卡**
+
+不离开代码就能问：代码工作区右下角的 AI 圆球（`⌥+空格`）展开成一张对话卡，回答按 Markdown 渲染，`@` 引文件、`/` 调指令。
+
+- 默认**跟随当前会话**：切工作区它跟着切；关掉跟随就钉在一个会话上，切工作区时卡片和颜色都不动
+- 表头颜色 = 卡片里这个会话所属工作区的颜色（和会话菜单里那一行同色）
+- 可拖动、可拉大小，位置与尺寸都记住
+
+![悬浮助手卡：标题、回答与底部输入区](assets/features/float-card.jpg)
+
+**与数据窗口联动**（需要另装 [`dsh-data-window`](https://github.com/simons-jiang/dsh-data-window)）
+
+- Mapper 方法右键 →「在数据窗口打开 SQL」：把该方法（XML 语句或 `@Select`）的 SQL 格式化后贴进控制台，**只粘贴、不执行**（带 `#{...}` 的 SQL 直接跑只会报错）
+- `@TableName` 实体右键 →「在数据窗口打开表」：解析表名 → 选库 → 执行 `SELECT * … LIMIT 100`
+- 一个工作区有多套环境时先弹环境列表；数据窗口那边全是只读语句
+
+![在数据窗口打开 SQL](assets/features/data-window-menu.jpg)
+
+![数据窗口里的 SQL 控制台](assets/features/data-window-sql.jpg)
+
+![从实体直接打开表并查看数据](assets/features/data-window-table.jpg)
 
 ### 截图
 

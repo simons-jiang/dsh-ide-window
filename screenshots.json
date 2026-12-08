@@ -1,4 +1,10 @@
 [
-  "assets/screenshot-workspace.png",
-  "assets/screenshot-usages.png"
+  "assets/features/workspace.jpg",
+  "assets/features/search-everywhere.jpg",
+  "assets/features/references.jpg",
+  "assets/features/code-navigation.jpg",
+  "assets/features/blame-annotate.jpg",
+  "assets/features/float-card.jpg",
+  "assets/features/theme-switcher.jpg",
+  "assets/features/data-window-table.jpg"
 ]
