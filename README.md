@@ -373,6 +373,20 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 ./check-dsh-untouched.sh --rebase  # 官方升级后重设基线
 ```
 
+### 宿主路由的访问控制（0.5.13 起）
+
+`/dsh-ide/*` 这一组路由只服务**通过 DSH 认证的浏览器会话**，验证不了就拒绝，而不是放行：
+
+| 检查 | 规则 | 拒绝码 |
+|---|---|---|
+| 鉴权 | 取不到 DSH 的 `connection` 服务、或该连接拒绝这个 Peer → 一律拒绝（不再像旧版那样在服务缺失时放行） | `unauthenticated`（401/403） |
+| 会话 | 每条请求必须带 `sessionId`，且该会话是**活的** | `unknown-session`（403） |
+| 工作区 | 宿主用 `ctx.sandboxPolicy` 解析该会话的工作区根（会话 `cwd`）与沙箱模式；请求里的 `workspaceRoot` 必须与它一致 | `workspace-mismatch`（403） |
+| 权限 | 只读会话不能安装语言服务（`/dsh-ide/lsp-update`） | `read-only-session`（403） |
+| 路径 | LSP 的 `filePath` 先折叠 `..` 再确认落在工作区内；截图的 `copyOf` 只接受本插件写进系统临时目录的文件 | `path-outside-workspace`（403） |
+
+工作区之外的读写只有一处：`/dsh-ide/jar` 读 Maven 本地仓库里的 `*-sources.jar`（依赖源码，不是工作区数据）。扫描根来自插件设置（留空则按 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository` 检测），只读取其中的 `-sources.jar`，不落盘、不反编译、不写回。
+
 ---
 
 ## 九、已知限制

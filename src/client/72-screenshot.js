@@ -51,7 +51,7 @@ async function ideShotRequest(body) {
     response = await fetch(IDE_SHOT_ROUTE, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body ?? {}),
+      body: JSON.stringify(ideSessionBody(body)),
     })
   } catch (error) {
     return { ok: false, code: 'network', message: String(error?.message ?? error) }

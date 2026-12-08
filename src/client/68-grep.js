@@ -30,13 +30,13 @@ async function ideGrepQuery(root, query, options = {}) {
     response = await fetch(ideGrepUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(ideSessionBody({
         query,
         workspaceRoot: root,
         ...scope === undefined || scope === '' ? {} : { path: scope },
         ...caseSensitive === true ? { caseSensitive: true } : {},
         ...Array.isArray(extensions) && extensions.length > 0 ? { extensions } : {},
-      }),
+      })),
       signal,
     })
   } catch (error) {
@@ -72,7 +72,7 @@ async function ideDiffQuery(root, path, signal) {
     response = await fetch(ideDiffUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, path }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
       signal,
     })
   } catch (error) {
@@ -109,7 +109,7 @@ async function ideStatusQuery(root, signal) {
     response = await fetch(ideStatusUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root })),
       signal,
     })
   } catch (error) {
@@ -142,7 +142,7 @@ async function ideBlameQuery(root, path, signal) {
     response = await fetch(ideBlameUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, path }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
       signal,
     })
   } catch (error) {
@@ -171,7 +171,7 @@ function ideDoctorUrl() {
 async function ideDoctorQuery() {
   let response
   try {
-    response = await fetch(ideDoctorUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    response = await fetch(ideDoctorUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ideSessionBody({})) })
   } catch (error) {
     return { ok: false, error: 'network' }
   }
@@ -220,7 +220,7 @@ async function ideKindsQuery(root, paths) {
     response = await fetch(ideKindsUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, paths }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, paths })),
     })
   } catch (error) {
     return { ok: false, error: 'network' }
@@ -263,7 +263,7 @@ async function ideJarSourceQuery(className, signal) {
     response = await fetch(ideJarUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ className, mavenRepo: ideMavenRepoSetting(), budget: ideJarBudgetSetting() }),
+      body: JSON.stringify(ideSessionBody({ className, mavenRepo: ideMavenRepoSetting(), budget: ideJarBudgetSetting() })),
       signal,
     })
   } catch (error) {

@@ -290,7 +290,7 @@ async function ideLspUpdateQuery(action) {
     const response = await fetch(new URL('dsh-ide/lsp-update', base).href, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify(ideSessionBody({ action })),
     })
     const parsed = await response.json().catch(() => null)
     if (parsed === null) return { ok: false, error: `http-${response.status}` }

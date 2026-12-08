@@ -395,7 +395,7 @@ async function ideTreeRoute(name, body) {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body ?? {}),
+      body: JSON.stringify(ideSessionBody(body)),
     })
     const parsed = await response.json().catch(() => null)
     if (parsed === null) {
@@ -464,9 +464,20 @@ function ideCopyWithNotice(store, tr, text) {
   store.setNotice(`${tr('treeCopied')}: ${shown}`)
 }
 
+/** 路由守卫的拒绝码 → 文案键：宿主只回英文诊断，界面按当前语言说话。 */
+const IDE_GUARD_ERROR_KEYS = {
+  unauthenticated: 'guardUnauthenticated',
+  'unknown-session': 'guardUnknownSession',
+  'workspace-mismatch': 'guardWorkspaceMismatch',
+  'read-only-session': 'guardReadOnly',
+  'path-outside-workspace': 'guardOutsideWorkspace',
+}
+
 /** The banner text for one failed route call. */
 function ideRouteErrorText(tr, result) {
   if (result.error === 'route-missing') return tr('treeRouteMissing')
+  const guardKey = IDE_GUARD_ERROR_KEYS[result.error]
+  if (guardKey !== undefined) return tr(guardKey)
   return String(result.message || result.error)
 }
 

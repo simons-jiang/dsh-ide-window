@@ -1011,6 +1011,27 @@ function ideCodeLineHeightPx(fontSize, lineHeight) {
 }
 
 /**
+ * 「当前会话 id」的读取函数：由 store 注入，路由请求体靠它带上 sessionId。
+ *
+ * 宿主拿这个 id 去核对「请求属于哪个会话」，再用该会话的工作区根与沙箱模式
+ * 决定能不能读；拿不到 id 时不伪造，由宿主按 403 拒绝。
+ */
+let ideSessionIdSource = () => null
+
+/** 由 store 注入当前会话 id 的读取函数。 */
+function ideBindSessionSource(source) {
+  ideSessionIdSource = typeof source === 'function' ? source : () => null
+}
+
+/** 把当前会话并进一条 Host 路由的请求体。 */
+function ideSessionBody(body) {
+  const base = body ?? {}
+  const sessionId = ideSessionIdSource()
+  if (typeof sessionId !== 'string' || sessionId === '') return { ...base }
+  return { ...base, sessionId }
+}
+
+/**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
  */
@@ -2355,6 +2376,9 @@ function ideCreateStore(refs) {
     for (const [path] of watchers) unwatchDir(path)
     listeners.clear()
   }
+
+  // 路由请求体从这里取当前会话：状态一变，下一次请求就带新值。
+  ideBindSessionSource(() => state.sessionId)
 
   return {
     subscribe,

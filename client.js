@@ -627,6 +627,11 @@ window.__ModuleLoader__.load({
     "jdkNoSource": "No source is available for JDK types: {name}",
     "jarSourceNoDefinition": "No definition found in dependency sources: only workspace files and local Maven sources are jumpable",
     "jarSourceNoUsages": "No references found from dependency sources (text matching only)",
+    "guardUnauthenticated": "The host could not verify this session",
+    "guardUnknownSession": "This session is no longer live — reopen the code workspace",
+    "guardWorkspaceMismatch": "That workspace does not belong to the current session",
+    "guardReadOnly": "A read-only session cannot run this operation",
+    "guardOutsideWorkspace": "That path is outside the current workspace",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1247,6 +1252,11 @@ window.__ModuleLoader__.load({
     "jdkNoSource": "JDK 内置类型没有源码可跳转：{name}",
     "jarSourceNoDefinition": "依赖源码里没有找到定义：只能跳到工作区文件或本机 Maven 源码",
     "jarSourceNoUsages": "依赖源码里没有找到引用（只做文本匹配）",
+    "guardUnauthenticated": "宿主无法验证当前会话，已拒绝访问",
+    "guardUnknownSession": "当前会话不在了，重新打开代码工作区再试",
+    "guardWorkspaceMismatch": "请求的工作区不属于当前会话",
+    "guardReadOnly": "当前会话是只读权限，不能执行这个操作",
+    "guardOutsideWorkspace": "这个路径不在当前工作区内",
   }
   const IDE_GUIDES = {
     "navigation": { zh: "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n", en: "# Code-navigation install guide (for an AI assistant)\n\n> **This file is written for an AI assistant, not for the end user.** The user will paste the whole\n> thing to you and ask you to set up **code navigation** in DSH (DeepSeek Harness) on their machine.\n> The Java language server is [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java): a read-only\n> npm package (about 600 KB) that indexes with tree-sitter and keeps the index **outside the workspace**.\n> It needs no account and no multi-hundred-MB IDE download. The user does not need to know the\n> commands: you run them and explain in one sentence. Go step by step.\n>\n> Target state: DSH's `ctx.lsp` is mounted, the code workspace's \"code navigation is not ready\" banner\n> is gone, double-clicking a method jumps to it, and `⌥+click` shows the call chain.\n\n## 0. Look at the machine first (do not skip)\n\nRun the following per platform and **state the results in one line in your reply** before touching anything:\n\n| What to find out | macOS | Windows |\n|---|---|---|\n| OS and architecture | `uname -sm` (`Darwin arm64` / `Darwin x86_64`) | `$env:PROCESSOR_ARCHITECTURE` (`ARM64` / `AMD64`) |\n| DSH version | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| Profile name | `desktop` by default; run `ls ~/.dsh/profiles` to see whether `web` etc. exist | `dir %USERPROFILE%\\.dsh\\profiles` |\n| Pipeline packages installed? | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | same |\n| Server already installed? | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | same |\n| Node shipped with DSH | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **Profile name**: the profile the user normally opens is `desktop` (the DSH desktop app); it is\n  `web` only if they explicitly use a Web profile. Ask if unsure.\n- **The version number is the pipeline package version**: something like `0.2.2-rc.5`. It **must match\n  the DSH build**; hard-coding it breaks on the next upgrade.\n- Below, `$DSH` means `~/.dsh` (`%USERPROFILE%\\.dsh` on Windows), `$P` is the profile name, and\n  `$DSH_VERSION` is the version read in step 0 (for example `0.2.2-rc.5`).\n- `dsh-lsp-java` only requires Node >= 20; DSH ships 24.x, so use that and do not depend on PATH.\n\n## 1. Install the server (`dsh-lsp-java`, one npm package)\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # this file must exist\n```\n\n```powershell\n# Windows (PowerShell)\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **If the global install fails, do not sudo the npm cache** (`EACCES` / `EPERM`, usually because the\n  cache has files owned by root). Install into the user directory instead and point `SERVER` at\n  `node_modules`:\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- If the machine already has a source checkout you may use that path\n  (`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`), but you **must install its dependencies first**:\n  `npm install --omit=dev` (or `pnpm install --prod`). Copying only `src/` fails with\n  `Cannot find module 'vscode-languageserver'`.\n- Record the version (state it in the report): `npm ls -g --depth=0 dsh-lsp-java`.\n\nThe `command` Node must also be an **absolute path**; prefer the one shipped with DSH (the GUI's PATH is\noften only `/usr/bin:/bin`):\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\nRun `<NODE> -v` once to confirm >= 20; if the path does not exist, find the real one with\n`ls ~/.dsh/dsh-runtimes/*/dependencies/node/` rather than falling back to a system `node` that may not exist.\n\n## 2. Install the pipeline packages (the LSP pipeline, not the server itself)\n\nThe pipeline is two npm packages published by DSH itself; their versions **follow the DSH version**:\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows (PowerShell, run inside the profile directory)\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **Use DSH's own pnpm**, otherwise a store version mismatch reports `ERR_PNPM_UNEXPECTED_STORE`:\n  - macOS: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - If the bundled one is missing, use `pnpm` from PATH; if neither exists, `npm i -g pnpm` (user directory, no sudo).\n- **If it will not install** (that version is not published yet): retry with `@latest` and say so in the report.\n- The install prints \"declares no dsh.bundle\" — **that is normal**; pipeline packages are mounted by the\n  `cordis.patch.yml` from step 3.\n- If the user also wants the **agent to use the `lsp` tool** (definition/references/implementation/hover),\n  install `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION` as well and add it as an `insert` entry in the step-3 patch;\n  skip it when the code workspace is the only caller.\n\n## 3. Edit the profile's `cordis.patch.yml`\n\nThe file is `$DSH/profiles/$P/cordis.patch.yml`; **it is a top-level YAML array**.\n\n### Case A: the profile has no `lsp` / `lsp-stdio` yet\n\nInsert the block below **at the very top** (create the file if it does not exist) and replace `<…>` with the\nreal absolute paths found in step 1:\n\n```yaml\n# Code navigation: dsh-lsp-java (read-only Java language server)\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <absolute NODE path>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <absolute SERVER path>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### Case B: the profile already mounts `lsp-stdio` (left over from wiring a language service before)\n\n**Do not insert again**; override `servers.java` by id:\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <absolute NODE path>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <absolute SERVER path>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\nDelete **all** old launch flags (`--eula=…`, `--system-path=…`, `--data-sharing=…`, `--log-level=…` and the\nlike) and any `command:` pointing at the old server; keep only the block above — leaving them makes the\nserver fail to start. Keep other language entries under `servers` untouched.\n\n### Path rules\n\n- `command` and `args[0]` must be **absolute paths**: DSH spawns directly, without a shell, so `~` and\n  environment variables are not expanded.\n- `indexDir` is optional; it defaults to `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`. When present it must be\n  absolute and **must not be inside the workspace** (the server refuses, falls back to the default, and warns\n  on stderr).\n- `mavenRepo` is optional (it reads `<localRepository>` from `~/.m2/settings.xml`, then\n  `~/.m2/repository`); set it only when the repository lives elsewhere. Jumping into external dependencies\n  depends on `*-sources.jar`.\n- `maxDocumentBytes: 4000000` is `dsh-lsp-stdio`'s per-file limit; the server itself only parses files up to 2 MB.\n- Indentation is 4 spaces per level; nothing else may consume the `- insert:` item. On Windows forward\n  slashes are safest (`C:/Users/<you>/.dsh/...`); quote values that contain spaces.\n\n## 4. Restart DSH (a full quit)\n\nThe profile patch is read **when the process starts**; closing the window or refreshing the page does not count:\n\n- macOS: `⌘Q` or the \"Quit DeepSeek Harness\" menu item;\n- Windows: right-click the tray icon → Quit, or end the process in Task Manager.\n\nAfter the restart, ask the user to check whether the banner is gone in the **code workspace** (`⌘2` / `Ctrl+2`).\n\n## 5. Verify\n\n1. **User-visible**: open the code workspace; the old \"code navigation is not ready\" banner is gone.\n   Double-clicking a Java method jumps to it; `⌘+click` (Windows `Ctrl+click`) shows implementations/callers;\n   `⌥+click` (Windows `Alt+click`) opens the call chain; a getter on an `@Data` class jumps to its field.\n2. **File level** (confirm yourself):\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` and `dsh-lsp-stdio` exist;\n   - `$DSH/profiles/$P/cordis.patch.yml` contains `id: lsp` / `id: lsp-stdio` (or the `lsp-stdio` override),\n     with `command:` pointing at Node and `args[0]` at `dsh-lsp-java.mjs`;\n   - the index was created: `find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` shows `manifest.json`\n     and `index.json.gz`;\n   - **the workspace must not contain** `.project` / `.classpath` / `.settings` or any index files.\n3. **Settings** (confirm once after installing): DSH → Settings → \"Code workspace\" → \"Jar source scan limit\",\n   default **3000** (how many `-sources.jar` files one lookup may scan). When the local repository is very\n   large and a dependency's sources sit far down the list, double-clicking a dependency method says \"this jar\n   has no sources\"; raise the limit (max 20000) at the cost of a slightly slower lookup.\n4. **Logs** (when it is still wrong):\n   - plugin side: `~/.dsh/logs/dsh-ide-window.log` (route failures, LSP errors);\n   - server stderr (kept by `dsh-lsp-stdio`): `initialize root=… indexDir=…`, `indexed N Java files …` or\n     `loaded index: N Java files …`, `Maven sources repository: …`.\n\n## 6. Failure table\n\n| Symptom | Cause | Fix |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` is not an absolute path, or the Node path is wrong | rewrite with the real path printed in step 1 |\n| `Cannot find module 'vscode-languageserver'` | the package's runtime dependencies are missing (only `src/` was copied) | `npm install --omit=dev` inside the package directory |\n| Every query comes back empty | the index was not built, or the workspace root is wrong | look for `indexed` / `loaded index` on stderr; confirm the workspace really has `.java` files |\n| External dependencies do not resolve | the local repository lacks `*-sources.jar` | configure `mavenRepo`, or run `mvn dependency:sources` on the dependency |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | the query started from a jar tab | this design only supports \"workspace → jar\"; query from a workspace file |\n| `indexDir … inside the workspace` | `indexDir` points inside the workspace | drop the setting (use the default) or point it outside |\n| `LSP_UNAVAILABLE` | the pipeline packages are not installed in this profile, or the patch line did not take effect | check the profile name and steps 2–3 |\n| `ERR_PNPM_UNEXPECTED_STORE` | the system pnpm was used | use DSH's bundled pnpm from step 2 |\n| pnpm reports 404 / cannot fetch the package | that DSH version's pipeline packages are not published yet | retry with `@latest` and say so in the report |\n| Node version error | older than 20 | use the Node 24 shipped with DSH |\n| The banner is still there after a restart | the app was not fully quit (only the page was refreshed) | `⌘Q` / tray Quit, reopen, then click \"Check again\" |\n\n## 7. Roll back and uninstall\n\n1. Remove the `insert` block or the `lsp-stdio` override from `cordis.patch.yml` and fully restart DSH;\n2. Remove the server: `npm uninstall -g dsh-lsp-java` (for a user-directory install, `rm -rf \"$HOME/.local/lib/dsh-lsp\"`);\n3. Remove the index: `rm -rf ~/.dsh/lsp-data/dsh-lsp-java`;\n4. If `dsh-tool-lsp` was installed and is no longer needed, delete its patch entry and\n   `pnpm remove @deepseek-ai/dsh-tool-lsp`;\n5. `~/.dsh/lsp-bin/` left by the old approach (if present) is no longer referenced and can be deleted —\n   **tell the user before deleting**; to return to the old approach, restore a `cordis.patch.yml.bak-*` backup.\n\n## 8. Boundaries (must be respected)\n\n- Write only under `~/.dsh`: `profiles/`, `lsp-data/`, `logs/`. The user's workspace is read-only.\n- **Never modify the DSH application itself** (`/Applications/DeepSeek Harness.app`, the Windows install\n  directory), and do not touch the user's business repositories or run their builds.\n- Do not bump the user's `package.json` versions, do not `git commit`, do not `npm publish`, do not sudo the\n  system or the npm cache.\n- The install works offline apart from `npm install` and `pnpm add`, which do need the network.\n- When done, state three things: what you did, the current state, and what the user still needs to do.\n" },
@@ -6707,6 +6717,27 @@ function ideCodeLineHeightPx(fontSize, lineHeight) {
 }
 
 /**
+ * 「当前会话 id」的读取函数：由 store 注入，路由请求体靠它带上 sessionId。
+ *
+ * 宿主拿这个 id 去核对「请求属于哪个会话」，再用该会话的工作区根与沙箱模式
+ * 决定能不能读；拿不到 id 时不伪造，由宿主按 403 拒绝。
+ */
+let ideSessionIdSource = () => null
+
+/** 由 store 注入当前会话 id 的读取函数。 */
+function ideBindSessionSource(source) {
+  ideSessionIdSource = typeof source === 'function' ? source : () => null
+}
+
+/** 把当前会话并进一条 Host 路由的请求体。 */
+function ideSessionBody(body) {
+  const base = body ?? {}
+  const sessionId = ideSessionIdSource()
+  if (typeof sessionId !== 'string' || sessionId === '') return { ...base }
+  return { ...base, sessionId }
+}
+
+/**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
  */
@@ -8052,6 +8083,9 @@ function ideCreateStore(refs) {
     listeners.clear()
   }
 
+  // 路由请求体从这里取当前会话：状态一变，下一次请求就带新值。
+  ideBindSessionSource(() => state.sessionId)
+
   return {
     subscribe,
     getState,
@@ -9013,7 +9047,7 @@ async function ideTreeRoute(name, body) {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body ?? {}),
+      body: JSON.stringify(ideSessionBody(body)),
     })
     const parsed = await response.json().catch(() => null)
     if (parsed === null) {
@@ -9082,9 +9116,20 @@ function ideCopyWithNotice(store, tr, text) {
   store.setNotice(`${tr('treeCopied')}: ${shown}`)
 }
 
+/** 路由守卫的拒绝码 → 文案键：宿主只回英文诊断，界面按当前语言说话。 */
+const IDE_GUARD_ERROR_KEYS = {
+  unauthenticated: 'guardUnauthenticated',
+  'unknown-session': 'guardUnknownSession',
+  'workspace-mismatch': 'guardWorkspaceMismatch',
+  'read-only-session': 'guardReadOnly',
+  'path-outside-workspace': 'guardOutsideWorkspace',
+}
+
 /** The banner text for one failed route call. */
 function ideRouteErrorText(tr, result) {
   if (result.error === 'route-missing') return tr('treeRouteMissing')
+  const guardKey = IDE_GUARD_ERROR_KEYS[result.error]
+  if (guardKey !== undefined) return tr(guardKey)
   return String(result.message || result.error)
 }
 
@@ -12616,7 +12661,7 @@ async function ideLspUpdateQuery(action) {
     const response = await fetch(new URL('dsh-ide/lsp-update', base).href, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action }),
+      body: JSON.stringify(ideSessionBody({ action })),
     })
     const parsed = await response.json().catch(() => null)
     if (parsed === null) return { ok: false, error: `http-${response.status}` }
@@ -14123,7 +14168,7 @@ async function ideLspQuery(payload, signal) {
     response = await fetch(ideLspUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(ideSessionBody(payload)),
       signal,
     })
   } catch (error) {
@@ -16280,13 +16325,13 @@ async function ideGrepQuery(root, query, options = {}) {
     response = await fetch(ideGrepUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(ideSessionBody({
         query,
         workspaceRoot: root,
         ...scope === undefined || scope === '' ? {} : { path: scope },
         ...caseSensitive === true ? { caseSensitive: true } : {},
         ...Array.isArray(extensions) && extensions.length > 0 ? { extensions } : {},
-      }),
+      })),
       signal,
     })
   } catch (error) {
@@ -16322,7 +16367,7 @@ async function ideDiffQuery(root, path, signal) {
     response = await fetch(ideDiffUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, path }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
       signal,
     })
   } catch (error) {
@@ -16359,7 +16404,7 @@ async function ideStatusQuery(root, signal) {
     response = await fetch(ideStatusUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root })),
       signal,
     })
   } catch (error) {
@@ -16392,7 +16437,7 @@ async function ideBlameQuery(root, path, signal) {
     response = await fetch(ideBlameUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, path }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
       signal,
     })
   } catch (error) {
@@ -16421,7 +16466,7 @@ function ideDoctorUrl() {
 async function ideDoctorQuery() {
   let response
   try {
-    response = await fetch(ideDoctorUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    response = await fetch(ideDoctorUrl(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ideSessionBody({})) })
   } catch (error) {
     return { ok: false, error: 'network' }
   }
@@ -16470,7 +16515,7 @@ async function ideKindsQuery(root, paths) {
     response = await fetch(ideKindsUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ workspaceRoot: root, paths }),
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, paths })),
     })
   } catch (error) {
     return { ok: false, error: 'network' }
@@ -16513,7 +16558,7 @@ async function ideJarSourceQuery(className, signal) {
     response = await fetch(ideJarUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ className, mavenRepo: ideMavenRepoSetting(), budget: ideJarBudgetSetting() }),
+      body: JSON.stringify(ideSessionBody({ className, mavenRepo: ideMavenRepoSetting(), budget: ideJarBudgetSetting() })),
       signal,
     })
   } catch (error) {
@@ -17689,7 +17734,7 @@ async function ideShotRequest(body) {
     response = await fetch(IDE_SHOT_ROUTE, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body ?? {}),
+      body: JSON.stringify(ideSessionBody(body)),
     })
   } catch (error) {
     return { ok: false, code: 'network', message: String(error?.message ?? error) }
@@ -24217,7 +24262,7 @@ function apply(ctx) {
       const response = await fetch(new URL('dsh-ide/diagnostics', base).href, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(ideSessionBody(body)),
       })
       return response.json().catch(() => null)
     }

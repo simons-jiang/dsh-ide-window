@@ -60,7 +60,7 @@ async function ideLspQuery(payload, signal) {
     response = await fetch(ideLspUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(ideSessionBody(payload)),
       signal,
     })
   } catch (error) {

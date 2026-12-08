@@ -20,7 +20,7 @@ import { appendFileSync, existsSync, mkdirSync, openSync, fstatSync, readSync, c
 import { fileURLToPath } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
-import { delimiter, dirname, join, parse } from 'node:path'
+import { delimiter, dirname, join, parse, posix } from 'node:path'
 import { open as openFile } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
@@ -47,6 +47,16 @@ const ROUTE_THEME = '/dsh-ide/theme'
 const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
 const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
 const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
+
+/**
+ * The routes that change the host rather than read from it.
+ *
+ * Installing a language server is the only operation that writes outside the
+ * workspace, so it is the one route a read-only Session refuses. Screenshots and
+ * diagnostics touch only the OS temp directory and this plugin's own log, which
+ * is not workspace data.
+ */
+const WRITE_ROUTES = new Set([ROUTE_LSP_UPDATE])
 
 /** Where this file lives: the themes sit next to it, not in the profile. */
 const PLUGIN_ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -1207,6 +1217,11 @@ export async function captureScreen(payload) {
   // "只截图" after a capture only needs the existing file on the clipboard.
   if (typeof payload?.copyOf === 'string' && payload.copyOf !== '') {
     const existing = payload.copyOf
+    // Only a file this route produced (they all land in the OS temp directory)
+    // may be copied; the caller cannot point the clipboard at an arbitrary path.
+    if (!insideRoot(tmpdir(), existing)) {
+      throw new RouteError(403, 'path-outside-workspace', 'copyOf must be a captured temporary file')
+    }
     const clipboard = platform.clipboardImageCommand(existing)
     const copied = await runProcess(clipboard.command, clipboard.args, 20000)
     if (copied.code !== 0) {
@@ -1271,11 +1286,22 @@ export async function openScreenPermission() {
   return { opened: code === 0, hint: 'macos-screen-recording' }
 }
 
-/** Serve one palette as CSS; the ETag keeps a reopened panel from refetching. */
-function createThemeHandler() {
+/**
+ * Serve one palette as CSS; the ETag keeps a reopened panel from refetching.
+ *
+ * It answers GET (the browser fetches it with `<link>`), so it carries the
+ * owner check itself: a palette is not secret, but serving it to an
+ * unauthenticated caller would still hand out a route that needs no Session.
+ */
+function createThemeHandler(ctx) {
   return async (request, response) => {
     let id = ''
     try {
+      const denied = accessRefusal(ctx, request)
+      if (denied !== undefined) {
+        refuse(response, denied, ROUTE_THEME)
+        return
+      }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         writeJson(response, 405, { ok: false, error: { code: 'method-error', message: 'method not allowed' } })
         return
@@ -1546,6 +1572,11 @@ async function query(ctx, payload) {
   if (filePath === '' || workspaceRoot === '') {
     throw new RouteError(400, 'invalid-arguments', 'filePath and workspaceRoot are required')
   }
+  // The editor names a file inside the tree; an absolute path must stay inside
+  // the Session's workspace, which the route guard has already pinned.
+  if (platform.isAbsolutePath(filePath) && !insideRoot(workspaceRoot, filePath)) {
+    throw new RouteError(403, 'path-outside-workspace', 'filePath must stay inside the workspace')
+  }
   const line = Number(payload?.position?.line)
   const character = Number(payload?.position?.character)
   const position = {
@@ -1741,15 +1772,146 @@ export function doctorReport(ctx) {
   }
 }
 
+/**
+ * Whether two spellings name the same workspace root.
+ *
+ * The browser speaks POSIX; Windows paths are case-insensitive and may arrive
+ * with a trailing separator (or a different case), so both sides are normalized
+ * before comparing.
+ */
+export function sameWorkspaceRoot(left, right) {
+  const normalize = (value) => {
+    if (typeof value !== 'string') return ''
+    const converted = platform.toPosix(value.trim())
+    return converted === '' ? '' : posix.normalize(converted).replace(/\/+$/, '')
+  }
+  const a = normalize(left)
+  const b = normalize(right)
+  if (a === '' || b === '') return false
+  return platform.name === 'windows' ? a.toLowerCase() === b.toLowerCase() : a === b
+}
+
+/**
+ * Whether `target` sits inside `root` (both absolute, same spelling world).
+ *
+ * Used for the two places a request names an absolute path instead of a
+ * workspace-relative one: the LSP `filePath` and the screenshot `copyOf`.
+ */
+export function insideRoot(root, target) {
+  if (typeof root !== 'string' || typeof target !== 'string') return false
+  // 先折叠 `.` / `..`，否则 `/work/app/../etc` 会被字符串前缀当成根内。
+  const strip = (value) => {
+    const converted = platform.toPosix(value.trim())
+    return converted === '' ? '' : posix.normalize(converted).replace(/\/+$/, '')
+  }
+  const compare = (value) => (platform.name === 'windows' ? value.toLowerCase() : value)
+  const left = compare(strip(root))
+  const right = compare(strip(target))
+  if (left === '' || right === '') return false
+  return right === left || right.startsWith(`${left}/`)
+}
+
+/**
+ * The workspace and permission mode of one live Session.
+ *
+ * `sandboxPolicy.resolve()` is the single owner of both: it folds the Session's
+ * last `sandbox/mode` event over the deployment default and reads the Session's
+ * immutable `cwd` as the write boundary. Without that service the `cwd` is still
+ * authoritative for the workspace, and the mode falls back to the safest one.
+ */
+export function sessionScopeOf(ctx, sessionId) {
+  if (typeof sessionId !== 'string' || sessionId.trim() === '') return undefined
+  let session
+  try {
+    session = ctx.get('sessions')?.get?.(sessionId.trim())
+  } catch (error) {
+    void error
+    session = undefined
+  }
+  if (session === undefined) return undefined
+  let policy
+  try {
+    policy = ctx.get('sandboxPolicy')?.resolve?.({ session })
+  } catch (error) {
+    logEvent('warn', 'scope', 'sandbox policy could not resolve', error?.message ?? String(error))
+    policy = undefined
+  }
+  let cwd
+  try {
+    cwd = session.header?.cwd
+  } catch (error) {
+    void error
+    cwd = undefined
+  }
+  const root = typeof policy?.workspaceRoot === 'string' ? policy.workspaceRoot : cwd
+  if (typeof root !== 'string' || root.trim() === '') return undefined
+  const mode = typeof policy?.mode === 'string' ? policy.mode : 'read-only'
+  return { session, root, mode }
+}
+
+/**
+ * Whether a request may be served at all.
+ *
+ * Fail-closed: a profile without the connection service cannot verify the
+ * browser Session, so its requests are refused instead of being treated as
+ * local trust. A live Peer answers 401/403 through `requestRejection`.
+ */
+export function accessRefusal(ctx, request) {
+  let connection
+  try {
+    connection = ctx.get('connection')
+  } catch (error) {
+    void error
+    connection = undefined
+  }
+  if (connection === undefined || typeof connection.requestRejection !== 'function') {
+    return new RouteError(403, 'unauthenticated', 'the host connection cannot verify this request')
+  }
+  const rejection = connection.requestRejection(request)
+  if (rejection === undefined) return undefined
+  return new RouteError(rejection === 401 ? 401 : 403, 'unauthenticated', 'forbidden')
+}
+
+/**
+ * Whether the payload belongs to the Session's own workspace and mode.
+ *
+ * A route that needs no workspace (a capability probe, a screenshot) may omit
+ * `workspaceRoot`; every file route states it, and a stated root must be the
+ * live Session's own root. The mode decides the few host-changing routes.
+ */
+export function scopeRefusal(ctx, payload, route) {
+  const scope = sessionScopeOf(ctx, payload?.sessionId)
+  if (scope === undefined) {
+    return new RouteError(403, 'unknown-session', 'the current session is not live')
+  }
+  const requested = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
+  if (requested.trim() !== '' && !sameWorkspaceRoot(requested, scope.root)) {
+    return new RouteError(403, 'workspace-mismatch', 'workspaceRoot is not the workspace of this session')
+  }
+  if (scope.mode === 'read-only' && WRITE_ROUTES.has(route)) {
+    return new RouteError(403, 'read-only-session', 'a read-only session cannot change the host')
+  }
+  return undefined
+}
+
+/** Answer one refusal the same way every route answers it, and log it. */
+function refuse(response, denied, pathname) {
+  logEvent('warn', 'route', `${pathname === '' ? 'request' : pathname} → ${denied.status} ${denied.code}`, denied.message)
+  writeJson(response, denied.status, { ok: false, error: { code: denied.code, message: denied.message } })
+}
+
 /** Serve one request. */
 function createHandler(ctx) {
   return async (request, response) => {
     // The catch reports the route, so the name must outlive the try block.
     let pathname = ''
     try {
-      const connection = ctx.get('connection')
-      if (connection !== undefined && connection.requestRejection(request) !== undefined) {
-        writeJson(response, 403, { ok: false, error: { code: 'forbidden', message: 'forbidden' } })
+      // Fail-closed: without a verifiable browser Session nothing is served, and
+      // the check runs before the body is read so an anonymous caller cannot
+      // make the Host parse a megabyte of JSON.
+      const denied = accessRefusal(ctx, request)
+      if (denied !== undefined) {
+        refuse(response, denied, '')
         return
       }
       if (request.method !== 'POST') {
@@ -1767,6 +1929,13 @@ function createHandler(ctx) {
         request,
         pathname === ROUTE_SCREENSHOT ? MAX_SCREENSHOT_BODY_BYTES : MAX_BODY_BYTES,
       )
+      // Everything below reads or reports on the workspace, so the payload must
+      // name the live Session and its own root.
+      const refused = scopeRefusal(ctx, payload, pathname)
+      if (refused !== undefined) {
+        refuse(response, refused, pathname)
+        return
+      }
       const value = pathname === ROUTE_GREP
         ? await grepWorkspace(payload)
         : pathname === ROUTE_DIFF
@@ -1894,7 +2063,7 @@ export function apply(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: ROUTE_THEME,
-    handler: createThemeHandler(),
+    handler: createThemeHandler(ctx),
   }), 'dsh-ide-window: theme route')
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',

@@ -567,7 +567,7 @@ function apply(ctx) {
       const response = await fetch(new URL('dsh-ide/diagnostics', base).href, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify(ideSessionBody(body)),
       })
       return response.json().catch(() => null)
     }

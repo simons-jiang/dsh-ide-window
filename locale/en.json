@@ -620,5 +620,10 @@
   "tabUsagesText": "References (text match)",
   "jdkNoSource": "No source is available for JDK types: {name}",
   "jarSourceNoDefinition": "No definition found in dependency sources: only workspace files and local Maven sources are jumpable",
-  "jarSourceNoUsages": "No references found from dependency sources (text matching only)"
+  "jarSourceNoUsages": "No references found from dependency sources (text matching only)",
+  "guardUnauthenticated": "The host could not verify this session",
+  "guardUnknownSession": "This session is no longer live — reopen the code workspace",
+  "guardWorkspaceMismatch": "That workspace does not belong to the current session",
+  "guardReadOnly": "A read-only session cannot run this operation",
+  "guardOutsideWorkspace": "That path is outside the current workspace"
 }
