@@ -1831,6 +1831,15 @@ const IDE_CSS = `
 /* While a file is open, the rest of the page is not selectable: Cmd+A then
    selects the file (gutter columns included), and a drag cannot escape the
    editor. Form fields keep their own text selection. */
+/* 代码工作区占中栏时，收起后的导航窄条整条藏掉：Web 端主区域本来就有限，
+   左边再留一条 56px 的图标条只会看着脏。收起态由 DSH 外壳的
+   data-sidebar-collapsed 表示——用户自己把导航栏展开后这条规则就不再命中，
+   面板工具栏那个「显示/隐藏左侧导航栏」按钮照常可用。
+   sidebarCol 是 DSH 的 CSS Module class 后缀（前缀是构建哈希）。 */
+html[data-iw-code-open] [data-sidebar-collapsed] > [class*="sidebarCol"] {
+  display: none !important;
+}
+
 html.iw-select-code,
 html.iw-select-code body * {
   -webkit-user-select: none;
@@ -24692,9 +24701,13 @@ function apply(ctx) {
     // Switching to the code workspace brings the assistant card with it.
     store.setFloatOpen(true)
     hideSidebar()
+    // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
+    // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
+    if (typeof document !== 'undefined') document.documentElement.setAttribute('data-iw-code-open', '1')
     return () => {
       if (!immersive) return
       immersive = false
+      if (typeof document !== 'undefined') document.documentElement.removeAttribute('data-iw-code-open')
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)

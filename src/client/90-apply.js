@@ -997,9 +997,13 @@ function apply(ctx) {
     // Switching to the code workspace brings the assistant card with it.
     store.setFloatOpen(true)
     hideSidebar()
+    // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
+    // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
+    if (typeof document !== 'undefined') document.documentElement.setAttribute('data-iw-code-open', '1')
     return () => {
       if (!immersive) return
       immersive = false
+      if (typeof document !== 'undefined') document.documentElement.removeAttribute('data-iw-code-open')
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)

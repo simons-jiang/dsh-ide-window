@@ -283,7 +283,16 @@ const sandbox = {
     querySelector: (selector) => (selector === '[data-shell-overlay]'
       ? { parentElement: { hasAttribute: (name) => name === 'data-sidebar-collapsed' && column.collapsed } }
       : null),
-    documentElement: { lang: 'zh-CN' },
+    // 外壳节点也要能记属性：面板进入时会在 <html> 上打「代码工作区打开」的标记，
+    // CSS 靠它把收起后的导航窄条藏掉。
+    documentElement: {
+      lang: 'zh-CN',
+      attributes: new Map(),
+      setAttribute(name, value) { this.attributes.set(name, String(value)) },
+      removeAttribute(name) { this.attributes.delete(name) },
+      getAttribute(name) { return this.attributes.has(name) ? this.attributes.get(name) : null },
+      hasAttribute(name) { return this.attributes.has(name) },
+    },
   },
   navigator: { language: 'zh-CN' },
   localStorage: (() => {
@@ -3758,6 +3767,8 @@ check(modeStore.getState().activePath === 'src/App.ts', 'a path outside the work
 const selectionsBeforeMount = mode.record.selected
 const leave = mainInject.onEnter()
 check(mode.record.sidebarToggles === 1, 'entering hides the navigation column', String(mode.record.sidebarToggles))
+check(sandbox.document.documentElement.getAttribute('data-iw-code-open') === '1',
+  '打开代码工作区时给外壳打标记（CSS 据此藏掉导航窄条）', String(sandbox.document.documentElement.getAttribute('data-iw-code-open')))
 check(column.collapsed === true, 'the column really is collapsed after entering')
 check(mode.record.selected === selectionsBeforeMount, 'entering never re-selects a panel', String(mode.record.selected))
 check(typeof mainInject.onEnter() === 'function', 'a repeated mount effect is a no-op cleanup')
@@ -3768,6 +3779,8 @@ leave()
 await tick()
 check(mode.record.sidebarToggles === 2, 'leaving restores the navigation column', String(mode.record.sidebarToggles))
 check(column.collapsed === false, 'the column really is expanded again after leaving')
+check(sandbox.document.documentElement.getAttribute('data-iw-code-open') === null,
+  '离开后撤掉标记，导航栏按原样显示', String(sandbox.document.documentElement.getAttribute('data-iw-code-open')))
 
 // 换到另一个插件面板（数据窗口）时不能还原：它认领了中栏，导航栏继续收起。
 const leaveForSibling = mainInject.onEnter()
