@@ -626,5 +626,19 @@
   "guardUnknownSession": "This session is no longer live — reopen the code workspace",
   "guardWorkspaceMismatch": "That workspace does not belong to the current session",
   "guardReadOnly": "A read-only session cannot run this operation",
-  "guardOutsideWorkspace": "That path is outside the current workspace"
+  "guardOutsideWorkspace": "That path is outside the current workspace",
+  "settingsVersionChecking": "Checking…",
+  "settingsVersionLatest": "Up to date",
+  "settingsVersionNew": "New version {version}",
+  "settingsVersionUpdate": "Update version",
+  "settingsVersionUpdating": "Updating…",
+  "settingsVersionUpToDate": "Already on the latest version",
+  "settingsVersionDone": "Updated to {version}; restart DSH to apply",
+  "settingsVersionCheckFailed": "Update check failed",
+  "settingsVersionUpdateFailed": "Update failed",
+  "settingsVersionFailed": "unknown error",
+  "settingsVersionLinked": "Linked local install; update the source repository instead",
+  "settingsVersionNoRegistry": "Cannot reach the npm registry",
+  "settingsVersionUnavailable": "This profile has no plugin manager",
+  "settingsVersionRefused": "This install cannot update itself (only npm/Git installs can)"
 }

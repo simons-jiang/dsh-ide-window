@@ -47,6 +47,7 @@ const ROUTE_THEME = '/dsh-ide/theme'
 const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
 const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
 const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
+const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
 
 /**
  * The routes that change the host rather than read from it.
@@ -1559,6 +1560,109 @@ export async function lspUpdateCommand(payload) {
   return payload?.action === 'update' ? lspUpdate() : lspUpdateStatus()
 }
 
+/** The plugin updates itself through its own profile, not through npm directly. */
+const PLUGIN_PACKAGE_NAME = 'dsh-ide-window'
+const PLUGIN_UPDATE_TIMEOUT_MS = 180000
+/** One self-update at a time; a second click joins the first instead of racing it. */
+let pluginUpdateInFlight = null
+
+/** The version of the code that is running: the package this file belongs to. */
+function pluginOwnVersion() {
+  try {
+    const parsed = JSON.parse(readFileSync(join(PLUGIN_ROOT, 'package.json'), 'utf8'))
+    return typeof parsed?.version === 'string' ? parsed.version : ''
+  } catch (error) {
+    void error
+    return ''
+  }
+}
+
+/** The plugin's own `latest` on the registry, or '' when the network says nothing. */
+async function pluginLatestVersion() {
+  try {
+    const response = await fetch(`https://registry.npmjs.org/${PLUGIN_PACKAGE_NAME}/latest`, {
+      signal: AbortSignal.timeout(8000),
+      headers: { accept: 'application/json' },
+    })
+    if (!response.ok) return ''
+    const body = await response.json()
+    return typeof body?.version === 'string' ? body.version : ''
+  } catch (error) {
+    void error
+    return ''
+  }
+}
+
+/** 当前版本 + 最新版本：设置页右上角据此显示「有新版本 / 已是最新」。 */
+export async function pluginUpdateStatus() {
+  const current = pluginOwnVersion()
+  const latest = await pluginLatestVersion()
+  return {
+    package: PLUGIN_PACKAGE_NAME,
+    current,
+    latest,
+    updateAvailable: current !== '' && latest !== '' && compareLspVersions(latest, current) > 0,
+  }
+}
+
+/**
+ * 更新到最新版：先取 latest，和当前版本比较——一样就直接说「已是最新」，不再安装；
+ * 不一样才交给 profile 的插件管理器（它负责 pnpm 安装、写入 profile 并热应用）。
+ *
+ * 不能用 npm 直接装：插件装在 profile 的 pnpm 工作区里，npm 写出来的目录
+ * DSH 的加载器不认；插件管理器才同时处理链接安装、版本豁免和热更新。
+ */
+async function pluginUpdate(ctx) {
+  if (pluginUpdateInFlight !== null) return pluginUpdateInFlight
+  pluginUpdateInFlight = (async () => {
+    const current = pluginOwnVersion()
+    const latest = await pluginLatestVersion()
+    if (latest === '') {
+      throw new RouteError(502, 'plugin-update-no-registry', `could not read ${PLUGIN_PACKAGE_NAME}@latest from the registry`, '')
+    }
+    if (current !== '' && compareLspVersions(latest, current) <= 0) {
+      return { upToDate: true, from: current, to: current, latest }
+    }
+    const manager = typeof ctx?.get === 'function' ? ctx.get('pluginManager') : undefined
+    if (manager === undefined || typeof manager.updateBundle !== 'function') {
+      throw new RouteError(503, 'plugin-update-unavailable', 'this profile has no plugin manager to install through', '')
+    }
+    let entry
+    try {
+      const bundles = typeof manager.listBundles === 'function' ? await manager.listBundles() : []
+      entry = Array.isArray(bundles) ? bundles.find((item) => item?.name === PLUGIN_PACKAGE_NAME) : undefined
+    } catch (error) {
+      entry = undefined
+    }
+    if (entry === undefined) {
+      // `link:` 开发安装（比如本地仓库）不归 profile 管，装不出新版本。
+      throw new RouteError(409, 'plugin-update-not-managed', `${PLUGIN_PACKAGE_NAME} is not a managed bundle in this profile (linked installs update from source)`, '')
+    }
+    let outcome
+    try {
+      outcome = await manager.updateBundle(PLUGIN_PACKAGE_NAME, latest)
+    } catch (error) {
+      throw new RouteError(502, 'plugin-update-failed', String(error?.message ?? error), '')
+    }
+    if (outcome?.result?.changed !== true) {
+      const diagnostic = outcome?.result?.error?.diagnostic ?? outcome?.result?.error?.code ?? 'the plugin manager did not change the installation'
+      throw new RouteError(502, 'plugin-update-refused', String(diagnostic), '', { from: outcome?.from ?? current, to: outcome?.to ?? latest })
+    }
+    logEvent('info', 'plugin', `updated ${PLUGIN_PACKAGE_NAME} ${outcome.from} → ${outcome.to}`, '')
+    return { upToDate: false, from: outcome.from, to: outcome.to, latest }
+  })()
+  try {
+    return await pluginUpdateInFlight
+  } finally {
+    pluginUpdateInFlight = null
+  }
+}
+
+/** `status` 读版本；`update` 比较后交给插件管理器安装。 */
+export async function pluginUpdateCommand(ctx, payload) {
+  return payload?.action === 'update' ? pluginUpdate(ctx) : pluginUpdateStatus()
+}
+
 /** Run one query against the seam and normalize the result for the browser. */
 async function query(ctx, payload) {
   const lsp = ctx.get('lsp')
@@ -1959,7 +2063,7 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_PLUGIN_UPDATE) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
@@ -1971,7 +2075,8 @@ function createHandler(ctx) {
       )
       // Everything below reads or reports on the workspace, so the payload must
       // name the live Session and its own root.
-      const refused = scopeRefusal(ctx, payload, pathname)
+      // 插件自身更新是应用级操作：不读写工作区，没有会话也能查版本、装新版本。
+      const refused = pathname === ROUTE_PLUGIN_UPDATE ? undefined : scopeRefusal(ctx, payload, pathname)
       if (refused !== undefined) {
         refuse(response, refused, pathname)
         return
@@ -2006,6 +2111,8 @@ function createHandler(ctx) {
                 ? await openScreenPermission()
               : pathname === ROUTE_LSP_UPDATE
                 ? await lspUpdateCommand(payload)
+              : pathname === ROUTE_PLUGIN_UPDATE
+                ? await pluginUpdateCommand(ctx, payload)
             : await query(ctx, payload)
       writeJson(response, 200, { ok: true, value })
     } catch (error) {
@@ -2120,4 +2227,9 @@ export function apply(ctx) {
     path: ROUTE_LSP_UPDATE,
     handler,
   }), 'dsh-ide-window: lsp update route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_PLUGIN_UPDATE,
+    handler,
+  }), 'dsh-ide-window: plugin update route')
 }

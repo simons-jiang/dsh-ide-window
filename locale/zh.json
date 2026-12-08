@@ -626,5 +626,19 @@
   "guardUnknownSession": "当前会话不在了，重新打开代码工作区再试",
   "guardWorkspaceMismatch": "请求的工作区不属于当前会话",
   "guardReadOnly": "当前会话是只读权限，不能执行这个操作",
-  "guardOutsideWorkspace": "这个路径不在当前工作区内"
+  "guardOutsideWorkspace": "这个路径不在当前工作区内",
+  "settingsVersionChecking": "检查中…",
+  "settingsVersionLatest": "已是最新",
+  "settingsVersionNew": "有新版本 {version}",
+  "settingsVersionUpdate": "更新版本",
+  "settingsVersionUpdating": "更新中…",
+  "settingsVersionUpToDate": "已更新到最新版本",
+  "settingsVersionDone": "已更新到 {version}，重启 DSH 生效",
+  "settingsVersionCheckFailed": "检查更新失败",
+  "settingsVersionUpdateFailed": "更新失败",
+  "settingsVersionFailed": "未知错误",
+  "settingsVersionLinked": "当前是本地链接安装，请更新源码仓库",
+  "settingsVersionNoRegistry": "连不上 npm registry",
+  "settingsVersionUnavailable": "当前 profile 没有插件管理器",
+  "settingsVersionRefused": "当前安装方式不支持自动更新（只有 npm / Git 安装能更新）"
 }

@@ -2788,6 +2788,36 @@ html.iw-select-code .iw-code .iw-vision {
   cursor: pointer;
 }
 
+/* 设置页外框：右上角一行版本块，下面是两列。 */
+.iw-settings-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 760px;
+}
+.iw-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 26px;
+}
+.iw-settings-version {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.iw-settings-version-current {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary, #61666b);
+  font-variant-numeric: tabular-nums;
+}
+.iw-settings-version-state {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary, #8b93a1);
+}
+.iw-settings-version-state.new { color: var(--dsw-alias-state-success-primary, #2fa79a); }
+.iw-settings-version-state.failed { color: var(--dsw-alias-state-error-primary, #d9534f); }
+
 /* The plugin's own settings section: a page, not a row inside 通用设置. */
 .iw-settings-section {
   display: flex;

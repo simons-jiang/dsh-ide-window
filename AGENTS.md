@@ -175,6 +175,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `/dsh-ide/theme` | 主题样式表 | `GET ?id=<主题>` 返回 `themes/<id>.css`（唯一非 JSON 路由，浏览器用 `<link>` 取）；id 只允许 `[a-z0-9-]`，未知 404、非法 400 |
 | `/dsh-ide/screenshot` | 截屏 | `{}` 抓屏（2560 长边 JPEG）返回 `{path, bytes, quality, dataUrl}`；`{copyOf:path}` 把已有文件写进剪贴板；`{copyDataUrl}` 把编辑器导出图（≤8 MB 请求体）写盘后进剪贴板。失败时 `403 no-screen-permission`（macOS 未授权）或 `500 capture-failed` |
 | `/dsh-ide/screen-permission` | 打开授权面板 | 只 macOS 有效：`open x-apple.systempreferences:…Privacy_ScreenCapture`；其他系统回 `{opened:false}` |
+| `/dsh-ide/plugin-update` | 插件自身的版本与自更新 | `{action:'status'}` 读**本插件 package.json** 的版本（`pluginOwnVersion()`，就是正在跑的代码）+ registry `latest`，返回 `{current, latest, updateAvailable}`；`{action:'update'}` 先比版本——**一致（或本地更新）直接回 `{upToDate:true}`**，不一致才交给 profile 的 `pluginManager.updateBundle('dsh-ide-window', latest)`（和「插件」页同一个入口：pnpm 安装、写 profile、热应用）；管理器没有该 bundle（`link:` 开发安装）回 409 `plugin-update-not-managed`，管理器拒绝（比如 `file:` 安装）回 502 `plugin-update-refused`。**不要用 npm 直接装**：插件装在 profile 的 pnpm 工作区里，npm 写出来的目录 DSH 加载器不认。该路由是应用级操作，**不走 `scopeRefusal`**（没有会话也能查/更新） |
 | `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
 
 ### 3.3.1 跨插件主题约定（和 dsh-git-window）
@@ -379,6 +380,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **不要用 `--dsw-alias-bg-layer-*` 做选中态**：浅色主题里这三个 token 全是 `#fff`，选中了看不出来（实测）。
 - 右栏不再套折叠：以前每块是一行「设置 ▾ / 查看 N」，两列之后点左栏就是展开，右栏直接铺开；`IdeLspServersGroup` 也因此只剩「提示 + 列表」，没有自己的标题行。
 - 右栏比整页窄（约 400px）：字体预览在右栏里改成一列（`.iw-settings-pane .iw-font-settings`），语言服务行的 `.iw-lsp-meta` 最小宽度收到 96px，免得按钮被挤到下一行。
+- **右上角是版本块**（`IdeVersionBadge`）：常驻 `v当前版本`；进设置页查一次 `/dsh-ide/plugin-update` 的 status——比最新旧就显示「有新版本 x.y.z」（绿色），否则「已是最新」；按钮「更新版本」点下去再查一次，**一致就显示「已更新到最新版本」**（不重复安装），不一致才真装并显示「已更新到 x.y.z，重启 DSH 生效」。更新结果（`note`）和错误（`error`）分开存：刷新状态只清错误，不能把刚做完的更新结果擦掉（踩过：错误写在 `setError` 后立刻 `check()`，成功分支把错误清空，用户点了没反应）。`link:` 安装显示「当前是本地链接安装，请更新源码仓库」。
 - 结构在 `src/client/59-gesture-settings.js` 的 `IdeWorkspaceSettingsSection`：`panes` 数组（`{id,label,count?,body}`）+ `pane` state，样式在 `00-css.js` 的 `.iw-settings-split / .iw-settings-nav / .iw-settings-pane`。新增一块设置 = 往 `panes` 加一条，不要再往页面里平铺一行。
 
 ### 4.2.1 截图编辑器

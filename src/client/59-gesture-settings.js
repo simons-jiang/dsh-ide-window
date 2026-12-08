@@ -223,6 +223,108 @@ function mavenRowHint(tr, state) {
   ])
 }
 
+/** 插件自身版本的查询与更新（宿主 /dsh-ide/plugin-update）。 */
+async function idePluginUpdateQuery(action) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  try {
+    const response = await fetch(new URL('dsh-ide/plugin-update', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ action })),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}`, code: '', details: {} }
+    if (parsed.ok !== true) {
+      return {
+        ok: false,
+        error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        code: typeof parsed.error?.code === 'string' ? parsed.error.code : '',
+        details: parsed.error?.details ?? {},
+      }
+    }
+    return { ok: true, value: parsed.value ?? {} }
+  } catch (error) {
+    return { ok: false, error: String(error?.message ?? error), code: '', details: {} }
+  }
+}
+
+/** 宿主回的是语言无关的英文诊断；按 code 在界面上翻成当前语言。 */
+function idePluginUpdateErrorText(result, tr) {
+  if (result?.code === 'plugin-update-not-managed') return tr('settingsVersionLinked')
+  if (result?.code === 'plugin-update-no-registry') return tr('settingsVersionNoRegistry')
+  if (result?.code === 'plugin-update-unavailable') return tr('settingsVersionUnavailable')
+  if (result?.code === 'plugin-update-refused') return tr('settingsVersionRefused')
+  return String(result?.error ?? '') || tr('settingsVersionFailed')
+}
+
+/**
+ * 设置页右上角的版本块：当前版本常驻；进页面时查一次有没有新版本，
+ * 点「更新版本」再查一次——一致就显示「已更新到最新版本」，不一致才真的装。
+ */
+function IdeVersionBadge({ tr }) {
+  const [status, setStatus] = React.useState({ loading: true, current: '', latest: '', updateAvailable: false })
+  const [busy, setBusy] = React.useState(false)
+  // 更新结果与错误分开存：刷新状态只清错误，不能把刚做完的「已更新到最新版本」擦掉。
+  const [note, setNote] = React.useState('')
+  const [error, setError] = React.useState('')
+  const live = React.useRef(true)
+  React.useEffect(() => () => { live.current = false }, [])
+  const check = React.useCallback(async () => {
+    const result = await idePluginUpdateQuery('status')
+    if (!live.current) return
+    if (!result.ok) {
+      setError(`${tr('settingsVersionCheckFailed')}: ${idePluginUpdateErrorText(result, tr)}`)
+      setStatus({ loading: false, current: '', latest: '', updateAvailable: false })
+      return
+    }
+    setError('')
+    setStatus({ loading: false, ...result.value })
+  }, [tr])
+  React.useEffect(() => { void check() }, [check])
+  const runUpdate = async () => {
+    setBusy(true)
+    setError('')
+    setNote('')
+    const result = await idePluginUpdateQuery('update')
+    if (!live.current) return
+    setBusy(false)
+    if (!result.ok) {
+      setError(`${tr('settingsVersionUpdateFailed')}: ${idePluginUpdateErrorText(result, tr)}`)
+      return
+    }
+    const value = result.value ?? {}
+    if (value.upToDate === true) {
+      setNote(tr('settingsVersionUpToDate'))
+      void check()
+      return
+    }
+    setStatus((previous) => ({ ...previous, current: String(value.to ?? previous.current), updateAvailable: false }))
+    setNote(tr('settingsVersionDone', { version: String(value.to ?? '') }))
+    void check()
+  }
+  const label = status.loading
+    ? tr('settingsVersionChecking')
+    : status.updateAvailable === true
+      ? tr('settingsVersionNew', { version: status.latest })
+      : tr('settingsVersionLatest')
+  return h('div', { className: 'iw-settings-version' }, [
+    status.current === '' ? null : h('span', { key: 'v', className: 'iw-settings-version-current' }, `v${status.current}`),
+    h('span', {
+      key: 's',
+      className: `iw-settings-version-state${error !== '' ? ' failed' : note === '' && status.updateAvailable === true ? ' new' : ''}`,
+    }, error !== '' ? error : note !== '' ? note : label),
+    h('button', {
+      key: 'b',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy === true,
+      onClick: () => void runUpdate(),
+    }, busy ? tr('settingsVersionUpdating') : tr('settingsVersionUpdate')),
+  ])
+}
+
 /**
  * The whole 代码工作区 settings page.
  *
@@ -668,19 +770,25 @@ function IdeWorkspaceSettingsSection(props) {
 
   return h(React.Fragment, null, [
     h(IdeStyles, { key: 'style' }),
-    h('div', { key: 'panel', className: 'iw-settings-section iw-settings-split' }, [
-      h('div', { key: 'nav', className: 'iw-settings-nav', role: 'tablist' }, panes.map((item) => h('button', {
-        key: item.id,
-        type: 'button',
-        role: 'tab',
-        'aria-selected': item.id === activePane.id,
-        className: `iw-settings-nav-item${item.id === activePane.id ? ' on' : ''}`,
-        onClick: () => setPane(item.id),
-      }, [
-        h('span', { key: 'label', className: 'iw-settings-nav-label' }, item.label),
-        item.count === undefined ? null : h('span', { key: 'count', className: 'iw-settings-nav-count' }, `${item.count}`),
-      ]))),
-      h('div', { key: 'pane', className: 'iw-settings-pane', role: 'tabpanel' }, activePane.body),
+    h('div', { key: 'panel', className: 'iw-settings-wrap' }, [
+      // 右上角：当前版本 + 是否有新版本 + 更新按钮。
+      h('div', { key: 'head', className: 'iw-settings-head' }, [
+        h(IdeVersionBadge, { key: 'version', tr }),
+      ]),
+      h('div', { key: 'split', className: 'iw-settings-section iw-settings-split' }, [
+        h('div', { key: 'nav', className: 'iw-settings-nav', role: 'tablist' }, panes.map((item) => h('button', {
+          key: item.id,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': item.id === activePane.id,
+          className: `iw-settings-nav-item${item.id === activePane.id ? ' on' : ''}`,
+          onClick: () => setPane(item.id),
+        }, [
+          h('span', { key: 'label', className: 'iw-settings-nav-label' }, item.label),
+          item.count === undefined ? null : h('span', { key: 'count', className: 'iw-settings-nav-count' }, `${item.count}`),
+        ]))),
+        h('div', { key: 'pane', className: 'iw-settings-pane', role: 'tabpanel' }, activePane.body),
+      ]),
     ]),
     fontMenuNode,
   ])
