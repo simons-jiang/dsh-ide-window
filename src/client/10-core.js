@@ -104,9 +104,55 @@ function ideActiveLang() {
  * fallback for compositions that render the component directly.
  */
 function ideTranslateOf(props) {
-  if (typeof props?.t === 'function') return props.t
-  if (typeof props?.translate === 'function') return props.translate
-  return (key) => (IDE_TEXT_EN[key] ?? key)
+  const own = typeof props?.translate === 'function' ? props.translate : undefined
+  const framework = typeof props?.t === 'function' ? props.t : undefined
+  if (framework === undefined) return own ?? ideOwnTranslate
+  return ideTranslateWrapper(framework, own)
+}
+
+/**
+ * 框架的 `t` 认不出这个键时（它会把键名原样吐回来），回落到打包进 bundle 的字典。
+ *
+ * DSH 的命名空间字典是插件 apply() 时注册的。插件热更新（设置页点了「更新版本」
+ * 却没重启）时，页面上的注册还是旧版字典，新加的键就查不到——直接透传 `props.t`
+ * 会让界面出现 `settingsDepsGroup` 这种原始键名（用户实测）。补一层兜底，
+ * 更新后即便没刷新也不至于露英文键名。
+ */
+function ideOwnText(key, params) {
+  const table = ideActiveLang() === 'zh' ? IDE_TEXT_ZH : IDE_TEXT_EN
+  const other = table === IDE_TEXT_ZH ? IDE_TEXT_EN : IDE_TEXT_ZH
+  const text = table[key] ?? other[key]
+  if (typeof text !== 'string') return undefined
+  if (params === undefined || params === null) return text
+  return text.replace(/\{(\w+)\}/g, (match, name) => (Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match))
+}
+
+function ideOwnTranslate(key, params) {
+  return ideOwnText(key, params) ?? key
+}
+
+/** 同一个框架 `t` 只包一次，`useMemo(..., [tr])` 的身份判断才不会被破坏。 */
+const ideTranslateWrappers = new WeakMap()
+const IDE_NO_OWN_TRANSLATE = {}
+
+function ideTranslateWrapper(framework, own) {
+  let byOwner = ideTranslateWrappers.get(framework)
+  if (byOwner === undefined) {
+    byOwner = new WeakMap()
+    ideTranslateWrappers.set(framework, byOwner)
+  }
+  const slot = own ?? IDE_NO_OWN_TRANSLATE
+  let wrapped = byOwner.get(slot)
+  if (wrapped === undefined) {
+    wrapped = (key, params) => {
+      const text = framework(key, params)
+      if (typeof text === 'string' && text !== '' && text !== key) return text
+      const fallback = own !== undefined ? own(key, params) : ideOwnText(key, params)
+      return typeof fallback === 'string' && fallback !== '' ? fallback : key
+    }
+    byOwner.set(slot, wrapped)
+  }
+  return wrapped
 }
 
 /**

@@ -215,6 +215,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 - **宿主不返回中文**：`index.js` 的 `RouteError` 用语言无关的英文 `message` 做诊断，结构化信息放 `details`（如 `{to, latest}`），客户端按 `code` 翻成当前语言（`ideLspUpdateErrorText`）。路由里的中文只允许出现在注释与日志里。
 - **语言服务目录**：命令、扩展名、id 是技术标识保持字面量；说明/按系统写的安装步骤用 `noteKey` / `installKey` / `removeKey` 指向字典（`ideLspGuideField` 解析），`serverIds` 的连接符也是字典键（`lspServerIdJoin`）。
 - **标点跟着语言走**：中文用「（）：、」，英文用半角。拼句子时用带占位符的键（`settingsLspVersionNote`、`settingsLspCopyWithAction`、`settingsMavenRepoInUseLine`、`shotFailedWith`、`floatRunningElapsed`），**不要**在代码里写 `（${x}）` 这种全角模板。
+- **框架 `t` 复述键名时回落到 bundle 字典**：DSH 的命名空间字典是插件 `apply()` 时注册的。插件热更新（设置页点了「更新版本」但没重启/刷新）后，页面里还是**旧版字典**，新加的键会被 `t` 原样吐回来，界面就露 `settingsDepsGroup` 这种原始键名（用户实测）。`ideTranslateOf` 现在先问框架 `t`，返回空或等于键名时改用 `ideOwnText`（bundle 自己的中/英字典，两份都查、参数照填），并按框架 `t` 记忆化——`useMemo(..., [tr])` 的身份判断不会被破坏。刷新页面能直接修好旧页面，这层兜底是防「更新完没刷新」再露键名。
 - **调用点也要传够占位符**：模板里写了 `{running}` / `{failed}` 这类参数，调用处少传一个，界面就原样显示 `{running}`（踩过：悬浮卡的运行行只传了 `elapsed`，于是「{running}，用时 1 秒 ···」）。`test/i18n.mjs` 现在会扫 `tr('key', { … })`，把模板里出现、对象里没有的占位符报出来（`{ source }` 简写算传了，带 `...` 的调用跳过）。
 - **验证**：`node test/i18n.mjs`（键集合、占位符、英文无中文、代码里用到的字面量键都在、引导按语言取）；界面本身在浏览器里切换 DSH 语言实测，切换后不需要刷新。
 

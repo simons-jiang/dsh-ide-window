@@ -4038,6 +4038,31 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'a placeholder is filled from the parameters', translator('floatStartCapped', { count: 7 }))
   check(translator('floatStartCapped').includes('{count}'),
     'without parameters the template is untouched')
+
+  // 插件热更新后命名空间字典还是旧的：框架 t 会把键名原样吐回来，界面就露原始键名。
+  // 这个座位必须回落到 bundle 自带的字典，并且照常填占位符。
+  const seatOf = (frameworkT) => new Function('frameworkT', [
+    "const IDE_TEXT_ZH = { settingsDepsGroup: '依赖与源码', settingsVersionNew: '有新版本 {version}' }",
+    "const IDE_TEXT_EN = { settingsDepsGroup: 'Dependencies & sources', settingsVersionNew: 'New version {version}' }",
+    "let ideLocaleService = { getSnapshot: () => ({ active: 'zh' }) }",
+    sourceFunction('ideLocaleIdOf', '10-core.js'),
+    sourceFunction('ideActiveLang', '10-core.js'),
+    sourceFunction('ideOwnText', '10-core.js'),
+    sourceFunction('ideOwnTranslate', '10-core.js'),
+    'const ideTranslateWrappers = new WeakMap()',
+    'const IDE_NO_OWN_TRANSLATE = {}',
+    sourceFunction('ideTranslateWrapper', '10-core.js'),
+    sourceFunction('ideTranslateOf', '10-core.js'),
+    'return ideTranslateOf({ t: frameworkT })',
+  ].join('\n'))(frameworkT)
+  const staleSeat = seatOf((key) => key)
+  check(staleSeat('settingsDepsGroup') === '依赖与源码',
+    'a stale namespace falls back to the bundle dictionary', staleSeat('settingsDepsGroup'))
+  check(staleSeat('settingsVersionNew', { version: '0.5.17' }) === '有新版本 0.5.17',
+    'the fallback fills placeholders too', staleSeat('settingsVersionNew', { version: '0.5.17' }))
+  const liveSeat = seatOf((key) => (key === 'settingsDepsGroup' ? '框架译文' : key))
+  check(liveSeat('settingsDepsGroup') === '框架译文',
+    'a working namespace still wins', liveSeat('settingsDepsGroup'))
   for (const key of ['setupStepGuide', 'setupStepRestart', 'setupCopyGuide', 'setupGuideCopied', 'setupGuideFailed', 'setupGuidePrefix',
     'setupChooseLanguage', 'setupChooseLanguageHint', 'setupLanguageJava', 'setupLanguageOther', 'setupLanguageOtherHint', 'setupLanguagePlaceholder', 'setupServerNote', 'setupServerNoteJava']) {
     check(typeof zh[key] === 'string' && zh[key] !== '' && typeof en[key] === 'string' && en[key] !== '', `locale key ${key} exists in both`)
