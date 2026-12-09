@@ -318,6 +318,13 @@ function IdeUsageTreeRow({ row, depth, onPick, needle }) {
 function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) {
   if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick, needle })
   const open = !collapsed.has(node.key)
+  // 一眼分清「文件夹 / 类 / 方法」：文件名那一列已经说明了模块和包，但纯文字
+  // 读起来要一行行看路径（用户反馈）。图标沿用文件树的同一套字形。
+  const icon = node.kind === 'module' || node.kind === 'package'
+    ? h(IdeFolderIcon, { open, size: 15 })
+    : node.kind === 'class'
+      ? h(IdeEntryIcon, { name: node.path ?? node.label, kind: 'class', size: 16 })
+      : h(IdeMethodIcon, { size: 15 })
   return h('div', { className: `iw-usage-group iw-usage-group-${node.kind}` }, [
     h('button', {
       key: 'head',
@@ -328,6 +335,7 @@ function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) 
       title: node.path ?? '',
     }, [
       h('span', { key: 'c', className: 'iw-usage-caret' }, open ? '▾' : '▸'),
+      h('span', { key: 'i', className: 'iw-usage-icon' }, icon),
       h('span', { key: 'l', className: 'iw-usage-group-label' }, node.label),
       h('span', { key: 'n', className: 'iw-usage-group-count' }, `(${node.count})`),
     ]),
@@ -544,7 +552,26 @@ function ideDeclarations(lines, from, to) {
     const text = lines[index]
     const trimmed = text.trimStart()
     if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*') || trimmed.startsWith('@')) continue
-    const match = methodShape.exec(text)
+    // 嵌套泛型（`DataResponse<PageRespVo<X>>`）会让「类型 + 名字」的形状匹配
+    // 不到声明，调用点就被归到「字段或静态块」（用户实测）。先把尖括号里的
+    // 内容抹成空格——长度不变，match 的下标仍然对得上原行；只保留最外层
+    // 那一对尖括号，否则 `>>` 会剩下一个多余的 `>`。
+    let shape = ''
+    let angle = 0
+    for (const char of text) {
+      if (char === '<') {
+        shape += angle === 0 ? char : ' '
+        angle += 1
+        continue
+      }
+      if (char === '>') {
+        shape += angle === 1 ? char : ' '
+        angle = Math.max(0, angle - 1)
+        continue
+      }
+      shape += angle > 0 ? ' ' : char
+    }
+    const match = methodShape.exec(shape)
     if (match === null) continue
     const name = match[1]
     found.push({
@@ -1622,9 +1649,13 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   const runGestureAction = (action, hit, event) => {
     // 「复制引用回对话」 as a keyboard shortcut has no pointer: remember which
     // symbol the last navigation act was about.
+    const line = (Number(hit.position?.line) || 0) + 1
     if (typeof store.setLastSymbol === 'function') {
-      store.setLastSymbol({ path: tab.path, symbol: hit.name, line: (Number(hit.position?.line) || 0) + 1 })
+      store.setLastSymbol({ path: tab.path, symbol: hit.name, line })
     }
+    // 把「用户此刻这一行」记下来再跳走：回退时要回到这一行，而不是该标签
+    // 上一次跳转的落点（用户实测：第 50 行双击，回退选中了第 25 行）。
+    if (typeof store.setCursor === 'function') store.setCursor(tab.path, line)
     if (action === 'definition') void jumpToDefinition(hit.name, hit.position, event)
     else if (action === 'usages') void showUsages(hit.name, hit.position, event)
     else if (action === 'chain') void showChain(hit.name, hit.position, event)
@@ -1762,11 +1793,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   // to put the reader back where they were. Only a *new* jump line overrides the
   // remembered offset — otherwise returning to a tab would always jump to the top.
   const reveal = tab.reveal
-  // 同一个文件里连续「上一步」只换偏移量、不换行号（`reveal` 一直是 0），
-  // 光看 `reveal`/`revealApplied` 这个效果不会重新执行，滚动条就停在上一处，
-  // 于是历史里连续的几步看起来被吞掉了。`scrollStamp` 是 store 每次恢复位置
-  // 时自增的票号，把它放进依赖里，恢复才真的会滚过去。
-  const scrollStamp = tab.scrollStamp ?? 0
   useEffect(() => {
     // Read the ref rather than the state: the ref is attached during commit,
     // so the first paint already lands on the remembered line.
@@ -1779,7 +1805,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, scrollStamp, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.
@@ -1872,6 +1898,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       // A plain click deliberately does nothing unless the user assigns it one.
       // Selecting and copying source is a more frequent gesture than navigating,
       // and a drag that ends on an identifier must not be mistaken for a request.
+      // 普通点击也要记住这一行：用户可能只是点到某一行再双击旁边的符号跳走。
+      const lineElement = typeof event.target?.closest === 'function' ? event.target.closest('.iw-line') : null
+      if (lineElement !== null && typeof store.setCursor === 'function') {
+        store.setCursor(tab.path, Number(lineElement.getAttribute('data-iw-line')) + 1)
+      }
       const gesture = ideGestureOf(event)
       if (gesture === 'plain' || gesture === 'shift') return
       // macOS turns Ctrl+click into a secondary click; the context menu handler

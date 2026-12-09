@@ -188,6 +188,32 @@ function IdeJavaIcon({ kind, size = 16 }) {
   ])
 }
 
+/** Method badge: a ring with `m`, the same construction as the Java badges. */
+function IdeMethodIcon({ size = 16 }) {
+  const tint = '#b48ead'
+  return h('svg', {
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    style: { display: 'block' },
+  }, [
+    h('circle', { key: 'ring', cx: 8, cy: 8, r: 6.1, stroke: tint, strokeWidth: 1.5 }),
+    h('text', {
+      key: 'letter',
+      x: 8,
+      y: 10.55,
+      textAnchor: 'middle',
+      fontSize: 7.7,
+      fontWeight: 600,
+      fill: tint,
+      fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    }, 'm'),
+  ])
+}
+
 /** The corner letter of a file: the first letter of its type. */
 function ideFileLetter(name) {
   const text = typeof name === 'string' ? name : ''

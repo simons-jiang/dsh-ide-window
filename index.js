@@ -17,11 +17,11 @@
  */
 import { spawn } from 'node:child_process'
 import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
 import { delimiter, dirname, join, parse, posix } from 'node:path'
-import { open as openFile } from 'node:fs/promises'
+import { open as openFile, readFile, stat } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
 export const name = 'dsh-ide-window'
@@ -48,6 +48,7 @@ const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
 const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
 const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
 const ROUTE_LSP_DETECT = '/dsh-ide/lsp-detect'
+const ROUTE_SYMBOLS = '/dsh-ide/symbols'
 const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
 
 /**
@@ -1905,6 +1906,139 @@ async function readJavaKind(filePath) {
   }
 }
 
+/** One installed language server's directory, without asking npm (prefixes only). */
+function lspPackageDirectory(packageName = LSP_PACKAGE) {
+  const home = homedir()
+  for (const root of [join(home, '.local', 'lib', 'dsh-lsp'), join(home, '.npm-global')]) {
+    const dir = join(root, 'node_modules', packageName)
+    if (packageVersionAt(dir) !== '') return dir
+  }
+  return ''
+}
+
+/** `npm root -g`, asked once; the PHP guide installs globally, not into our prefix. */
+let globalNpmRootPromise
+function globalNpmRoot() {
+  if (globalNpmRootPromise === undefined) {
+    globalNpmRootPromise = runNpmCommand(platform.packageManagerCommand, ['root', '-g'], 8000)
+      .then((result) => result.output.split('\n').map((line) => line.trim()).find((line) => line.endsWith('node_modules')) ?? '')
+      .catch(() => '')
+  }
+  return globalNpmRootPromise
+}
+
+/** The installed directory of one server, checking our prefix first, then the global root. */
+async function packageDirectoryOf(packageName) {
+  const local = lspPackageDirectory(packageName)
+  if (local !== '') return local
+  const root = await globalNpmRoot()
+  if (root === '') return ''
+  const candidate = join(root, packageName)
+  return packageVersionAt(candidate) === '' ? '' : candidate
+}
+
+/**
+ * Which language server parses a file into a document outline.
+ *
+ * Each server ships the same `src/symbols.mjs` contract, so the host only picks
+ * a package by extension; a language without one keeps `unsupported` and the
+ * Client falls back to its text scan.
+ */
+const SYMBOL_PACKAGES = new Map([
+  ['.java', 'dsh-lsp-java'],
+  ['.php', 'dsh-lsp-php'],
+])
+
+/** `file` → the server package that can outline it, or ''. */
+function symbolPackageOf(file) {
+  const dot = String(file ?? '').lastIndexOf('.')
+  return dot < 0 ? '' : SYMBOL_PACKAGES.get(String(file).slice(dot).toLowerCase()) ?? ''
+}
+
+/**
+ * 已安装的 `dsh-lsp-java` 的目录符号模块，加载一次。
+ *
+ * 0.0.3 之前的版本没有 `src/symbols.mjs`：旧安装一律返回 `null`，调用方退回
+ * 正则判定（功能不消失，只是不够精确）。
+ */
+const symbolsModulePromises = new Map()
+function symbolsModule(packageName) {
+  let pending = symbolsModulePromises.get(packageName)
+  if (pending === undefined) {
+    pending = (async () => {
+      const dir = await packageDirectoryOf(packageName)
+      const file = dir === '' ? '' : join(dir, 'src', 'symbols.mjs')
+      if (file === '' || !existsSync(file)) return null
+      try {
+        return await import(pathToFileURL(file).href)
+      } catch (error) {
+        logEvent('warn', 'symbols', 'cannot load the symbols module', { file, message: String(error?.message ?? error) })
+        return null
+      }
+    })()
+    symbolsModulePromises.set(packageName, pending)
+  }
+  return pending
+}
+
+/** 文件大纲缓存：按「路径 + mtime + 大小」记，避免每次弹层都重解析。 */
+const SYMBOLS_CACHE_LIMIT = 60
+const symbolsCache = new Map()
+
+/**
+ * One Java file's flat outline, parsed by the installed language server.
+ *
+ * The client groups call sites as module → package → class → method, but the
+ * references answer only carries positions: which method encloses a line is a
+ * question the language server can answer from its syntax tree. Doing it there
+ * (instead of with a regex over the text) is exact — nested generics and
+ * wrapped signatures stop being edge cases (user report).
+ *
+ * @returns `{ ok: true, symbols }` or `{ ok: false, reason }`; the client falls
+ *   back to its own text scan when the module is missing (server < 0.0.3).
+ */
+export async function symbolsWorkspace(payload) {
+  const root = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
+  if (root === '') throw new RouteError(400, 'invalid-arguments', 'workspaceRoot is required')
+  let rel
+  try {
+    rel = safeRelativePath(typeof payload?.file === 'string' ? payload.file : '')
+  } catch (error) {
+    throw new RouteError(400, 'symbols-bad-file', 'file must stay inside the workspace', String(error?.message ?? error))
+  }
+  const packageName = symbolPackageOf(rel)
+  if (rel === '' || packageName === '') return { ok: false, reason: 'unsupported' }
+  const module = await symbolsModule(packageName)
+  if (module === null) return { ok: false, reason: 'unavailable' }
+  const absolute = join(root, platform.toNative(rel))
+  let info
+  try {
+    info = await stat(absolute)
+  } catch (error) {
+    return { ok: false, reason: 'missing' }
+  }
+  if (!info.isFile()) return { ok: false, reason: 'missing' }
+  if (info.size > 4_000_000) return { ok: false, reason: 'too-large' }
+  const key = `${absolute}|${info.mtimeMs}|${info.size}`
+  const cached = symbolsCache.get(key)
+  if (cached !== undefined) return { ok: true, symbols: cached }
+  try {
+    const text = await readFile(absolute, 'utf8')
+    await module.prepareSymbols()
+    const symbols = module.flatSymbolsOfSource(text)
+    symbolsCache.set(key, symbols)
+    while (symbolsCache.size > SYMBOLS_CACHE_LIMIT) {
+      const oldest = symbolsCache.keys().next()
+      if (oldest.done === true) break
+      symbolsCache.delete(oldest.value)
+    }
+    return { ok: true, symbols }
+  } catch (error) {
+    logEvent('warn', 'symbols', 'cannot parse file', { file: rel, message: String(error?.message ?? error) })
+    return { ok: false, reason: 'parse-failed' }
+  }
+}
+
 /**
  * Declaration kinds for the Java files the tree is about to paint.
  *
@@ -2153,7 +2287,7 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_PLUGIN_UPDATE) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_SYMBOLS && pathname !== ROUTE_PLUGIN_UPDATE) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
@@ -2203,6 +2337,8 @@ function createHandler(ctx) {
                 ? await lspUpdateCommand(payload)
               : pathname === ROUTE_LSP_DETECT
                 ? detectLanguageServers(payload)
+              : pathname === ROUTE_SYMBOLS
+                ? await symbolsWorkspace(payload)
               : pathname === ROUTE_PLUGIN_UPDATE
                 ? await pluginUpdateCommand(ctx, payload)
             : await query(ctx, payload)
@@ -2324,6 +2460,11 @@ export function apply(ctx) {
     path: ROUTE_LSP_DETECT,
     handler,
   }), 'dsh-ide-window: lsp detect route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_SYMBOLS,
+    handler,
+  }), 'dsh-ide-window: symbols route')
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: ROUTE_PLUGIN_UPDATE,

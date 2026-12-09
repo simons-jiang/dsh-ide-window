@@ -929,15 +929,25 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-usage-group-head:hover { background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .08)); }
 .iw-usage-caret {
   flex: 0 0 auto;
-  width: 10px;
-  color: var(--dsw-alias-label-caption, #8b93a1);
-  font-size: 10px;
+  width: 14px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 13px;
+  line-height: 1;
+}
+/* 文件夹 / 类 / 方法各给一个图标，别只靠文字区分。 */
+.iw-usage-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
 }
 .iw-usage-group-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .iw-usage-group-count {
   flex: 0 0 auto;
@@ -949,7 +959,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-usage-group-package .iw-usage-group-label { color: var(--dsw-alias-label-secondary, #98a0ad); }
 .iw-usage-group-method .iw-usage-group-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .iw-usage-tree-row .iw-usage-text { flex: 1 1 auto; }
 .iw-usage-text {
@@ -957,7 +967,7 @@ html.iw-select-code .iw-code .iw-vision {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, monospace;
-  font-size: 11.5px;
+  font-size: 12.5px;
   opacity: 0.9;
 }
 /* 被查的符号在片段里整词命中：加粗 + 品牌色底，调用点直接跳出来。 */

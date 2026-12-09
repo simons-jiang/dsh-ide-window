@@ -7,6 +7,48 @@
  * with their line numbers, not an approximation.
  */
 
+/** The symbols route: one file's outline, parsed by the installed server. */
+function ideSymbolsUrl() {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  return new URL('dsh-ide/symbols', base).href
+}
+
+/**
+ * Ask the Host for one file's outline (class/method/field ranges).
+ *
+ * The language server answers it from the syntax tree, so "which method
+ * encloses this call site" is exact — a regex over the text mistakes wrapped
+ * signatures and nested generics (user report).
+ *
+ * @returns `{ ok: true, symbols }` or `{ ok: false, reason }`; `unavailable`
+ *   means the installed server is older than 0.0.3 and the caller must fall back.
+ */
+async function ideSymbolsOf(root, file) {
+  let response
+  try {
+    response = await fetch(ideSymbolsUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, file })),
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error
+    return { ok: false, reason: 'network' }
+  }
+  if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+  let body
+  try {
+    body = await response.json()
+  } catch (error) {
+    return { ok: false, reason: 'bad-json' }
+  }
+  const value = body?.value
+  if (value === undefined || value === null) return { ok: false, reason: 'empty' }
+  return value.ok === true ? { ok: true, symbols: Array.isArray(value.symbols) ? value.symbols : [] } : { ok: false, reason: String(value.reason ?? 'unknown') }
+}
+
 /** The grep route, resolved against the page base so proxy prefixes survive. */
 function ideGrepUrl() {
   const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'

@@ -595,6 +595,7 @@
   "usagesGroupImport": "(imports)",
   "usagesGroupPackage": "(package declaration)",
   "usagesGroupFields": "(fields or static block)",
+  "usagesGroupInitializer": "(initializer block)",
   "floatTruncated": "… ({count} characters, truncated)",
   "floatRetryCount": "Attempt {retry} / {max}",
   "floatTurnCount": "Turn {turn}",

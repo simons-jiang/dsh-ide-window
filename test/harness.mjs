@@ -541,45 +541,70 @@ navStore.openAt('Main.java', 1)
 await tick()
 check((navStore.getState().historyForward ?? []).length === 0, 'a fresh jump clears the forward stack')
 
-// The reader's *offset* travels with the history entry: without it, going back
-// after scrolling a file dropped the user at line 1 instead of where they were.
-navStore.openAt('src/App.ts', 1)
+// 历史回退按**行**定位，不按像素：像素偏移会随字号/内容漂移，回退时落在
+// 哪一行不可预期（用户实测：上一步/下一步看不到刚才那个方法）。
+// 从文件树打开、手工滚过的文件没有「跳转行」，就把视口顶端那一行记成锚点。
+navStore.closeTab('src/App.ts')
+navStore.openFile('src/App.ts')
 await tick()
+check((navStore.getState().tabs.find((entry) => entry.path === 'src/App.ts')?.reveal ?? null) === null,
+  'a tree-opened file has no jump line')
 navStore.rememberScroll('src/App.ts', 2400)
 navStore.openAt('Main.java', 10)
 await tick()
-check(navStore.getState().historyBack.at(-1)?.top === 2400, 'the scroll offset is remembered with the position', String(navStore.getState().historyBack.at(-1)?.top))
+const anchor = navStore.getState().historyBack.at(-1)
+check(anchor?.top === 2400, 'the scroll offset is still recorded', String(anchor?.top))
+check(anchor?.line === 121, 'the top visible line becomes the history anchor', String(anchor?.line))
 navStore.goBack()
 await tick()
 const afterScrollBack = navStore.getState()
 check(afterScrollBack.activePath === 'src/App.ts', 'back returns to the scrolled file', String(afterScrollBack.activePath))
-check(afterScrollBack.scroll['src/App.ts'] === 2400, 'back restores the scroll offset', String(afterScrollBack.scroll['src/App.ts']))
-check((afterScrollBack.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal ?? 0) === 0, 'restoring the offset drops the stale reveal line', String(afterScrollBack.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal))
+const restoredTab = afterScrollBack.tabs.find((entry) => entry.path === 'src/App.ts')
+check(restoredTab?.reveal === 121, 'back reveals that exact line, not a pixel offset', String(restoredTab?.reveal))
+check(restoredTab?.revealApplied !== 121, 'the restored line stays unapplied until the view scrolls to it')
 
-// 同一个文件里连续「上一步」：行号一直是 0（只按偏移量恢复），代码视图的定位
-// 效果如果只盯 `reveal` 就不会重新执行，滚动条停在上一处，用户看到的是「中间
-// 几步被吞掉了」。`scrollStamp` 就是让视图重新定位的那张票。
+// 同一个文件里连续「上一步」：每一步都要落到不同的行（以前只恢复偏移，行号
+// 一直是 0，视图看不出区别，用户以为中间几步被吞了）。
 navStore.openAt('src/App.ts', 20)
 await tick()
-navStore.rememberScroll('src/App.ts', 1200)
 navStore.openAt('src/App.ts', 60)
 await tick()
-navStore.rememberScroll('src/App.ts', 4800)
 navStore.openAt('Main.java', 12)
 await tick()
 check(navStore.goBack() === true, '回退到同一文件里的后一处位置')
 await tick()
 const sameFileLater = navStore.getState()
-const laterTab = sameFileLater.tabs.find((entry) => entry.path === 'src/App.ts')
-check(sameFileLater.scroll['src/App.ts'] === 4800, '第一次回退恢复后一处的偏移量', String(sameFileLater.scroll['src/App.ts']))
+check(sameFileLater.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal === 60, '第一次回退落到后一处行号', String(sameFileLater.tabs.find((entry) => entry.path === 'src/App.ts')?.reveal))
 check(navStore.goBack() === true, '再回退到同一文件里的前一处位置')
 await tick()
 const sameFileEarlier = navStore.getState()
 const earlierTab = sameFileEarlier.tabs.find((entry) => entry.path === 'src/App.ts')
 check(sameFileEarlier.activePath === 'src/App.ts', '第二次回退仍在同一文件', String(sameFileEarlier.activePath))
-check(sameFileEarlier.scroll['src/App.ts'] === 1200, '第二次回退恢复前一处偏移量', String(sameFileEarlier.scroll['src/App.ts']))
-check((earlierTab?.reveal ?? 0) === 0 && (laterTab?.reveal ?? 0) === 0, '两次恢复的行号都是 0（偏移量恢复不靠 reveal）')
-check((earlierTab?.scrollStamp ?? 0) > (laterTab?.scrollStamp ?? 0), '每恢复一次位置，标签的 scrollStamp 都会自增（代码视图靠它重新定位）', `${laterTab?.scrollStamp} -> ${earlierTab?.scrollStamp}`)
+check(earlierTab?.reveal === 20, '第二次回退落到前一处行号', String(earlierTab?.reveal))
+check(earlierTab?.reveal !== 60, '两步恢复的是不同的行')
+
+// 回退要回到「用户双击/点击的那一行」，而不是这个标签上一次跳转的落点：
+// 用户在第 50 行双击 `supplierService.page(query)` 跳走时，`reveal` 可能还停在
+// 上一次跳转留下的第 25 行（import），回退就会选中 import 行（用户实测）。
+navStore.openAt('src/App.ts', 25)
+await tick()
+navStore.setCursor('src/App.ts', 50)
+navStore.openAt('Main.java', 3)
+await tick()
+check(navStore.getState().historyBack.at(-1)?.line === 50, '光标所在行优先于旧的跳转行',
+  JSON.stringify(navStore.getState().historyBack.at(-1)))
+navStore.goBack()
+await tick()
+check(navStore.getState().tabs.find((entry) => entry.path === 'src/App.ts')?.reveal === 50,
+  '回退落到用户双击的那一行', String(navStore.getState().tabs.find((entry) => entry.path === 'src/App.ts')?.reveal))
+// 光标属于别的文件时不参与：否则会拿 B 的行号去记 A 的位置。
+navStore.openAt('src/App.ts', 20)
+await tick()
+navStore.setCursor('Main.java', 7)
+navStore.openAt('Main.java', 3)
+await tick()
+check(navStore.getState().historyBack.at(-1)?.line === 20, '别的文件的光标不影响当前文件的锚点',
+  JSON.stringify(navStore.getState().historyBack.at(-1)))
 
 // 同一个位置连续「跳转」只在历史里留一条：双击一个定义就在当前行的符号，不该
 // 多出一步原地不动的回退。
@@ -592,6 +617,94 @@ navStore.openAt('Main.java', 12)
 await tick()
 check((navStore.getState().historyBack ?? []).length === repeatedLength, '重复跳回同一处不再多留一步', `${repeatedLength} -> ${(navStore.getState().historyBack ?? []).length}`)
 
+// 跳到**已经打开的** jar 源码标签也要记一步。以前只有「新开 jar 标签」才记历史，
+// 于是从 Controller 双击进依赖 jar 里的常量、再按后退：历史里没有来源，回不去。
+// （用户实测：SupplierController → UrlVersionConstant.VERSION_V1，后退没反应。）
+const jarEntry = {
+  className: 'com.yibuyun.framework.web.base.UrlVersionConstant',
+  jar: '/m2/framework-sources.jar',
+  text: 'class UrlVersionConstant {\n  String VERSION_V1 = "v1";\n}',
+  line: 2,
+}
+const jarPath = `#jar#${jarEntry.className}`
+navStore.openAt('Main.java', 7)
+await tick()
+navStore.openJarSource(jarEntry)
+await tick()
+check(navStore.getState().activePath === jarPath, '第一次跳进 jar 标签', String(navStore.getState().activePath))
+check(navStore.goBack() === true, '从新开的 jar 标签后退')
+await tick()
+check(navStore.getState().activePath === 'Main.java', '后退回到来源文件', String(navStore.getState().activePath))
+
+// 第二次：标签已经存在，走的是「切到已有标签」分支。从一个**别的**文件跳过去，
+// 来源位置必须真的进历史（不能靠上一条 openAt 顺手留下的记录蒙混过关）。
+navStore.openAt('src/App.ts', 3)
+await tick()
+navStore.openJarSource(jarEntry)
+await tick()
+check(navStore.getState().activePath === jarPath, '第二次跳进已存在的 jar 标签', String(navStore.getState().activePath))
+check((navStore.getState().historyBack ?? []).at(-1)?.path === 'src/App.ts', '跳到已打开的 jar 标签也会记下来源',
+  JSON.stringify((navStore.getState().historyBack ?? []).at(-1)))
+check(navStore.goBack() === true, '从已打开的 jar 标签后退')
+await tick()
+check(navStore.getState().activePath === 'src/App.ts', '后退回到调用它的文件', String(navStore.getState().activePath))
+
+// jar 标签关掉后，指向它的历史条目已经无从恢复：后退要跳过它，而不是为合成路径
+// 新开一个假标签去读不存在的文件。
+navStore.openJarSource(jarEntry)
+await tick()
+navStore.openAt('Main.java', 11)
+await tick()
+navStore.closeTab(jarPath)
+check(navStore.goBack() === true, 'jar 标签关掉后仍能后退')
+await tick()
+check(navStore.getState().activePath === 'src/App.ts', '失效的 jar 条目被跳过，退回上一个真实位置', String(navStore.getState().activePath))
+check(!navStore.getState().tabs.some((entry) => String(entry.path).startsWith('#jar#')), '不会为合成路径新开假标签')
+// 这组用例用的是同一个 store：关掉标签，别让后面的 jar 用例找到这个「旧」标签。
+navStore.closeTab(jarPath)
+
+// 换工作区要清空导航状态：历史/光标/滚动存的都是相对路径，在另一个项目里
+// 指向的是别的文件，跨项目「上一步」会跳错（用户要求）。
+navStore.openAt('Main.java', 5)
+await tick()
+navStore.rememberScroll('Main.java', 400)
+navStore.setCursor('Main.java', 20)
+check((navStore.getState().historyBack ?? []).length > 0, '换工作区前历史里有条目')
+navStore.setRoot('/tmp/another-project')
+await tick()
+const switched = navStore.getState()
+check((switched.historyBack ?? []).length === 0 && (switched.historyForward ?? []).length === 0,
+  '换工作区清空前进/后退历史', `${switched.historyBack?.length}/${switched.historyForward?.length}`)
+check(switched.cursor === null, '换工作区清空光标行', JSON.stringify(switched.cursor))
+check(switched.scroll['Main.java'] === undefined, '换工作区清空按相对路径记的滚动位置', String(switched.scroll['Main.java']))
+check(navStore.goBack() === false, '换工作区后「上一步」不可用')
+navStore.setRoot('/tmp/workspace-only')
+await tick()
+
+// 嵌套泛型的返回类型不能漏掉方法声明：漏了之后调用点会被归到「字段或静态块」，
+// 实际它就在 `selectPage` 里（用户实测：第 47 行明明是方法体）。
+const declarationsOf = new Function(
+  `${grabSource('ideDeclarations', '30-code.js')}\nreturn ideDeclarations`,
+)()
+const nestedLines = [
+  'public class OrderClearingController {',
+  '    private final OrderClearingService orderClearingService;',
+  '',
+  '    @PostMapping("/page")',
+  '    public DataResponse<PageRespVo<OrderClearingRecordResp>> selectPage(',
+  '        @Valid @RequestBody OrderClearingPageQuery query) {',
+  '        return DataResponse.ok(orderClearingService.selectPage(query));',
+  '    }',
+  '}',
+]
+const nestedFound = declarationsOf(nestedLines, 0, 6)
+check(nestedFound.length === 1, 'a nested generic return type still yields one declaration', JSON.stringify(nestedFound))
+check(nestedFound[0]?.name === 'selectPage' && nestedFound[0]?.index === 4,
+  'the declaration is the multi-line selectPage', JSON.stringify(nestedFound[0]))
+check(declarationsOf(['    public PageRespVo<Foo> selectPage('], 0, 1).length === 1,
+  'a single-level generic return type still matches')
+check(declarationsOf(['    public <T> T pick(', '        List<T> rows) {'], 0, 2).length === 0,
+  'a generic method type parameter is not claimed as a declaration (unchanged)')
 
 // An untracked file has no blame rows at all; the column must still say so
 // instead of rendering empty cells.
@@ -4232,8 +4345,11 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   // grabSource 从 `function` 开始截，`async` 前缀要自己补回来。
   const withSnippets = new Function(`
     const ideEnclosingDeclaration = () => undefined
+    const ideSymbolsOf = async () => ({ ok: false, reason: 'unavailable' })
     const ideUsageFileParts = (path) => ({ module: '', package: '', className: String(path).replace(/\\.java$/, '') })
     const ideMethodSignatureOf = () => ''
+    ${grabSource('IDE_ENCLOSING_KINDS', '65-lsp.js')}
+    ${grabSource('ideEnclosingSymbolOf', '65-lsp.js')}
     async ${grabSource('ideLineText', '65-lsp.js')}
     async ${grabSource('ideWithSnippets', '65-lsp.js')}
     return ideWithSnippets
@@ -4247,6 +4363,60 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     JSON.stringify(rows[0]))
 
   // 用法树：IDEA 的「模块 → 包 → 类 → 方法 → 用法」，只分组、不递归。
+  // 归属来自语法树：方法/构造器/初始化块/字段里取范围最小者，比正则可靠。
+  const enclosingOf = new Function(`
+    ${grabSource('IDE_ENCLOSING_KINDS', '65-lsp.js')}
+    ${grabSource('ideEnclosingSymbolOf', '65-lsp.js')}
+    return ideEnclosingSymbolOf
+  `)()
+  const outline = [
+    { name: 'C', kind: 'class', startLine: 0, endLine: 40 },
+    { name: 'CACHE', kind: 'field', startLine: 3, endLine: 3 },
+    { name: 'selectPage(Query)', kind: 'method', startLine: 10, endLine: 14 },
+    { name: 'static {}', kind: 'initializer', startLine: 20, endLine: 22 },
+    { name: 'inner()', kind: 'method', startLine: 30, endLine: 32 },
+  ]
+  check(enclosingOf(outline, 12)?.name === 'selectPage(Query)', '方法体里的行归属该方法', JSON.stringify(enclosingOf(outline, 12)))
+  check(enclosingOf(outline, 3)?.name === 'CACHE', '字段初始化器里的行归属该字段', JSON.stringify(enclosingOf(outline, 3)))
+  check(enclosingOf(outline, 21)?.name === 'static {}', '静态块里的行归属静态块', JSON.stringify(enclosingOf(outline, 21)))
+  check(enclosingOf([{ name: 'helper', kind: 'function', startLine: 5, endLine: 7 }], 6)?.name === 'helper',
+    'PHP 顶层函数也算归属')
+  check(enclosingOf([{ name: 'PAGE_SIZE', kind: 'constant', startLine: 2, endLine: 2 }], 2)?.name === 'PAGE_SIZE',
+    'PHP 常量初始化器也算归属')
+  check(enclosingOf(outline, 7) === undefined, '类本身不算归属（否则会显示类名冒充方法）')
+  check(enclosingOf(outline, 99) === undefined, '范围外的行没有归属')
+  check(enclosingOf(undefined, 1) === undefined, '没有大纲时安全返回')
+
+  // 大纲命中时，方法标签直接用语法树给的签名，不再读文本猜。
+  const withOutline = new Function(`
+    const ideEnclosingDeclaration = () => { throw new Error('不该退回文本扫描') }
+    const ideSymbolsOf = async () => ({ ok: true, symbols: [
+      { name: 'C', kind: 'class', startLine: 0, endLine: 30 },
+      { name: 'selectPage(PageQuery)', kind: 'method', startLine: 12, endLine: 16, selectionLine: 13 },
+    ] })
+    const ideUsageFileParts = () => ({ module: '', package: 'a', className: 'C' })
+    const ideMethodSignatureOf = () => '不该用我'
+    ${grabSource('IDE_ENCLOSING_KINDS', '65-lsp.js')}
+    ${grabSource('ideEnclosingSymbolOf', '65-lsp.js')}
+    async ${grabSource('ideLineText', '65-lsp.js')}
+    async ${grabSource('ideWithSnippets', '65-lsp.js')}
+    return ideWithSnippets
+  `)()
+  const outlineText = Array.from({ length: 20 }, (_, index) => `line ${index + 1}`).join('\n')
+  const outlineRows = await withOutline({
+    getState: () => ({ rootPath: '/ws' }),
+    readText: async () => ({ ok: true, value: outlineText }),
+  }, [{ path: 'C.java', line: 14, uses: 1 }])
+  check(outlineRows[0].method === 'selectPage(PageQuery)' && outlineRows[0].methodLine === 14,
+    '跳转行取语法树的 selectionLine（名字那一行），不是注解行', JSON.stringify({ method: outlineRows[0].method, methodLine: outlineRows[0].methodLine }))
+  // 老服务器没有 selectionLine 时退回范围起始行，不能让点击落空。
+  const legacyRows = await withOutline({
+    getState: () => ({ rootPath: '/ws' }),
+    readText: async () => ({ ok: true, value: outlineText }),
+  }, [{ path: 'C.java', line: 14, uses: 1 }])
+  check(typeof legacyRows[0].methodLine === 'number', '没有 selectionLine 时仍有可用的行号', String(legacyRows[0].methodLine))
+  check(outlineRows[0].methodScope === 'method', '方法归属的 scope 是 method', outlineRows[0].methodScope)
+
   const treeHelpers = new Function([
     sourceFunction('ideUsageFileParts', '65-lsp.js'),
     sourceFunction('ideMethodSignatureOf', '65-lsp.js'),

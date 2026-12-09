@@ -595,6 +595,7 @@
   "usagesGroupImport": "(导入)",
   "usagesGroupPackage": "(包声明)",
   "usagesGroupFields": "(字段或静态块)",
+  "usagesGroupInitializer": "(初始化块)",
   "floatTruncated": "…（共 {count} 字，已截断）",
   "floatRetryCount": "第 {retry} / {max} 次",
   "floatTurnCount": "回合 {turn}",

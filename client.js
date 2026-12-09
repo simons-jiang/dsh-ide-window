@@ -601,6 +601,7 @@ window.__ModuleLoader__.load({
     "usagesGroupImport": "(imports)",
     "usagesGroupPackage": "(package declaration)",
     "usagesGroupFields": "(fields or static block)",
+    "usagesGroupInitializer": "(initializer block)",
     "floatTruncated": "… ({count} characters, truncated)",
     "floatRetryCount": "Attempt {retry} / {max}",
     "floatTurnCount": "Turn {turn}",
@@ -1248,6 +1249,7 @@ window.__ModuleLoader__.load({
     "usagesGroupImport": "(导入)",
     "usagesGroupPackage": "(包声明)",
     "usagesGroupFields": "(字段或静态块)",
+    "usagesGroupInitializer": "(初始化块)",
     "floatTruncated": "…（共 {count} 字，已截断）",
     "floatRetryCount": "第 {retry} / {max} 次",
     "floatTurnCount": "回合 {turn}",
@@ -2244,15 +2246,25 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-usage-group-head:hover { background: var(--dsw-alias-bg-layer-2, rgba(127, 127, 127, .08)); }
 .iw-usage-caret {
   flex: 0 0 auto;
-  width: 10px;
-  color: var(--dsw-alias-label-caption, #8b93a1);
-  font-size: 10px;
+  width: 14px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 13px;
+  line-height: 1;
+}
+/* 文件夹 / 类 / 方法各给一个图标，别只靠文字区分。 */
+.iw-usage-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
 }
 .iw-usage-group-label {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .iw-usage-group-count {
   flex: 0 0 auto;
@@ -2264,7 +2276,7 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-usage-group-package .iw-usage-group-label { color: var(--dsw-alias-label-secondary, #98a0ad); }
 .iw-usage-group-method .iw-usage-group-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .iw-usage-tree-row .iw-usage-text { flex: 1 1 auto; }
 .iw-usage-text {
@@ -2272,7 +2284,7 @@ html.iw-select-code .iw-code .iw-vision {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: ui-monospace, monospace;
-  font-size: 11.5px;
+  font-size: 12.5px;
   opacity: 0.9;
 }
 /* 被查的符号在片段里整词命中：加粗 + 品牌色底，调用点直接跳出来。 */
@@ -5142,6 +5154,32 @@ function IdeJavaIcon({ kind, size = 16 }) {
   ])
 }
 
+/** Method badge: a ring with `m`, the same construction as the Java badges. */
+function IdeMethodIcon({ size = 16 }) {
+  const tint = '#b48ead'
+  return h('svg', {
+    width: size,
+    height: size,
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    style: { display: 'block' },
+  }, [
+    h('circle', { key: 'ring', cx: 8, cy: 8, r: 6.1, stroke: tint, strokeWidth: 1.5 }),
+    h('text', {
+      key: 'letter',
+      x: 8,
+      y: 10.55,
+      textAnchor: 'middle',
+      fontSize: 7.7,
+      fontWeight: 600,
+      fill: tint,
+      fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    }, 'm'),
+  ])
+}
+
 /** The corner letter of a file: the first letter of its type. */
 function ideFileLetter(name) {
   const text = typeof name === 'string' ? name : ''
@@ -7012,6 +7050,14 @@ function ideCreateStore(refs) {
     // keyboard shortcut for 「复制引用回对话」 has no pointer to read it from, so
     // the click leaves it here instead of keeping it inside the context menu.
     lastSymbol: null,
+    /**
+     * 用户此刻「所在」的行（点击/双击落在哪一行）。
+     *
+     * 历史回退要用它，而不是标签上一次跳转的 `reveal`：用户可能从第 50 行
+     * 双击跳走，而 `reveal` 还停在上一次跳转落下的第 25 行，回退就会选错行
+     * （用户实测）。
+     */
+    cursor: null,
     codeSymbolMenu: null,
     /** The file-tree context menu, or null: `{ path, isDir, x, y }`. */
     treeMenu: null,
@@ -7630,7 +7676,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : clearedNavigation()) })
     restart({ restore: true })
   }
 
@@ -7638,8 +7684,19 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot })
+    patch({ rootPath: nextRoot, ...clearedNavigation() })
     restart({ restore: true })
+  }
+
+  /**
+   * 换工作区时要清掉的「按路径记」的状态。
+   *
+   * 历史条目、光标、滚动位置存的都是**相对路径**：同一个 `src/main/java/...`
+   * 在另一个项目里是另一个文件，留着就会「上一步」跳到新项目里的同名文件，
+   * 甚至跳出工作区（用户要求换工作区时清空历史）。
+   */
+  function clearedNavigation() {
+    return { historyBack: [], historyForward: [], cursor: null, scroll: {}, lastSymbol: null }
   }
 
   /** Expand or collapse one directory; expansion subscribes it to changes. */
@@ -7771,6 +7828,10 @@ function ideCreateStore(refs) {
       }]
       patch({ tabs, activePath: path })
     } else {
+      // 跳到已经打开的 jar 标签同样是一次导航。以前只在新开标签时记历史，
+      // 于是「从 Controller 双击进 jar 里的常量」之后按后退：历史里根本没有
+      // 来源这一条，只能停在原地或跳到更早的条目（用户实测反馈）。
+      recordHistory()
       patch({ activePath: path })
       if (line !== null) putTab(path, { reveal: line, revealApplied: undefined })
     }
@@ -7920,6 +7981,10 @@ function ideCreateStore(refs) {
    * Open a file at one line, expanding the directories above it so the tree
    * reveals the file too.
    *
+   * 历史回退也走这里，并且**按行定位**：像素偏移会随字号、行高、内容变化而
+   * 漂移，回退时到底落在哪一行不可预期（用户实测：上一步/下一步看不到刚才
+   * 那个方法）。行号由 `reveal` 驱动，代码视图会把这一行滚到视口里并高亮。
+   *
    * @param path - absolute or workspace-relative path.
    * @param line - 1-based line to scroll to and highlight.
    * @returns `true` when the path is inside the workspace and was opened.
@@ -7928,24 +7993,6 @@ function ideCreateStore(refs) {
     const relative = ideRelativeTo(state.rootPath, path)
     if (relative === null || relative === '') return false
     if (options.record !== false) recordHistory()
-    // Going back to a place the user had scrolled to: seed the offset first, so
-    // the code view mounts straight there instead of at the top of the file.
-    //
-    // `scrollStamp` 是给代码视图的「这是一次新的位置恢复」信号：同一个文件里
-    // 连续回退时行号一直是 0（只按偏移量恢复），`reveal`/`revealApplied` 都不
-    // 变，视图的定位效果不会重新执行，滚动条停在原地——看上去就像中间那几步
-    // 被吞掉了。票号每次自增，效果依赖它才能真的滚过去。
-    if (typeof options.top === 'number' && options.top > 0) {
-      patch({
-        scroll: { ...state.scroll, [relative]: Math.round(options.top) },
-        tabs: state.tabs.map((tab) => (tab.path === relative
-          ? { ...tab, reveal: 0, revealApplied: 0, scrollStamp: (tab.scrollStamp ?? 0) + 1 }
-          : tab)),
-      })
-      openFile(relative, { line: 0 })
-      void Promise.resolve().then(() => revealInTree(relative))
-      return true
-    }
     // The tab is what the user is waiting for. Revealing the file in the tree
     // costs a remote listing and a change subscription per ancestor level, so it
     // runs after the tab is up instead of gating the jump.
@@ -7966,6 +8013,9 @@ function ideCreateStore(refs) {
   function revealJarTab(path, line) {
     const tab = state.tabs.find((entry) => entry.path === path)
     if (tab === undefined) return false
+    // 同一个 jar 标签里换行也是导航（访问器落到字段）：和 openAt 一样记一步，
+    // 否则「后退」会漏掉这次移动。
+    recordHistory()
     patch({ activePath: path })
     if (Number.isFinite(line) && line > 0) putTab(path, { reveal: Math.floor(line), revealApplied: undefined })
     return true
@@ -8101,6 +8151,21 @@ function ideCreateStore(refs) {
     patch({ lastSymbol: next })
   }
 
+  /**
+   * Remember which line the reader is on (a click or a gesture on that line).
+   *
+   * 历史回退优先用它：`reveal` 可能停留在上一次跳转的落点，和用户真正在看
+   * 的行差了几十行。
+   */
+  function setCursor(path, line) {
+    if (typeof path !== 'string' || path === '') return
+    const value = Number(line)
+    if (!Number.isFinite(value) || value <= 0) return
+    const current = state.cursor
+    if (current !== null && current !== undefined && current.path === path && current.line === Math.round(value)) return
+    patch({ cursor: { path, line: Math.round(value) } })
+  }
+
   /** Open or close the context menu of one symbol in the source. */
   function setCodeSymbolMenu(menu) {
     patchMenu('codeSymbolMenu', menu)
@@ -8233,11 +8298,33 @@ function ideCreateStore(refs) {
     const tab = state.tabs.find((entry) => entry.path === state.activePath)
     if (tab === undefined) return undefined
     const top = state.scroll[tab.path]
+    // 记「行」而不是像素。优先级：用户点过的那一行（真正的「我刚才在这」）>
+    // 本次跳转的落点 > 视口顶端那一行（从文件树打开、手工滚过的文件）。
+    //
+    // 只认跳转落点会出错：用户在第 50 行双击跳走时，`reveal` 可能还是上一次
+    // 跳转留下的第 25 行，回退就会选中 import 行（用户实测）。
+    const cursor = state.cursor
+    const line = cursor !== null && cursor !== undefined && cursor.path === tab.path && cursor.line > 0
+      ? cursor.line
+      : (typeof tab.reveal === 'number' && tab.reveal > 0
+        ? tab.reveal
+        : (typeof top === 'number' && top > 0 ? ideLineAtOffset(top) : 1))
     return {
       path: tab.path,
-      line: typeof tab.reveal === 'number' && tab.reveal > 0 ? tab.reveal : 1,
+      line,
       top: typeof top === 'number' && top > 0 ? top : 0,
     }
+  }
+
+  /**
+   * 像素偏移 → 1 基行号。
+   *
+   * 代码区的行高就是「字号 × 行高倍数」，和 `40-panel` 写进 `--iw-code-line-height`
+   * 的是同一个函数，所以这里换算出来的行号和视口里看到的一致。
+   */
+  function ideLineAtOffset(top) {
+    const height = ideCodeLineHeightPx(state.codeFontSize, state.codeLineHeight)
+    return Math.max(1, Math.floor(top / height) + 1)
   }
 
   /** Push the current position before a navigation step. */
@@ -8256,12 +8343,28 @@ function ideCreateStore(refs) {
     patch({ historyBack: trimmed, historyForward: [] })
   }
 
+  /**
+   * Whether a history entry can still be replayed.
+   *
+   * jar 源码标签是合成路径（`#jar#<全限定名>`）：原文只在标签里，标签一关就
+   * 没有东西可恢复。为它走一遍 openAt 会新建一个 `#jar#…` 的假标签，再去读一个
+   * 不存在的文件——所以这类失效条目直接跳过，退回上一个真实位置。
+   */
+  function historyEntryRestorable(entry) {
+    const path = typeof entry?.path === 'string' ? entry.path : ''
+    if (!path.startsWith('#jar#')) return true
+    return state.tabs.some((tab) => tab.path === path)
+  }
+
   /** Move through the history; `direction` is -1 for back, +1 for forward. */
   function stepHistory(direction) {
     const from = direction < 0 ? state.historyBack : state.historyForward
     if (from.length === 0) return false
-    const target = from[from.length - 1]
-    const rest = from.slice(0, -1)
+    let index = from.length - 1
+    while (index >= 0 && !historyEntryRestorable(from[index])) index -= 1
+    if (index < 0) return false
+    const target = from[index]
+    const rest = from.slice(0, index)
     const current = currentPosition()
     const opposite = direction < 0 ? state.historyForward : state.historyBack
     const nextOpposite = current === undefined ? opposite : [...opposite, current].slice(-IDE_HISTORY_LIMIT)
@@ -8270,7 +8373,7 @@ function ideCreateStore(refs) {
       historyForward: direction < 0 ? nextOpposite : rest,
     })
     // Replaying a history entry is not itself a navigation step.
-    openAt(target.path, target.line, { record: false, top: target.top })
+    openAt(target.path, target.line, { record: false })
     return true
   }
 
@@ -8513,6 +8616,7 @@ function ideCreateStore(refs) {
     setCodeMenu,
     setCodeSymbolMenu,
     setLastSymbol,
+    setCursor,
     toggleAnnotate,
     closeOtherTabs,
     closeAllTabs,
@@ -9914,6 +10018,13 @@ function IdeUsageTreeRow({ row, depth, onPick, needle }) {
 function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) {
   if (node.kind === 'usage') return h(IdeUsageTreeRow, { row: node, depth, onPick, needle })
   const open = !collapsed.has(node.key)
+  // 一眼分清「文件夹 / 类 / 方法」：文件名那一列已经说明了模块和包，但纯文字
+  // 读起来要一行行看路径（用户反馈）。图标沿用文件树的同一套字形。
+  const icon = node.kind === 'module' || node.kind === 'package'
+    ? h(IdeFolderIcon, { open, size: 15 })
+    : node.kind === 'class'
+      ? h(IdeEntryIcon, { name: node.path ?? node.label, kind: 'class', size: 16 })
+      : h(IdeMethodIcon, { size: 15 })
   return h('div', { className: `iw-usage-group iw-usage-group-${node.kind}` }, [
     h('button', {
       key: 'head',
@@ -9924,6 +10035,7 @@ function IdeUsageTreeNode({ node, depth, onPick, collapsed, onToggle, needle }) 
       title: node.path ?? '',
     }, [
       h('span', { key: 'c', className: 'iw-usage-caret' }, open ? '▾' : '▸'),
+      h('span', { key: 'i', className: 'iw-usage-icon' }, icon),
       h('span', { key: 'l', className: 'iw-usage-group-label' }, node.label),
       h('span', { key: 'n', className: 'iw-usage-group-count' }, `(${node.count})`),
     ]),
@@ -10140,7 +10252,26 @@ function ideDeclarations(lines, from, to) {
     const text = lines[index]
     const trimmed = text.trimStart()
     if (trimmed === '' || trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*') || trimmed.startsWith('@')) continue
-    const match = methodShape.exec(text)
+    // 嵌套泛型（`DataResponse<PageRespVo<X>>`）会让「类型 + 名字」的形状匹配
+    // 不到声明，调用点就被归到「字段或静态块」（用户实测）。先把尖括号里的
+    // 内容抹成空格——长度不变，match 的下标仍然对得上原行；只保留最外层
+    // 那一对尖括号，否则 `>>` 会剩下一个多余的 `>`。
+    let shape = ''
+    let angle = 0
+    for (const char of text) {
+      if (char === '<') {
+        shape += angle === 0 ? char : ' '
+        angle += 1
+        continue
+      }
+      if (char === '>') {
+        shape += angle === 1 ? char : ' '
+        angle = Math.max(0, angle - 1)
+        continue
+      }
+      shape += angle > 0 ? ' ' : char
+    }
+    const match = methodShape.exec(shape)
     if (match === null) continue
     const name = match[1]
     found.push({
@@ -11218,9 +11349,13 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   const runGestureAction = (action, hit, event) => {
     // 「复制引用回对话」 as a keyboard shortcut has no pointer: remember which
     // symbol the last navigation act was about.
+    const line = (Number(hit.position?.line) || 0) + 1
     if (typeof store.setLastSymbol === 'function') {
-      store.setLastSymbol({ path: tab.path, symbol: hit.name, line: (Number(hit.position?.line) || 0) + 1 })
+      store.setLastSymbol({ path: tab.path, symbol: hit.name, line })
     }
+    // 把「用户此刻这一行」记下来再跳走：回退时要回到这一行，而不是该标签
+    // 上一次跳转的落点（用户实测：第 50 行双击，回退选中了第 25 行）。
+    if (typeof store.setCursor === 'function') store.setCursor(tab.path, line)
     if (action === 'definition') void jumpToDefinition(hit.name, hit.position, event)
     else if (action === 'usages') void showUsages(hit.name, hit.position, event)
     else if (action === 'chain') void showChain(hit.name, hit.position, event)
@@ -11358,11 +11493,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   // to put the reader back where they were. Only a *new* jump line overrides the
   // remembered offset — otherwise returning to a tab would always jump to the top.
   const reveal = tab.reveal
-  // 同一个文件里连续「上一步」只换偏移量、不换行号（`reveal` 一直是 0），
-  // 光看 `reveal`/`revealApplied` 这个效果不会重新执行，滚动条就停在上一处，
-  // 于是历史里连续的几步看起来被吞掉了。`scrollStamp` 是 store 每次恢复位置
-  // 时自增的票号，把它放进依赖里，恢复才真的会滚过去。
-  const scrollStamp = tab.scrollStamp ?? 0
   useEffect(() => {
     // Read the ref rather than the state: the ref is attached during commit,
     // so the first paint already lands on the remembered line.
@@ -11375,7 +11505,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, scrollStamp, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.
@@ -11468,6 +11598,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       // A plain click deliberately does nothing unless the user assigns it one.
       // Selecting and copying source is a more frequent gesture than navigating,
       // and a drag that ends on an identifier must not be mistaken for a request.
+      // 普通点击也要记住这一行：用户可能只是点到某一行再双击旁边的符号跳走。
+      const lineElement = typeof event.target?.closest === 'function' ? event.target.closest('.iw-line') : null
+      if (lineElement !== null && typeof store.setCursor === 'function') {
+        store.setCursor(tab.path, Number(lineElement.getAttribute('data-iw-line')) + 1)
+      }
       const gesture = ideGestureOf(event)
       if (gesture === 'plain' || gesture === 'shift') return
       // macOS turns Ctrl+click into a secondary click; the context menu handler
@@ -15174,17 +15309,59 @@ function ideGroupUsageRows(rows, tr) {
 function ideUsageScopeKey(scope) {
   if (scope === 'import') return 'usagesGroupImport'
   if (scope === 'package') return 'usagesGroupPackage'
+  if (scope === 'initializer') return 'usagesGroupInitializer'
   if (scope === 'fields') return 'usagesGroupFields'
   return 'usagesGroupFields'
 }
 
+/** 能算「归属」的符号种类：方法、构造器、初始化块、字段/常量（PHP 还有顶层函数）。 */
+const IDE_ENCLOSING_KINDS = new Set(['method', 'constructor', 'initializer', 'field', 'function', 'constant'])
+
+/**
+ * 包含该行、范围最小的符号（行是 0 基）。
+ *
+ * 语法树给出的是嵌套范围，取最内层就是「这一行属于谁」——不需要再猜。
+ *
+ * @param symbols - `flatSymbolsOfSource` 的输出（宿主 `/dsh-ide/symbols`）。
+ * @param line - 0 基行号。
+ * @returns 命中的符号，或 undefined（顶层、导入、包声明）。
+ */
+function ideEnclosingSymbolOf(symbols, line) {
+  let best
+  for (const symbol of Array.isArray(symbols) ? symbols : []) {
+    if (symbol === null || typeof symbol !== 'object') continue
+    if (!IDE_ENCLOSING_KINDS.has(symbol.kind)) continue
+    if (typeof symbol.startLine !== 'number' || typeof symbol.endLine !== 'number') continue
+    if (line < symbol.startLine || line > symbol.endLine) continue
+    if (best === undefined || (symbol.endLine - symbol.startLine) < (best.endLine - best.startLine)) best = symbol
+  }
+  return best
+}
+
 async function ideWithSnippets(store, locations) {
   const cache = new Map()
+  // 每个文件只问一次大纲；同一文件里的多处调用共用这次解析。
+  const outlines = new Map()
+  const outlineOf = (path) => {
+    // 只问有符号解析器的语言；其余保持 null，走文本兜底。
+    if (typeof path !== 'string' || !/\.(java|php)$/i.test(path)) return Promise.resolve(null)
+    let pending = outlines.get(path)
+    if (pending === undefined) {
+      pending = ideSymbolsOf(store.getState().rootPath, path)
+        .then((answer) => (answer.ok === true ? answer.symbols : null))
+        .catch(() => null)
+      outlines.set(path, pending)
+    }
+    return pending
+  }
   const rows = []
   for (const location of locations) {
     const snippet = await ideLineText(store, location.path, location.line, cache)
     const lines = cache.get(location.path) ?? []
-    const declaration = ideEnclosingDeclaration(lines, location.line)
+    // 归属优先问语法树（精确）；服务器太旧（< 0.0.3）或不是 Java 时才退回文本扫描。
+    const outline = await outlineOf(location.path)
+    const symbol = outline === null ? undefined : ideEnclosingSymbolOf(outline, location.line - 1)
+    const declaration = symbol === undefined ? ideEnclosingDeclaration(lines, location.line) : undefined
     const parts = ideUsageFileParts(location.path)
     const text = String(lines[location.line - 1] ?? '').trim()
     // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，同样单列一行。
@@ -15193,7 +15370,18 @@ async function ideWithSnippets(store, locations) {
     // `methodScope` 是归属的稳定标记（'method' / 'import' / 'package' / 'fields'），
     // 界面文案由它翻出来；`method` 只放真实签名，没签名的行留空。
     let methodScope = 'method'
-    if (declaration !== undefined) {
+    if (symbol !== undefined) {
+      // 范围含注解，跳转要落在名字那一行（语法树给的 selectionLine）。
+      methodLine = typeof symbol.selectionLine === 'number' ? symbol.selectionLine + 1 : symbol.startLine + 1
+      if (symbol.kind === 'field' || symbol.kind === 'constant') {
+        // 字段/常量初始化器里的调用：归属就是它本身，直接显示名字。
+        method = symbol.name
+      } else if (symbol.kind === 'initializer') {
+        methodScope = 'initializer'
+      } else {
+        method = typeof symbol.detail === 'string' && symbol.detail !== '' ? symbol.detail : symbol.name
+      }
+    } else if (declaration !== undefined) {
       method = ideMethodSignatureOf(lines, declaration.index, declaration.name)
       methodLine = declaration.index + 1
     } else if (text.startsWith('import ')) {
@@ -16764,6 +16952,48 @@ function IdeChainPopup({ popup, tr, onPick, onClose }) {
  * rows. That keeps "search everything" honest: the text tab shows real matches
  * with their line numbers, not an approximation.
  */
+
+/** The symbols route: one file's outline, parsed by the installed server. */
+function ideSymbolsUrl() {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  return new URL('dsh-ide/symbols', base).href
+}
+
+/**
+ * Ask the Host for one file's outline (class/method/field ranges).
+ *
+ * The language server answers it from the syntax tree, so "which method
+ * encloses this call site" is exact — a regex over the text mistakes wrapped
+ * signatures and nested generics (user report).
+ *
+ * @returns `{ ok: true, symbols }` or `{ ok: false, reason }`; `unavailable`
+ *   means the installed server is older than 0.0.3 and the caller must fall back.
+ */
+async function ideSymbolsOf(root, file) {
+  let response
+  try {
+    response = await fetch(ideSymbolsUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, file })),
+    })
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error
+    return { ok: false, reason: 'network' }
+  }
+  if (!response.ok) return { ok: false, reason: `http-${response.status}` }
+  let body
+  try {
+    body = await response.json()
+  } catch (error) {
+    return { ok: false, reason: 'bad-json' }
+  }
+  const value = body?.value
+  if (value === undefined || value === null) return { ok: false, reason: 'empty' }
+  return value.ok === true ? { ok: true, symbols: Array.isArray(value.symbols) ? value.symbols : [] } : { ok: false, reason: String(value.reason ?? 'unknown') }
+}
 
 /** The grep route, resolved against the page base so proxy prefixes survive. */
 function ideGrepUrl() {

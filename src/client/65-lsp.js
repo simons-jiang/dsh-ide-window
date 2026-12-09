@@ -603,17 +603,59 @@ function ideGroupUsageRows(rows, tr) {
 function ideUsageScopeKey(scope) {
   if (scope === 'import') return 'usagesGroupImport'
   if (scope === 'package') return 'usagesGroupPackage'
+  if (scope === 'initializer') return 'usagesGroupInitializer'
   if (scope === 'fields') return 'usagesGroupFields'
   return 'usagesGroupFields'
 }
 
+/** 能算「归属」的符号种类：方法、构造器、初始化块、字段/常量（PHP 还有顶层函数）。 */
+const IDE_ENCLOSING_KINDS = new Set(['method', 'constructor', 'initializer', 'field', 'function', 'constant'])
+
+/**
+ * 包含该行、范围最小的符号（行是 0 基）。
+ *
+ * 语法树给出的是嵌套范围，取最内层就是「这一行属于谁」——不需要再猜。
+ *
+ * @param symbols - `flatSymbolsOfSource` 的输出（宿主 `/dsh-ide/symbols`）。
+ * @param line - 0 基行号。
+ * @returns 命中的符号，或 undefined（顶层、导入、包声明）。
+ */
+function ideEnclosingSymbolOf(symbols, line) {
+  let best
+  for (const symbol of Array.isArray(symbols) ? symbols : []) {
+    if (symbol === null || typeof symbol !== 'object') continue
+    if (!IDE_ENCLOSING_KINDS.has(symbol.kind)) continue
+    if (typeof symbol.startLine !== 'number' || typeof symbol.endLine !== 'number') continue
+    if (line < symbol.startLine || line > symbol.endLine) continue
+    if (best === undefined || (symbol.endLine - symbol.startLine) < (best.endLine - best.startLine)) best = symbol
+  }
+  return best
+}
+
 async function ideWithSnippets(store, locations) {
   const cache = new Map()
+  // 每个文件只问一次大纲；同一文件里的多处调用共用这次解析。
+  const outlines = new Map()
+  const outlineOf = (path) => {
+    // 只问有符号解析器的语言；其余保持 null，走文本兜底。
+    if (typeof path !== 'string' || !/\.(java|php)$/i.test(path)) return Promise.resolve(null)
+    let pending = outlines.get(path)
+    if (pending === undefined) {
+      pending = ideSymbolsOf(store.getState().rootPath, path)
+        .then((answer) => (answer.ok === true ? answer.symbols : null))
+        .catch(() => null)
+      outlines.set(path, pending)
+    }
+    return pending
+  }
   const rows = []
   for (const location of locations) {
     const snippet = await ideLineText(store, location.path, location.line, cache)
     const lines = cache.get(location.path) ?? []
-    const declaration = ideEnclosingDeclaration(lines, location.line)
+    // 归属优先问语法树（精确）；服务器太旧（< 0.0.3）或不是 Java 时才退回文本扫描。
+    const outline = await outlineOf(location.path)
+    const symbol = outline === null ? undefined : ideEnclosingSymbolOf(outline, location.line - 1)
+    const declaration = symbol === undefined ? ideEnclosingDeclaration(lines, location.line) : undefined
     const parts = ideUsageFileParts(location.path)
     const text = String(lines[location.line - 1] ?? '').trim()
     // 不在任何方法里的用法（import / 包声明 / 字段）也要有归属，同样单列一行。
@@ -622,7 +664,18 @@ async function ideWithSnippets(store, locations) {
     // `methodScope` 是归属的稳定标记（'method' / 'import' / 'package' / 'fields'），
     // 界面文案由它翻出来；`method` 只放真实签名，没签名的行留空。
     let methodScope = 'method'
-    if (declaration !== undefined) {
+    if (symbol !== undefined) {
+      // 范围含注解，跳转要落在名字那一行（语法树给的 selectionLine）。
+      methodLine = typeof symbol.selectionLine === 'number' ? symbol.selectionLine + 1 : symbol.startLine + 1
+      if (symbol.kind === 'field' || symbol.kind === 'constant') {
+        // 字段/常量初始化器里的调用：归属就是它本身，直接显示名字。
+        method = symbol.name
+      } else if (symbol.kind === 'initializer') {
+        methodScope = 'initializer'
+      } else {
+        method = typeof symbol.detail === 'string' && symbol.detail !== '' ? symbol.detail : symbol.name
+      }
+    } else if (declaration !== undefined) {
       method = ideMethodSignatureOf(lines, declaration.index, declaration.name)
       methodLine = declaration.index + 1
     } else if (text.startsWith('import ')) {

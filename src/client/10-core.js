@@ -1134,6 +1134,14 @@ function ideCreateStore(refs) {
     // keyboard shortcut for 「复制引用回对话」 has no pointer to read it from, so
     // the click leaves it here instead of keeping it inside the context menu.
     lastSymbol: null,
+    /**
+     * 用户此刻「所在」的行（点击/双击落在哪一行）。
+     *
+     * 历史回退要用它，而不是标签上一次跳转的 `reveal`：用户可能从第 50 行
+     * 双击跳走，而 `reveal` 还停在上一次跳转落下的第 25 行，回退就会选错行
+     * （用户实测）。
+     */
+    cursor: null,
     codeSymbolMenu: null,
     /** The file-tree context menu, or null: `{ path, isDir, x, y }`. */
     treeMenu: null,
@@ -1752,7 +1760,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : clearedNavigation()) })
     restart({ restore: true })
   }
 
@@ -1760,8 +1768,19 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot })
+    patch({ rootPath: nextRoot, ...clearedNavigation() })
     restart({ restore: true })
+  }
+
+  /**
+   * 换工作区时要清掉的「按路径记」的状态。
+   *
+   * 历史条目、光标、滚动位置存的都是**相对路径**：同一个 `src/main/java/...`
+   * 在另一个项目里是另一个文件，留着就会「上一步」跳到新项目里的同名文件，
+   * 甚至跳出工作区（用户要求换工作区时清空历史）。
+   */
+  function clearedNavigation() {
+    return { historyBack: [], historyForward: [], cursor: null, scroll: {}, lastSymbol: null }
   }
 
   /** Expand or collapse one directory; expansion subscribes it to changes. */
@@ -1893,6 +1912,10 @@ function ideCreateStore(refs) {
       }]
       patch({ tabs, activePath: path })
     } else {
+      // 跳到已经打开的 jar 标签同样是一次导航。以前只在新开标签时记历史，
+      // 于是「从 Controller 双击进 jar 里的常量」之后按后退：历史里根本没有
+      // 来源这一条，只能停在原地或跳到更早的条目（用户实测反馈）。
+      recordHistory()
       patch({ activePath: path })
       if (line !== null) putTab(path, { reveal: line, revealApplied: undefined })
     }
@@ -2042,6 +2065,10 @@ function ideCreateStore(refs) {
    * Open a file at one line, expanding the directories above it so the tree
    * reveals the file too.
    *
+   * 历史回退也走这里，并且**按行定位**：像素偏移会随字号、行高、内容变化而
+   * 漂移，回退时到底落在哪一行不可预期（用户实测：上一步/下一步看不到刚才
+   * 那个方法）。行号由 `reveal` 驱动，代码视图会把这一行滚到视口里并高亮。
+   *
    * @param path - absolute or workspace-relative path.
    * @param line - 1-based line to scroll to and highlight.
    * @returns `true` when the path is inside the workspace and was opened.
@@ -2050,24 +2077,6 @@ function ideCreateStore(refs) {
     const relative = ideRelativeTo(state.rootPath, path)
     if (relative === null || relative === '') return false
     if (options.record !== false) recordHistory()
-    // Going back to a place the user had scrolled to: seed the offset first, so
-    // the code view mounts straight there instead of at the top of the file.
-    //
-    // `scrollStamp` 是给代码视图的「这是一次新的位置恢复」信号：同一个文件里
-    // 连续回退时行号一直是 0（只按偏移量恢复），`reveal`/`revealApplied` 都不
-    // 变，视图的定位效果不会重新执行，滚动条停在原地——看上去就像中间那几步
-    // 被吞掉了。票号每次自增，效果依赖它才能真的滚过去。
-    if (typeof options.top === 'number' && options.top > 0) {
-      patch({
-        scroll: { ...state.scroll, [relative]: Math.round(options.top) },
-        tabs: state.tabs.map((tab) => (tab.path === relative
-          ? { ...tab, reveal: 0, revealApplied: 0, scrollStamp: (tab.scrollStamp ?? 0) + 1 }
-          : tab)),
-      })
-      openFile(relative, { line: 0 })
-      void Promise.resolve().then(() => revealInTree(relative))
-      return true
-    }
     // The tab is what the user is waiting for. Revealing the file in the tree
     // costs a remote listing and a change subscription per ancestor level, so it
     // runs after the tab is up instead of gating the jump.
@@ -2088,6 +2097,9 @@ function ideCreateStore(refs) {
   function revealJarTab(path, line) {
     const tab = state.tabs.find((entry) => entry.path === path)
     if (tab === undefined) return false
+    // 同一个 jar 标签里换行也是导航（访问器落到字段）：和 openAt 一样记一步，
+    // 否则「后退」会漏掉这次移动。
+    recordHistory()
     patch({ activePath: path })
     if (Number.isFinite(line) && line > 0) putTab(path, { reveal: Math.floor(line), revealApplied: undefined })
     return true
@@ -2223,6 +2235,21 @@ function ideCreateStore(refs) {
     patch({ lastSymbol: next })
   }
 
+  /**
+   * Remember which line the reader is on (a click or a gesture on that line).
+   *
+   * 历史回退优先用它：`reveal` 可能停留在上一次跳转的落点，和用户真正在看
+   * 的行差了几十行。
+   */
+  function setCursor(path, line) {
+    if (typeof path !== 'string' || path === '') return
+    const value = Number(line)
+    if (!Number.isFinite(value) || value <= 0) return
+    const current = state.cursor
+    if (current !== null && current !== undefined && current.path === path && current.line === Math.round(value)) return
+    patch({ cursor: { path, line: Math.round(value) } })
+  }
+
   /** Open or close the context menu of one symbol in the source. */
   function setCodeSymbolMenu(menu) {
     patchMenu('codeSymbolMenu', menu)
@@ -2355,11 +2382,33 @@ function ideCreateStore(refs) {
     const tab = state.tabs.find((entry) => entry.path === state.activePath)
     if (tab === undefined) return undefined
     const top = state.scroll[tab.path]
+    // 记「行」而不是像素。优先级：用户点过的那一行（真正的「我刚才在这」）>
+    // 本次跳转的落点 > 视口顶端那一行（从文件树打开、手工滚过的文件）。
+    //
+    // 只认跳转落点会出错：用户在第 50 行双击跳走时，`reveal` 可能还是上一次
+    // 跳转留下的第 25 行，回退就会选中 import 行（用户实测）。
+    const cursor = state.cursor
+    const line = cursor !== null && cursor !== undefined && cursor.path === tab.path && cursor.line > 0
+      ? cursor.line
+      : (typeof tab.reveal === 'number' && tab.reveal > 0
+        ? tab.reveal
+        : (typeof top === 'number' && top > 0 ? ideLineAtOffset(top) : 1))
     return {
       path: tab.path,
-      line: typeof tab.reveal === 'number' && tab.reveal > 0 ? tab.reveal : 1,
+      line,
       top: typeof top === 'number' && top > 0 ? top : 0,
     }
+  }
+
+  /**
+   * 像素偏移 → 1 基行号。
+   *
+   * 代码区的行高就是「字号 × 行高倍数」，和 `40-panel` 写进 `--iw-code-line-height`
+   * 的是同一个函数，所以这里换算出来的行号和视口里看到的一致。
+   */
+  function ideLineAtOffset(top) {
+    const height = ideCodeLineHeightPx(state.codeFontSize, state.codeLineHeight)
+    return Math.max(1, Math.floor(top / height) + 1)
   }
 
   /** Push the current position before a navigation step. */
@@ -2378,12 +2427,28 @@ function ideCreateStore(refs) {
     patch({ historyBack: trimmed, historyForward: [] })
   }
 
+  /**
+   * Whether a history entry can still be replayed.
+   *
+   * jar 源码标签是合成路径（`#jar#<全限定名>`）：原文只在标签里，标签一关就
+   * 没有东西可恢复。为它走一遍 openAt 会新建一个 `#jar#…` 的假标签，再去读一个
+   * 不存在的文件——所以这类失效条目直接跳过，退回上一个真实位置。
+   */
+  function historyEntryRestorable(entry) {
+    const path = typeof entry?.path === 'string' ? entry.path : ''
+    if (!path.startsWith('#jar#')) return true
+    return state.tabs.some((tab) => tab.path === path)
+  }
+
   /** Move through the history; `direction` is -1 for back, +1 for forward. */
   function stepHistory(direction) {
     const from = direction < 0 ? state.historyBack : state.historyForward
     if (from.length === 0) return false
-    const target = from[from.length - 1]
-    const rest = from.slice(0, -1)
+    let index = from.length - 1
+    while (index >= 0 && !historyEntryRestorable(from[index])) index -= 1
+    if (index < 0) return false
+    const target = from[index]
+    const rest = from.slice(0, index)
     const current = currentPosition()
     const opposite = direction < 0 ? state.historyForward : state.historyBack
     const nextOpposite = current === undefined ? opposite : [...opposite, current].slice(-IDE_HISTORY_LIMIT)
@@ -2392,7 +2457,7 @@ function ideCreateStore(refs) {
       historyForward: direction < 0 ? nextOpposite : rest,
     })
     // Replaying a history entry is not itself a navigation step.
-    openAt(target.path, target.line, { record: false, top: target.top })
+    openAt(target.path, target.line, { record: false })
     return true
   }
 
@@ -2635,6 +2700,7 @@ function ideCreateStore(refs) {
     setCodeMenu,
     setCodeSymbolMenu,
     setLastSymbol,
+    setCursor,
     toggleAnnotate,
     closeOtherTabs,
     closeAllTabs,
