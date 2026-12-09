@@ -669,6 +669,9 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-lsp-state.ok { color: #2fa79a; border-color: #2fa79a; }
 .iw-lsp-state.missing { color: #b35f3d; border-color: #b35f3d; }
+/* 命令在、但还没被 DSH 接上：比「未检测」实，比「已连接」淡。 */
+.iw-lsp-state.installed { color: var(--dsw-alias-label-primary, inherit); }
+.iw-lsp-state.absent { color: #b35f3d; border-color: #b35f3d; }
 .iw-lsp-state.unknown { opacity: .75; }
 .iw-lsp-cmd {
   display: flex;

@@ -287,7 +287,7 @@ window.__ModuleLoader__.load({
     "settingsLspLatest": "up to date",
     "settingsLspNoNetwork": "npm unreachable",
     "lspGuidePrefix": "Follow this guide to install or remove a language server for the DSH code workspace on this machine.",
-    "settingsLspHint": "Wire local language servers into the code workspace: click “Install” to copy an AI-ready guide; DSH must be fully restarted afterwards. Status comes from the last query.",
+    "settingsLspHint": "Wire local language servers into the code workspace: click “Install” to copy an AI-ready guide; DSH must be fully restarted afterwards. Opening this page detects whether each command is installed (filesystem only, no server is started); “Connected” / “Not configured” come from the last real query.",
     "settingsLspInstall": "Install",
     "settingsLspRemove": "Remove",
     "settingsLspClose": "Close",
@@ -297,6 +297,11 @@ window.__ModuleLoader__.load({
     "settingsLspOk": "Connected",
     "settingsLspMissing": "Not configured",
     "settingsLspUnknown": "Not checked",
+    "settingsLspDetect": "Detect",
+    "settingsLspDetecting": "Detecting…",
+    "settingsLspInstalled": "Installed",
+    "settingsLspAbsent": "Not installed",
+    "settingsLspDetectFailed": "Detection failed: the host did not answer, try again.",
     "lspPromptTitle": "No language server",
     "lspPromptBody": "This file’s language has no language server wired into DSH yet, so double-click and ⌘+click cannot answer.",
     "lspPromptStepGuide": "① Copy the install guide and hand it to any AI assistant (DSH’s own conversation works).",
@@ -619,6 +624,7 @@ window.__ModuleLoader__.load({
     "lspNoteShell": "The LSP language id is `shellscript`. Aliases and functions pulled in through `source` may not be recognised.",
     "lspNoteSql": "sqls needs its own configuration file (usually `~/.config/sqls/config.yml`) for cross-database and cross-table jumps; without it only in-file navigation works.",
     "lspNoteData": "Each of the three servers handles one family of extensions; keep only the ones you use. `<node>`/`<prefix>` as for TypeScript.",
+    "lspNotePhp": "Read-only PHP language server: definition / references / implementation / hover. Its index lives under `~/.dsh/lsp-data/dsh-lsp-php`, never in the project; no PHP or Composer is required, and `vendor/` is resolved on demand through Composer autoload.",
     "settingsLspNotInstalled": "No installed dsh-lsp-java was found (~/.local/lib/dsh-lsp or the global npm directory)",
     "settingsLspUpdateStale": "Still {to} after the install (expected {latest})",
     "visionUsagesOne": "{count} usage",
@@ -928,7 +934,7 @@ window.__ModuleLoader__.load({
     "settingsLspLatest": "已是最新",
     "settingsLspNoNetwork": "连不上 npm",
     "lspGuidePrefix": "请按下面的引导，帮我在当前这台机器上安装或卸载 DSH 代码工作区的语言服务。",
-    "settingsLspHint": "给代码工作区接本地语言服务器：点「安装」复制一段给 AI 的引导，装完要完全退出 DSH 再打开。状态来自最近一次查询。",
+    "settingsLspHint": "给代码工作区接本地语言服务器：点「安装」复制一段给 AI 的引导，装完要完全退出 DSH 再打开。打开这一页会自动检测命令装没装（只查文件，不启动服务器）；「已连接 / 未配置」来自最近一次真实查询。",
     "settingsLspInstall": "安装",
     "settingsLspRemove": "卸载",
     "settingsLspClose": "收起",
@@ -938,6 +944,11 @@ window.__ModuleLoader__.load({
     "settingsLspOk": "已连接",
     "settingsLspMissing": "未配置",
     "settingsLspUnknown": "未检测",
+    "settingsLspDetect": "检测",
+    "settingsLspDetecting": "检测中…",
+    "settingsLspInstalled": "已安装",
+    "settingsLspAbsent": "未安装",
+    "settingsLspDetectFailed": "检测失败：没能问到宿主，请重试。",
     "lspPromptTitle": "缺少语言服务器",
     "lspPromptBody": "这个文件的语言还没有在 DSH 里接入语言服务，双击、⌘+单击都拿不到语义结果。",
     "lspPromptStepGuide": "① 复制安装引导，交给任意 AI 助手（贴进 DSH 的对话也行）",
@@ -1260,6 +1271,7 @@ window.__ModuleLoader__.load({
     "lspNoteShell": "LSP 语言 id 是 `shellscript`。别名、source 进来的函数可能识别不到。",
     "lspNoteSql": "sqls 需要它自己的配置文件（通常是 `~/.config/sqls/config.yml`）才有跨库/跨表跳转；没配置时只能文件内。",
     "lspNoteData": "三个服务器各管一类扩展名，可以只保留你用的那几个。`<node>`/`<prefix>` 同 TypeScript。",
+    "lspNotePhp": "只读 PHP 语言服务器：定义 / 引用 / 实现 / 悬停。索引在 `~/.dsh/lsp-data/dsh-lsp-php`，项目里不写文件；不需要 PHP 或 Composer，`vendor/` 按 Composer autoload 按需解析。",
     "settingsLspNotInstalled": "没有找到已安装的 dsh-lsp-java（~/.local/lib/dsh-lsp 或 npm 全局目录）",
     "settingsLspUpdateStale": "装完仍是 {to}（期望 {latest}）",
     "visionUsagesOne": "{count} 个用法",
@@ -1295,6 +1307,7 @@ window.__ModuleLoader__.load({
     "install": "# 插件安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你把\n> `dsh-ide-window`（DSH 的代码工作区插件）装进他的 DSH、或者把它升级/恢复到可用状态。\n> 命令由你执行，解释一句话就够；每一步失败就停下来报告卡在哪一步。\n\n## 0. 先看清这台机器\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| DSH 是否安装 | `ls \"/Applications/DeepSeek Harness.app\"` | `Test-Path \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"` |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 是否已装本插件 | `ls ~/.dsh/profiles/<profile>/node_modules/dsh-ide-window` | 同上 |\n| 已装版本 | `node -p \"require('$HOME/.dsh/profiles/<profile>/node_modules/dsh-ide-window/package.json').version\"`（Windows 换路径） | 同上 |\n\n把结果先一行报给用户，再动手。\n\n## 1. 装（从 npm，推荐）\n\nDSH 的插件装在 profile 里。命令有两种写法，**优先第一种**：\n\n```sh\n# 1a. dsh 命令在 PATH 上时\ndsh plugin --profile desktop add dsh-ide-window\n\n# 1b. 不在 PATH（桌面版通常如此）：用应用自带的 CLI\nELECTRON_RUN_AS_NODE=1 \"/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness\" \\\n  \"/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js\" \\\n  plugin --profile desktop add dsh-ide-window\n```\n\n```powershell\n# Windows 对应写法（PowerShell）\n$app = \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\"\n$cli = Join-Path (Split-Path $app) \"resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js\"\n$env:ELECTRON_RUN_AS_NODE = '1'\n& $app $cli plugin --profile desktop add dsh-ide-window\n```\n\n- 装完先别重启：先做第 2 步的核对。\n- 用户如果更愿意点界面：让他打开 DSH →「插件」→ 搜索 `dsh-ide-window` → 安装。装完同样走第 2 步。\n\n## 2. 确认它真的挂上了\n\n两处都要看：\n\n```sh\n# (a) profile 的 package.json 里登记了 bundle\nnode -p \"require('$HOME/.dsh/profiles/desktop/package.json').dsh.profile.bundles\"\n# 输出里应有 \"dsh-ide-window\"\n\n# (b) 包本身存在\nls ~/.dsh/profiles/desktop/node_modules/dsh-ide-window/package.json\n```\n\n缺 (a) 时补登记（JSON 数组加一项即可，注意逗号）：\n\n```sh\nnode -e '\nconst fs = require(\"fs\"), p = process.env.HOME + \"/.dsh/profiles/desktop/package.json\"\nconst data = JSON.parse(fs.readFileSync(p, \"utf8\"))\ndata.dsh ??= {}; data.dsh.profile ??= {}; data.dsh.profile.bundles ??= []\nif (!data.dsh.profile.bundles.includes(\"dsh-ide-window\")) data.dsh.profile.bundles.push(\"dsh-ide-window\")\nfs.writeFileSync(p, JSON.stringify(data, null, 2) + \"\\n\")\nconsole.log(data.dsh.profile.bundles)\n'\n```\n\n## 3. 重启并验证\n\n1. 完全退出 DSH（macOS `⌘Q`；Windows 托盘图标 → 退出），重新打开。\n2. 用户按 `⌘2`（Windows `Ctrl+2`）应进入代码工作区：左文件树 + 编辑区；`⌘1` 回对话。\n3. 没反应就对照第 6 节。\n\n## 4. 从仓库装（`link:` 开发版，用户明确要求时才用）\n\n```sh\ngit clone https://github.com/simons-jiang/dsh-ide-window ~/dev/dsh-ide-window\n# 然后用第 1 步的命令，把最后的 dsh-ide-window 换成：\n#   link:~/dev/dsh-ide-window        （macOS）\n#   link:C:\\Users\\<你>\\dev\\dsh-ide-window   （Windows）\n```\n\n`link:` 装法不参与版本检查：之后 `git pull` 即可更新，不用重装。\n\n## 5. 升级 / 卸载\n\n- **升级**：`dsh plugin --profile <p> add dsh-ide-window@latest`，或界面里「插件 → 版本 → 检查更新」。升级后重启。\n- **卸载**：`dsh plugin --profile <p> remove dsh-ide-window`，或界面上卸载。卸载不会删代码工作区里用户自己的文件。\n\n## 6. DSH 升级之后（插件突然没了 / 报错）\n\nDSH 升级会换掉 profile 的依赖树，`link:` 之外的插件可能要重装：\n\n1. 重跑第 1 步（装最新版插件）。\n2. 如果用户装了**代码导航（LSP）**：服务器 `dsh-lsp-java` 是独立的 npm 包（不受 DSH 升级影响），但管道包 `@deepseek-ai/dsh-lsp` / `dsh-lsp-stdio` 的版本要跟着新 DSH 重装——把那份 `docs/guides/navigation.md` 引导再跑一遍最稳（索引在 `~/.dsh/lsp-data/dsh-lsp-java`，不用清理）。\n3. 重启，按第 3 步验证。\n\n## 7. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `dsh: command not found` | 桌面版不把 CLI 放进 PATH | 用第 1 步的 `ELECTRON_RUN_AS_NODE` 写法 |\n| `pnpm` 相关报错（`ERR_PNPM_*`） | 用了系统 pnpm，store 版本和 DSH 不一致 | 用 DSH 自带的 pnpm：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/` 下的 node + pnpm |\n| 装完重启后没有代码工作区入口 | profile 的 `bundles` 没登记 | 按第 2 步补登记 |\n| `⌘2` 进去是空白 / 报错 | 客户端 bundle 是旧缓存 | 应用内 `⌘⇧R` 强刷，或重启 |\n| 界面里「代码导航未就绪」横幅 | 与本插件无关 | 转到 `docs/guides/navigation.md` 那份引导 |\n| 提示 DSH 版本不满足 | 插件要求 DSH ≥ 0.2.2-rc.3 | 先升级 DSH，再重装插件 |\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh`（`profiles/`、`logs/` 等）与插件仓库目录。\n- **绝不修改 DSH 应用本体**，也不改用户业务仓库的代码；不 `git commit`、不 `npm publish`。\n- 装完用三句话交代：装了什么版本、现在什么状态、还差用户做什么（比如重启）。\n",
     "lsp-install": { zh: "# 给 AI：在 DSH 里安装「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。它会在这台机器上完成「装服务器 → 接入 DSH → 重启 → 验证」。\n\n## 0. 先探测（不要跳过）\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`）。装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个 profile 就是目标（看各 profile 的 `package.json`）。\n2. 记下第 2 步要用的两个路径：\n   - **node**：DSH 正在用的 node 绝对路径（`node -v` 确认 ≥ 22.22.2；DSH 自带运行时在 `~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`）；\n   - **npm 全局包目录**：`npm root -g` 的输出（macOS 常见 `/opt/homebrew/lib/node_modules` 或 `/usr/local/lib/node_modules`，Windows 常见 `%APPDATA%\\npm\\node_modules`）。注意**不是** `npm prefix -g`——那是它的上一级目录。\n3. 检查服务器是否已装：`{{PROBE}}`。\n4. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。\n5. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）；写操作只落在 profile 目录和用户目录。\n\n## 1. 安装服务器\n\n```bash\n{{INSTALL}}\n```\n\n装到用户目录即可，不要为了装它去写系统目录（装不了就换用户级方式）。\n\n- **版本号照抄，别改成 `@latest`**：npm 上的 `latest` 不一定和服务器兼容。典型是 `typescript`：7.x 是原生（Go）版，包里没有 `lib/tsserver.js`，而 `typescript-language-server` 只认这个文件——装成 7.x 会直接启动失败（`Could not find a valid TypeScript installation`）。所以这里固定 `@6`。\n- 装完 `ls` 一眼第 2 步 `args` 里的那个入口文件，确认路径存在：**全局 bin 在 `<npm prefix -g>/bin`，包目录在 `npm root -g`**，两者不是一回事，别混着拼。\n\n## 2. 接入 dsh-lsp-stdio\n\n编辑 `<profile>/cordis.patch.yml`，在 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下加入下面的条目（**已有其它服务器就并列加，不要覆盖**）：\n\n```yaml\n{{SERVER_YAML}}\n```\n\n规则：\n\n- `command` 必须是绝对路径，或在 PATH 上能被找到；**Node 类服务器**填第 0 步记下的那台 node；\n- `<npm 全局包目录>` 换成 `npm root -g` 的结果（**不是** `npm prefix -g`，用错会少一层，报 `Cannot find module`）；\n- 片段里带了 `initializationOptions` 的**必须原样抄、不要省略**：那是服务器找依赖的路径。TypeScript 缺了 `tsserver.path` 就只会去工作区里找 `typescript`，在没有 ts 依赖的仓库（例如 Java 项目）里会启动失败；\n- 一个扩展名只能归一个服务器，别和已有的 `servers.*` 重复（重复了 DSH 启动会报 `LSP_CONFLICT`）；\n- 不要给 `extensionToLanguage` 加 `.java`——Java 由 `dsh-lsp-java` 负责；\n- 改完确认 YAML 能解析（缩进用空格，不要 Tab）。\n\n## 3. 先自测再重启（不要跳过）\n\n宿主只在启动时读配置，所以**先**用第 2 步的 `command` + `args` 原地起一次服务器，发一个 JSON-RPC `initialize`，stdout 里出现带 `\"capabilities\"` 的响应才算接对了：\n\n```bash\nbody='{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}'\nprintf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf %s \"$body\" | wc -c | tr -d ' ')\" \"$body\" | <node> <入口文件> --stdio\n```\n\n（服务器会一直等后续消息，看到响应后 Ctrl+C 即可。Windows 上用 PowerShell 时长度按 `[Text.Encoding]::UTF8.GetByteCount($body)` 算，或者干脆写个几行的 node 脚本发这条消息。）\n\n失败信号基本都在 stderr，先在终端里解决掉，比重启 DSH 再翻日志快得多：\n\n- `Could not find a valid TypeScript installation` → `typescript` 版本不对（装到 7.x 了）或没写 `initializationOptions.tsserver.path`；\n- `Cannot find module …` / `unknown option …` → `args` 里的路径或参数和已装的版本对不上（最常见是 `npm prefix -g` 少了一层 `lib/node_modules`）。\n\n## 4. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开——宿主配置只在启动时读取一次。\n\n## 5. 验证\n\n1. 打开一个 {{EXT_HINT}} 文件，双击一个方法/类型名：应跳转，横幅显示 `→ 文件:行`；\n2. 设置 →「代码工作区」→「语言服务」：这一行应变成「已连接」（状态是「查询成功过」学来的，先跳一次再回来看）；\n3. 如果失败：看 `~/.dsh/logs/dsh-ide-window.log` 与 DSH 启动日志，常见原因是 `command` 路径不对、`initializationOptions` 被删掉、或者 YAML 冲突。\n\n## 注意\n\n{{NOTE}}\n\n## 卸载（需要时）\n\n把第 2 步加的条目删掉、重启 DSH，再执行：\n\n```bash\n{{REMOVE}}\n```\n", en: "# For an AI assistant: install the \"{{LANGUAGE}}\" language service in DSH\n\nHand this guide to any AI assistant (pasting it into a DSH conversation works too). It will do\n\"install the server → wire it into DSH → restart → verify\" on this machine.\n\n## 0. Probe first (do not skip)\n\n1. Find the DSH profile directory: `$DSH_HOME/profiles/` (`~/.dsh/profiles` by default). The profile that has\n   `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio` installed is the target (look at each profile's `package.json`).\n2. Note the two paths step 2 needs:\n   - **node**: the absolute path of the Node DSH is using (`node -v` must be >= 22.22.2; the bundled runtime\n     lives at `~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`);\n   - **global npm package directory**: the output of `npm root -g` (commonly\n     `/opt/homebrew/lib/node_modules` or `/usr/local/lib/node_modules` on macOS, `%APPDATA%\\npm\\node_modules`\n     on Windows). Note it is **not** `npm prefix -g` — that is its parent directory.\n3. Check whether the server is already installed: `{{PROBE}}`.\n4. Back up the configuration: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.\n5. Do not modify the DSH application itself (`/Applications/DeepSeek Harness.app` is read-only); writes go only\n   into the profile directory and the user directory.\n\n## 1. Install the server\n\n```bash\n{{INSTALL}}\n```\n\nA user-directory install is fine; do not write to system directories to install it (if that fails, use a\nuser-level method).\n\n- **Copy the version as written; do not change it to `@latest`**: npm's `latest` is not necessarily compatible\n  with the server. The typical case is `typescript`: 7.x is the native (Go) build and does not contain\n  `lib/tsserver.js`, which is the only entry `typescript-language-server` accepts — installing 7.x fails at\n  startup (`Could not find a valid TypeScript installation`). That is why this guide pins `@6`.\n- After installing, `ls` the entry file named in step 2's `args` and confirm it exists: **global binaries live in\n  `<npm prefix -g>/bin`, package directories in `npm root -g`** — they are not the same thing, do not mix them.\n\n## 2. Wire it into dsh-lsp-stdio\n\nEdit `<profile>/cordis.patch.yml` and add the entry below under `config.servers` of\n`@deepseek-ai/dsh-lsp-stdio` (**add it beside existing servers, do not overwrite them**):\n\n```yaml\n{{SERVER_YAML}}\n```\n\nRules:\n\n- `command` must be an absolute path, or findable on PATH; **Node-based servers** use the Node recorded in step 0;\n- replace `<npm global package directory>` with the output of `npm root -g` (**not** `npm prefix -g`, which is one\n  level short and reports `Cannot find module`);\n- copy `initializationOptions` **verbatim and do not omit it**: that is where the server finds its dependencies.\n  TypeScript without `tsserver.path` only looks for `typescript` inside the workspace and fails to start in a\n  repository without a ts dependency (a Java project, for example);\n- one extension may belong to only one server; do not duplicate entries already under `servers.*` (a duplicate\n  makes DSH fail at startup with `LSP_CONFLICT`);\n- do not add `.java` to `extensionToLanguage` — Java is owned by `dsh-lsp-java`;\n- make sure the YAML still parses (spaces for indentation, no tabs).\n\n## 3. Self-test before restarting (do not skip)\n\nThe Host reads the configuration at startup only, so **first** start the server once in place with the step-2\n`command` + `args` and send it a JSON-RPC `initialize`; only a response containing `\"capabilities\"` on stdout\nmeans the wiring is right:\n\n```bash\nbody='{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}'\nprintf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf %s \"$body\" | wc -c | tr -d ' ')\" \"$body\" | <node> <entry file> --stdio\n```\n\n(The server keeps waiting for further messages; press Ctrl+C once the response appears. In PowerShell compute the\nlength with `[Text.Encoding]::UTF8.GetByteCount($body)`, or just write a few-line Node script that sends this message.)\n\nFailure signals are almost always on stderr; fix them in the terminal — much faster than restarting DSH and digging\nthrough logs:\n\n- `Could not find a valid TypeScript installation` → wrong `typescript` version (7.x installed) or\n  `initializationOptions.tsserver.path` missing;\n- `Cannot find module …` / `unknown option …` → a path or flag in `args` does not match the installed version\n  (most often `npm prefix -g` is one `lib/node_modules` level short).\n\n## 4. Restart DSH\n\nFully quit (`⌘Q` / tray Quit) and reopen — the Host configuration is read once at startup.\n\n## 5. Verify\n\n1. Open a {{EXT_HINT}} file and double-click a method or type name: it should jump, and the banner shows\n   `→ file:line`;\n2. Settings → \"Code workspace\" → \"Language servers\": this row should become \"connected\" (the status is learned\n   from a successful query, so jump once and come back);\n3. If it fails: look at `~/.dsh/logs/dsh-ide-window.log` and the DSH startup log. The usual causes are a wrong\n   `command` path, a deleted `initializationOptions`, or a YAML conflict.\n\n## Notes\n\n{{NOTE}}\n\n## Uninstall (when needed)\n\nRemove the entry added in step 2, restart DSH, then run:\n\n```bash\n{{REMOVE}}\n```\n" },
     "lsp-remove": { zh: "# 给 AI：从 DSH 卸载「{{LANGUAGE}}」语言服务\n\n把这份引导交给任意 AI 助手（贴进 DSH 的对话也行）。只删「{{SERVER}}」这一份，其它语言服务保持不动。\n\n## 0. 先探测\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标；\n2. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`；\n3. 不要修改 DSH 本体。\n\n## 1. 删配置\n\n编辑 `<profile>/cordis.patch.yml`，删除 `@deepseek-ai/dsh-lsp-stdio` 的 `config.servers` 下的条目：`{{SERVER_ID}}`。\n\n- 其它 `servers.*` 条目保持不动；\n- 如果删完 `servers` 空了，整个 `dsh-lsp-stdio` 段可以保留（DSH 允许空表）。\n\n## 2. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开。配置只在启动时读取。\n\n## 3. 删除服务器本体（可选）\n\n如果这台机器还有别的编辑器在用这个服务器，跳过这一步：\n\n```bash\n{{REMOVE}}\n```\n\n- 只删全局的那一份；项目里 `node_modules` 下的同名包不动。\n- 有些包是别人的依赖（例如 `typescript` 常被其它工具当依赖），删之前先确认没有别的项目/编辑器在用全局这份——不放心就只删语言服务器、把 `typescript` 留着。\n\n## 4. 验证\n\n1. 设置 →「代码工作区」→「语言服务」：这一行显示「未配置」；\n2. 在 {{EXT_HINT}} 文件里双击符号，会弹出安装引导（说明已经不再走这个服务器）；\n3. 其它语言（例如 Java）的导航不受影响。\n", en: "# For an AI assistant: remove the \"{{LANGUAGE}}\" language service from DSH\n\nHand this guide to any AI assistant (pasting it into a DSH conversation works too). Remove only\n\"{{SERVER}}\"; leave every other language service untouched.\n\n## 0. Probe first\n\n1. Find the DSH profile directory: `$DSH_HOME/profiles/` (`~/.dsh/profiles` by default). The one with\n   `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio` installed is the target;\n2. back up the configuration: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`;\n3. do not modify the DSH application itself.\n\n## 1. Remove the configuration\n\nEdit `<profile>/cordis.patch.yml` and remove the entries under `config.servers` of\n`@deepseek-ai/dsh-lsp-stdio`: {{SERVER_ID}}.\n\n- Leave other `servers.*` entries untouched;\n- if `servers` becomes empty, the whole `dsh-lsp-stdio` block may stay (DSH accepts an empty map).\n\n## 2. Restart DSH\n\nFully quit (`⌘Q` / tray Quit) and reopen. The configuration is read at startup only.\n\n## 3. Remove the server itself (optional)\n\nSkip this step if another editor on the machine still uses this server:\n\n```bash\n{{REMOVE}}\n```\n\n- Remove only the global copy; a package of the same name inside a project's `node_modules` stays.\n- Some packages are dependencies of other tools (for example `typescript`), so check whether anything else uses\n  the global copy first — when unsure, remove only the language server and keep `typescript`.\n\n## 4. Verify\n\n1. Settings → \"Code workspace\" → \"Language servers\": this row shows \"not configured\";\n2. double-clicking a symbol in a {{EXT_HINT}} file now offers the install guide (proof that the server is no\n   longer used);\n3. navigation for other languages (Java, for example) is unaffected.\n" },
+    "lsp-php-install": { zh: "# 给 AI：在 DSH 里安装 PHP 语言服务（dsh-lsp-php）\n\n把这份引导交给任意 AI 助手。它会在本机完成「装服务器 → 接入 DSH → 重启 → 验证」。\n\n`dsh-lsp-php` 是**只读** PHP 语言服务器，只实现 DSH 需要的四个操作：定义、引用、实现、悬停。\n纯 Node 实现：**不需要安装 PHP，也不需要 `composer install`**；索引全部落在工作区之外。\n\n## 0. 先探测（不要跳过）\n\n1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有\n   `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标。\n2. 记下两个路径：\n   - **node**：DSH 正在用的 node 绝对路径（`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`）；\n   - **npm 全局包目录**：`npm root -g` 的输出（macOS 常见 `/opt/homebrew/lib/node_modules`，\n     Windows 常见 `%APPDATA%\\npm\\node_modules`）。不是 `npm prefix -g`。\n3. 检查是否已装：`npm ls -g dsh-lsp-php --depth=0`。\n4. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。\n5. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）。\n\n## 1. 安装服务器\n\n```bash\nnpm install -g dsh-lsp-php\n```\n\nnpm 上还没有这个版本时，直接从 GitHub 装：\n\n```bash\nnpm install -g github:simons-jiang/dsh-lsp-php\n```\n\n确认入口存在：\n\n```bash\nls \"$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs\"\n```\n\n- Node ≥ 20；包里自带 PHP 语法 wasm（约 1 MB），不跑 PHP、不读写项目文件；\n- 装到用户目录即可，不要写系统目录。\n\n## 2. 接入 dsh-lsp-stdio\n\n编辑 `<profile>/cordis.patch.yml`，在 `@deepseek-ai/dsh-lsp-stdio` 的\n`config.servers` 下加入（**已有其它服务器就并列加，不要覆盖**）：\n\n```yaml\nphp:\n  command: <node>\n  args: ['<npm 全局包目录>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']\n  extensionToLanguage:\n    '.php': php\n    '.phtml': php\n```\n\n规则：\n\n- `command` 写第 0 步记下的 node 绝对路径；\n- `args` 里的入口在 `npm root -g` 下，不是 `npm prefix -g`；\n- 一个扩展名只能归一个服务器，不要重复声明 `.php`；\n- 索引目录可选：默认 `<DSH_HOME>/lsp-data/dsh-lsp-php`，要改就加\n  `initializationOptions.indexDir`（必须是绝对路径，且不能放在工作区内）；\n- 不需要 `maxDocumentBytes`，宿主默认 4 MB 足够。\n\n## 3. 先自测再重启（不要跳过）\n\n宿主只在启动时读配置，所以先用第 2 步的 `command` + `args` 原地起一次服务器：\n\n```bash\nbody='{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}'\nprintf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf %s \"$body\" | wc -c | tr -d ' ')\" \"$body\" | <node> <入口文件> --stdio\n```\n\nstdout 里出现带 `\"capabilities\"` 的响应才算接对。PHP 服务器应返回：\n\n- `definitionProvider` / `referencesProvider` / `implementationProvider` / `hoverProvider` 都是 `true`；\n- `textDocumentSync.openClose` 是 `true`；\n- `positionEncoding` 是 `utf-16`。\n\n看到响应后 Ctrl+C 即可；失败信息在 stderr。\n\n## 4. 重启 DSH\n\n完全退出（⌘Q / 托盘退出）再打开——宿主配置只在启动时读取一次。\n\n## 5. 验证\n\n1. 打开一个 `.php` 文件，双击类名 / 方法名：应跳转，横幅显示 `→ 文件:行`；\n2. `⌘+单击`（Windows `Ctrl+单击`）方法/类型：应弹出用法层，含「实现」与「调用方」；\n   接口方法会列出实现类，调用方带代码片段；\n3. 第一次查询会建索引：小项目几十毫秒，3000 个文件约 1 秒；之后是增量刷新；\n4. 索引在 `~/.dsh/lsp-data/dsh-lsp-php/<workspaceId>/`（`index.json.gz` + `manifest.json`），\n   **项目里不会生成任何文件**；\n5. 设置 →「代码工作区」→「语言服务」：这一行应变成「已连接」（先成功跳一次再回来看）。\n\n## 6. 排查\n\n- 服务器日志只写 stderr，DSH 会把尾部附在查询错误里；\n- `command` 路径不对 / 没重启 / profile 改错，都会表现为「未找到定义」或\n  `LSP_UNAVAILABLE — no LSP provider handles …`；\n- 框架类跳不过去：确认项目有 `composer.json` 和 `vendor/composer/autoload_*.php`；\n  服务器只按 autoload 规则读文件，不执行 PHP，也不会自己跑 `composer install`；\n- 想关掉 vendor 解析：`initializationOptions.composer: false`；\n- 只读四操作，没有补全、诊断、重命名、格式化；动态调用推断不出来时返回空，不猜同名。\n\n## 7. 卸载\n\n1. 删除 `cordis.patch.yml` 里的 `php` 条目；\n2. 重启 DSH；\n3. `npm uninstall -g dsh-lsp-php`；\n4. 可选：`rm -rf ~/.dsh/lsp-data/dsh-lsp-php`。\n", en: "# For an AI assistant: install the PHP language service (dsh-lsp-php) in DSH\n\nHand this guide to any AI assistant. It installs the server, wires it into DSH, restarts DSH and verifies it.\n\n`dsh-lsp-php` is a **read-only** PHP language server. It implements exactly the four operations DSH needs:\ndefinition, references, implementation and hover. It is pure Node: **no PHP runtime and no\n`composer install` are required**, and its index always lives outside the workspace.\n\n## 0. Probe first (do not skip)\n\n1. Find the DSH profile directory: `$DSH_HOME/profiles/` (default `~/.dsh/profiles`). The target is the\n   profile that contains `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio`.\n2. Record two paths:\n   - **node**: the absolute path of the Node DSH is using\n     (`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`);\n   - **npm global package directory**: output of `npm root -g` (commonly\n     `/opt/homebrew/lib/node_modules` on macOS and `%APPDATA%\\npm\\node_modules` on Windows).\n     It is not `npm prefix -g`.\n3. Check whether it is already installed: `npm ls -g dsh-lsp-php --depth=0`.\n4. Back up the config: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.\n5. Never modify the DSH application bundle (`/Applications/DeepSeek Harness.app` is read-only).\n\n## 1. Install the server\n\n```bash\nnpm install -g dsh-lsp-php\n```\n\nWhen npm does not have this version yet, install straight from GitHub:\n\n```bash\nnpm install -g github:simons-jiang/dsh-lsp-php\n```\n\nConfirm the entry point exists:\n\n```bash\nls \"$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs\"\n```\n\n- Node >= 20; the package bundles the PHP syntax wasm (about 1 MB) and never runs PHP or writes project files;\n- Install under the user directory; do not write to system directories.\n\n## 2. Wire it into dsh-lsp-stdio\n\nEdit `<profile>/cordis.patch.yml` and add the following under\n`@deepseek-ai/dsh-lsp-stdio` -> `config.servers` (**add it beside existing servers, never replace them**):\n\n```yaml\nphp:\n  command: <node>\n  args: ['<npm global package dir>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']\n  extensionToLanguage:\n    '.php': php\n    '.phtml': php\n```\n\nRules:\n\n- `command` is the absolute node path recorded in step 0;\n- the entry point lives under `npm root -g`, not `npm prefix -g`;\n- one extension may belong to only one server; do not declare `.php` twice;\n- the index directory is optional: it defaults to `<DSH_HOME>/lsp-data/dsh-lsp-php`. To change it, add\n  `initializationOptions.indexDir` (an absolute path outside the workspace);\n- `maxDocumentBytes` is unnecessary; the host default of 4 MB is enough.\n\n## 3. Preflight before restarting (do not skip)\n\nThe host reads configuration only at startup, so start the server once with the `command` and `args`\nfrom step 2:\n\n```bash\nbody='{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"capabilities\":{}}}'\nprintf 'Content-Length: %s\\r\\n\\r\\n%s' \"$(printf %s \"$body\" | wc -c | tr -d ' ')\" \"$body\" | <node> <entry file> --stdio\n```\n\nIt is wired correctly only when stdout contains a `\"capabilities\"` response. The PHP server should return:\n\n- `definitionProvider` / `referencesProvider` / `implementationProvider` / `hoverProvider` all `true`;\n- `textDocumentSync.openClose` `true`;\n- `positionEncoding` `utf-16`.\n\nPress Ctrl+C after the response; failures are reported on stderr.\n\n## 4. Restart DSH\n\nQuit DSH completely (Cmd+Q / tray exit) and start it again. Host configuration is read only at startup.\n\n## 5. Verify\n\n1. Open a `.php` file and double-click a class or method name: it should jump and the banner should show `-> file:line`;\n2. Cmd+click (Ctrl+click on Windows) a method or type: the usage popup should list \"implementations\"\n   and \"callers\"; interface methods list implementing classes, and callers carry code snippets;\n3. The first query builds the index: tens of milliseconds for a small project, about one second for 3000 files.\n   Later queries use incremental refresh;\n4. The index lives in `~/.dsh/lsp-data/dsh-lsp-php/<workspaceId>/` (`index.json.gz` plus `manifest.json`).\n   **No file is created inside the project**;\n5. Settings -> \"Code workspace\" -> \"Language services\": the row should show \"connected\" after the first\n   successful jump.\n\n## 6. Troubleshooting\n\n- The server logs to stderr only; DSH appends the tail to query errors;\n- A wrong `command`, a missing restart or a malformed profile all look like \"no definition found\" or\n  `LSP_UNAVAILABLE - no LSP provider handles ...`;\n- Framework classes do not resolve: make sure the project has `composer.json` and\n  `vendor/composer/autoload_*.php`. The server reads those files; it does not execute PHP and never runs\n  `composer install` itself;\n- To disable vendor resolution: `initializationOptions.composer: false`;\n- Read-only by design: no completion, diagnostics, rename or formatting. When dynamic dispatch cannot be\n  inferred the server returns nothing instead of guessing a same-named method.\n\n## 7. Uninstall\n\n1. Remove the `php` entry from `cordis.patch.yml`;\n2. Restart DSH;\n3. `npm uninstall -g dsh-lsp-php`;\n4. Optional: `rm -rf ~/.dsh/lsp-data/dsh-lsp-php`.\n" },
   }
 
     const IDE_FONT_CSS = "/*\n * 代码工作区的字体样式：代码区、文件树、设置里的预览。\n *\n * 以后调字体（字族栈、字号、行高、缩进）只改这个文件；`00-css.js` 只管布局\n * 与配色。字号 / 行高由 store 的偏好算成 CSS 变量，在 `.iw-root` 上设置：\n *   --iw-code-font-size / --iw-code-line-height / --iw-tree-font-size\n *\n * 这个文件由 `build.mjs` 内联成 `IDE_FONT_CSS`，拼进客户端的样式表；它不参与\n * 片段拼接，所以加进来不需要动任何 JavaScript 片段。\n */\n.iw-root {\n  --iw-font-mono: ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace;\n}\n.iw-code {\n  font-family: var(--iw-font-mono);\n  font-size: var(--iw-code-font-size, 12.5px);\n  line-height: var(--iw-code-line-height, 20px);\n  tab-size: 4;\n}\n.iw-row {\n  font-size: var(--iw-tree-font-size, 14.5px);\n}\n\n/* 设置里的预览：和编辑器共用字族 / 字号 / 行高，调一下就能看到效果。 */\n.iw-font-settings {\n  display: flex;\n  align-items: flex-start;\n  gap: 12px;\n}\n.iw-font-settings-controls {\n  flex: 1 1 auto;\n  min-width: 0;\n}\n.iw-font-preview {\n  flex: 0 0 auto;\n  width: 220px;\n  max-height: 168px;\n  overflow: hidden;\n  padding: 8px 10px;\n  box-sizing: border-box;\n  border: 1px solid var(--dsw-alias-border-l1, #2c3038);\n  border-radius: var(--dsw-radius-md, 8px);\n  background: var(--dsw-alias-bg-layer-1, #212429);\n}\n.iw-font-preview-head {\n  margin-bottom: 6px;\n  font-size: 11px;\n  color: var(--dsw-alias-label-tertiary, inherit);\n}\n.iw-font-preview-code {\n  font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, \"SF Mono\", Menlo, Consolas, \"Liberation Mono\", monospace);\n  white-space: pre;\n  overflow: hidden;\n}\n"
@@ -1971,6 +1984,9 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-lsp-state.ok { color: #2fa79a; border-color: #2fa79a; }
 .iw-lsp-state.missing { color: #b35f3d; border-color: #b35f3d; }
+/* 命令在、但还没被 DSH 接上：比「未检测」实，比「已连接」淡。 */
+.iw-lsp-state.installed { color: var(--dsw-alias-label-primary, inherit); }
+.iw-lsp-state.absent { color: #b35f3d; border-color: #b35f3d; }
 .iw-lsp-state.unknown { opacity: .75; }
 .iw-lsp-cmd {
   display: flex;
@@ -12575,12 +12591,36 @@ function IdeSessionTracker({ store, useSessions, useWorkspaces }) {
  * 语言服务目录：设置页里「语言服务」那一段，以及「点了没有服务的语言」时的引导。
  *
  * 每个条目描述「一个服务器能覆盖的语言」：许可、启动方式、扩展名映射，以及
- * 接线用的 `servers` 片段。安装/卸载的文字来自 `docs/guides/lsp-install.md`
- * 与 `docs/guides/lsp-remove.md`（构建时内联成 `IDE_GUIDES`），这里只做占位符
- * 替换——引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml →
- * 重启 DSH → 验证」。
+ * 接线用的 `servers` 片段。通用安装/卸载引导来自 `docs/guides/lsp-install.md`
+ * 与 `docs/guides/lsp-remove.md`；PHP 走自己的 `lsp-php-install.md`（都是构建时
+ * 内联成 `IDE_GUIDES`），这里只做占位符替换——引导是给 AI 读的，必须能独立
+ * 完成「装包 → 改 cordis.patch.yml → 重启 DSH → 验证」。
  */
 const IDE_LSP_SERVERS = [
+  {
+    id: 'php',
+    languages: 'PHP',
+    langs: ['php'],
+    server: 'dsh-lsp-php',
+    license: 'MIT',
+    start: 'dsh-lsp-php --stdio',
+    install: 'npm install -g github:simons-jiang/dsh-lsp-php',
+    remove: 'npm uninstall -g dsh-lsp-php',
+    probe: 'npm ls -g dsh-lsp-php --depth=0',
+    exts: '.php .phtml',
+    extHint: '.php',
+    bin: 'dsh-lsp-php',
+    yaml: [
+      'php:',
+      '  command: <node>',
+      "  args: ['<prefix>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.php': php",
+      "    '.phtml': php",
+    ].join('\n'),
+    guide: 'lsp-php-install',
+    noteKey: 'lspNotePhp',
+  },
   {
     id: 'typescript',
     languages: 'TypeScript / JavaScript',
@@ -12823,7 +12863,10 @@ function ideLspGuideField(entry, field, translate) {
 /** 引导占位符替换：<node>/<prefix> 用文字说明，不让 AI 照着占位符原样抄。 */
 function ideLspGuide(entry, action, tr) {
   const translate = typeof tr === 'function' ? tr : (key) => key
-  const template = ideGuideText(action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  const guideId = action === 'install' && typeof entry.guide === 'string'
+    ? entry.guide
+    : (action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  const template = ideGuideText(guideId)
   if (template === '') return ''
   const serverId = (entry.serverIds ?? [entry.id]).join(translate('lspServerIdJoin'))
   return template
@@ -12846,11 +12889,25 @@ function ideLspGuide(entry, action, tr) {
     .replaceAll('{{NOTE}}', ideLspGuideField(entry, 'note', translate))
 }
 
-/** 条目在设置页的状态：已连接 / 未配置 / 未检测。 */
-function ideLspStateOf(entry, known) {
+/**
+ * 条目在设置页的状态。
+ *
+ * 两个来源，缺一不可：
+ *  - `known`：真实查询学来的（`ok` 查通过、`missing` 宿主说没人接这个扩展名）；
+ *  - `detected`：宿主对命令做的文件系统检查（`found`），回答「装了没」。
+ *
+ * 优先级按「用户下一步该做什么」排：已经能用（ok）> 命令不在（absent，去装）
+ * > 装了但 DSH 没接（missing，去改配置）> 命令在、还没查过（installed）
+ * > 什么都不知道（''）。
+ */
+function ideLspStateOf(entry, known, detected) {
   const states = entry.langs.map((lang) => (known ?? {})[lang]).filter((value) => value !== undefined)
   if (states.includes('ok')) return 'ok'
+  const probe = (detected ?? {})[entry.id]
+  const found = probe !== undefined && typeof probe.found === 'boolean' ? probe.found : undefined
+  if (found === false) return 'absent'
   if (states.length > 0 && states.every((value) => value === 'missing')) return 'missing'
+  if (found === true) return 'installed'
   return ''
 }
 
@@ -12885,6 +12942,40 @@ async function ideLspUpdateQuery(action) {
 }
 
 /**
+ * 问宿主：这些语言服务器的命令在本机装了没。
+ *
+ * 只查 PATH（外加几个常见的全局 bin 目录），不执行任何命令——一执行就等于
+ * 把服务器拉起来建索引，那不是「检测」该干的事。
+ */
+async function ideLspDetectQuery(entries) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  const bins = (Array.isArray(entries) ? entries : [])
+    .filter((entry) => typeof entry?.bin === 'string' && entry.bin !== '')
+    .map((entry) => ({ id: entry.id, bin: entry.bin }))
+  if (bins.length === 0) return { ok: true, value: {} }
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-detect', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ bins })),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) return { ok: false, error: parsed.error?.code ?? 'failed' }
+    const results = {}
+    for (const row of parsed.value?.results ?? []) {
+      if (typeof row?.id !== 'string') continue
+      results[row.id] = { found: row.found === true, path: typeof row.path === 'string' ? row.path : '' }
+    }
+    return { ok: true, value: results }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'network' }
+  }
+}
+
+/**
  * 宿主失败码 → 当前语言的说明。
  *
  * 存的是 code 而不是句子，同一个失败在中英文界面都能读；未知的 code 用宿主原文。
@@ -12915,6 +13006,18 @@ function IdeLspServersGroup({ tr, store }) {
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
+  // 命令装没装：打开设置时问一次宿主（只查 PATH 上的文件，不启动服务器）。
+  // 之前这里只有「学来的」状态，于是全新环境一直停在「未检测」，用户没法判断。
+  const [detect, setDetect] = React.useState({ busy: false, failed: false, results: {} })
+  const runDetect = React.useCallback(async (entries) => {
+    const list = Array.isArray(entries) && entries.length > 0 ? entries : IDE_LSP_SERVERS
+    setDetect((previous) => ({ ...previous, busy: true }))
+    const result = await ideLspDetectQuery(list)
+    setDetect((previous) => (result.ok
+      ? { busy: false, failed: false, results: { ...previous.results, ...result.value } }
+      : { ...previous, busy: false, failed: true }))
+  }, [])
+  React.useEffect(() => { void runDetect(IDE_LSP_SERVERS) }, [runDetect])
   // Java 服务器（dsh-lsp-java）的版本与一键更新：状态只在打开设置时查一次。
   const [update, setUpdate] = React.useState({ loading: false, busy: false, status: null, message: '', command: '', copied: false })
   const checkUpdate = React.useCallback(async () => {
@@ -12965,10 +13068,22 @@ function IdeLspServersGroup({ tr, store }) {
     setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${text}`) ? 'done' : 'failed')
   }
   const stateText = (entry) => {
-    const status = ideLspStateOf(entry, known)
+    const status = ideLspStateOf(entry, known, detect.results)
     if (status === 'ok') return tr('settingsLspOk')
     if (status === 'missing') return tr('settingsLspMissing')
+    if (status === 'absent') return tr('settingsLspAbsent')
+    if (status === 'installed') return tr('settingsLspInstalled')
     return tr('settingsLspUnknown')
+  }
+  const stateClass = (entry) => {
+    const status = ideLspStateOf(entry, known, detect.results)
+    return `iw-lsp-state${status === '' ? ' unknown' : ` ${status}`}`
+  }
+  // 装了的话把解析到的路径挂在状态上，用户能一眼看出它用的是哪个副本。
+  const stateTitle = (entry) => {
+    const status = ideLspStateOf(entry, known, detect.results)
+    if (status !== 'installed' && status !== 'missing') return ''
+    return detect.results[entry.id]?.path ?? ''
   }
   // Java 的服务器是插件默认装的那一个：放进同一个列表，带版本检查和一键更新。
   const javaRow = h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
@@ -13028,7 +13143,18 @@ function IdeLspServersGroup({ tr, store }) {
       h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
       h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
       h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
-        h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+        h('span', {
+          key: 'state',
+          className: stateClass(entry),
+          title: stateTitle(entry),
+        }, stateText(entry)),
+        h('button', {
+          key: 'detect',
+          type: 'button',
+          className: 'iw-btn',
+          disabled: detect.busy,
+          onClick: () => void runDetect([entry]),
+        }, detect.busy ? tr('settingsLspDetecting') : tr('settingsLspDetect')),
         h('button', {
           key: 'install',
           type: 'button',
@@ -13080,6 +13206,9 @@ function IdeLspServersGroup({ tr, store }) {
   // 设置页的左栏标题已经写着「语言服务」，这里直接把服务器列表铺开。
   return h('div', { key: 'lsp', className: 'iw-lsp-pane' }, [
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    detect.failed
+      ? h('div', { key: 'detect-failed', className: 'iw-gesture-hint' }, tr('settingsLspDetectFailed'))
+      : null,
     listNode,
   ])
 }

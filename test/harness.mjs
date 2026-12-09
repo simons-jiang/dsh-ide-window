@@ -4142,7 +4142,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     return { IDE_LSP_SERVERS, ideLangOf, ideLspServerOfLang, ideLspNoProvider, ideLspSetupHint, ideLspGuide, ideLspStateOf }
   `)()
 
-  check(sandbox.IDE_LSP_SERVERS.length === 7, 'the catalog lists the seven circled languages', String(sandbox.IDE_LSP_SERVERS.length))
+  check(sandbox.IDE_LSP_SERVERS.length === 8, 'the catalog lists the eight circled languages', String(sandbox.IDE_LSP_SERVERS.length))
   check(sandbox.IDE_LSP_SERVERS.every((entry) => entry.langs.every((lang) => sandbox.ideLspServerOfLang(lang) === entry)),
     'every language id maps back to its own entry')
   check(sandbox.ideLspServerOfLang('kt') === undefined, 'a language outside the catalog has no entry')
@@ -4198,6 +4198,17 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'ok' }) === 'ok', 'one connected language is enough to show connected')
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'missing', js: 'missing' }) === 'missing', 'all missing shows not configured')
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, {}) === '', 'never queried shows not checked')
+  // 检测把「未检测」变成可行动的结论：命令不在 → 未安装；命令在但没接 → 未配置。
+  check(sandbox.ideLspStateOf({ id: 'python', langs: ['py'] }, {}, { python: { found: false } }) === 'absent',
+    'a missing command shows "not installed"')
+  check(sandbox.ideLspStateOf({ id: 'python', langs: ['py'] }, {}, { python: { found: true, path: '/usr/bin/pyright-langserver' } }) === 'installed',
+    'an installed command that was never queried shows "installed"')
+  check(sandbox.ideLspStateOf({ id: 'python', langs: ['py'] }, { py: 'missing' }, { python: { found: true } }) === 'missing',
+    'installed but unconfigured stays "not configured"')
+  check(sandbox.ideLspStateOf({ id: 'python', langs: ['py'] }, { py: 'missing' }, { python: { found: false } }) === 'absent',
+    'an uninstalled command wins over "not configured"')
+  check(sandbox.ideLspStateOf({ id: 'python', langs: ['py'] }, { py: 'ok' }, { python: { found: false } }) === 'ok',
+    'a working connection stays connected even if the command is not on PATH')
 }
 
 // ---- 用法列表：按行合并，次数按出现次数（IDEA 口径）----

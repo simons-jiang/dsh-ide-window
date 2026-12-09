@@ -44,7 +44,7 @@ async function dictionary(locale) {
  */
 async function guides() {
   const entries = []
-  for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md'], ['lsp-install', 'lsp-install.md'], ['lsp-remove', 'lsp-remove.md']]) {
+  for (const [id, file] of [['navigation', 'navigation.md'], ['install', 'install.md'], ['lsp-install', 'lsp-install.md'], ['lsp-remove', 'lsp-remove.md'], ['lsp-php-install', 'lsp-php-install.md']]) {
     const text = toLf(await readFile(join(here, 'docs', 'guides', file), 'utf8'))
     // 英文版是同目录的 `<名字>.en.md`：没有就沿用中文原文（客户端读纯字符串的
     // 形状仍然可用），有就按语言分档，界面语言切换时复制出去的是对应语言。

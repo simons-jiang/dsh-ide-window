@@ -23,6 +23,7 @@ const navigation = read('navigation.md')
 const install = read('install.md')
 const lspInstall = read('lsp-install.md')
 const lspRemove = read('lsp-remove.md')
+const lspPhpInstall = read('lsp-php-install.md')
 const bundle = readFileSync(join(here, '..', 'client.js'), 'utf8')
 
 check(navigation.length > 2000 && install.length > 1000, 'both guides are substantial',
@@ -40,6 +41,7 @@ check(lspInstall.length > 1000 && lspRemove.length > 600, 'both language-server 
   `${lspInstall.length} / ${lspRemove.length} bytes`)
 check(bundle.includes('# 给 AI：在 DSH 里安装'), 'the bundle carries the language-server install guide')
 check(bundle.includes('# 给 AI：从 DSH 卸载'), 'the bundle carries the language-server remove guide')
+check(bundle.includes('# 给 AI：在 DSH 里安装 PHP 语言服务'), 'the bundle carries the PHP install guide')
 check(bundle.includes('--iw-font-mono') && bundle.includes('.iw-font-preview-code'),
   'the inlined font stylesheet (src/client/font.css) is in the bundle')
 for (const [needle, label] of [
@@ -56,6 +58,19 @@ for (const [needle, label] of [
 ]) {
   check((label.startsWith('remove') ? lspRemove : lspInstall).includes(needle), `language guide: ${label}`)
 }
+
+// PHP 引导：只读服务器、不写项目、按 Composer autoload 按需解析 vendor。
+check(lspPhpInstall.length > 1000, 'the PHP install guide is substantial', `${lspPhpInstall.length} bytes`)
+for (const [needle, label] of [
+  ['npm install -g dsh-lsp-php', 'PHP: installs from npm'],
+  ['github:simons-jiang/dsh-lsp-php', 'PHP: covers the GitHub fallback'],
+  ['cordis.patch.yml', 'PHP: writes the patch file'],
+  ['extensionToLanguage', 'PHP: shows the extension mapping'],
+  ['dsh-lsp-php.mjs', 'PHP: points at the server entry point'],
+  ['lsp-data/dsh-lsp-php', 'PHP: keeps the index outside the workspace'],
+  ['不需要安装 PHP', 'PHP: states that no PHP runtime is needed'],
+  ['"capabilities"', 'PHP: has a preflight initialize'],
+]) check(lspPhpInstall.includes(needle), `PHP guide: ${label}`)
 
 // 导航引导：AI 要照着装的每一步都得在（服务器现在是 dsh-lsp-java 这个 npm 包）。
 for (const [needle, label] of [

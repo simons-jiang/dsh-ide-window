@@ -118,7 +118,7 @@ console.log('\ni18n: 带占位符的模板，调用点把参数都传了')
 
 console.log('\ni18n: 安装引导按语言取原文')
 {
-  for (const [name, english] of [['navigation', 'navigation.en.md'], ['lsp-install', 'lsp-install.en.md'], ['lsp-remove', 'lsp-remove.en.md']]) {
+  for (const [name, english] of [['navigation', 'navigation.en.md'], ['lsp-install', 'lsp-install.en.md'], ['lsp-remove', 'lsp-remove.en.md'], ['lsp-php-install', 'lsp-php-install.en.md']]) {
     const zhText = readFileSync(join(here, '..', 'docs', 'guides', `${name}.md`), 'utf8')
     const enText = readFileSync(join(here, '..', 'docs', 'guides', english), 'utf8')
     check(enText.length > 1000, `${english} is substantial`, `${enText.length} bytes`)
@@ -131,6 +131,7 @@ console.log('\ni18n: 安装引导按语言取原文')
   check(bundle.includes('# Code-navigation install guide (for an AI assistant)'), 'the bundle carries the English navigation guide')
   check(bundle.includes('# For an AI assistant: install the'), 'the bundle carries the English LSP install guide')
   check(bundle.includes('# For an AI assistant: remove the'), 'the bundle carries the English LSP remove guide')
+  check(bundle.includes('# For an AI assistant: install the PHP language service'), 'the bundle carries the English PHP install guide')
   check(bundle.includes('# 代码导航安装引导（给 AI 用）'), 'the bundle still carries the Chinese navigation guide')
 
   // 选择逻辑：语言 id 决定取哪一份；缺英文时退回中文原文。

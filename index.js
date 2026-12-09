@@ -16,7 +16,7 @@
  * connection service answers whether the request may be served at all.
  */
 import { spawn } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
@@ -47,6 +47,7 @@ const ROUTE_THEME = '/dsh-ide/theme'
 const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
 const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
 const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
+const ROUTE_LSP_DETECT = '/dsh-ide/lsp-detect'
 const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
 
 /**
@@ -301,6 +302,95 @@ function locateRipgrep() {
     }
   }
   return undefined
+}
+
+/** One detect request may name at most this many servers. */
+const MAX_DETECT_SERVERS = 32
+
+/**
+ * Directories a language-server command may live in.
+ *
+ * PATH is the source of truth; the extras cover the installs that routinely sit
+ * outside it — `go install` writes `~/go/bin`, and a user-local npm prefix
+ * (`~/.npm-global/bin`) is easy to forget when the shell is not a login shell.
+ * Nothing here is executed or scanned recursively: detection must stay cheap.
+ */
+function executableDirectories() {
+  const fromPath = String(process.env.PATH ?? process.env.Path ?? '').split(delimiter)
+  const extra = platform.name === 'windows'
+    ? []
+    : [join(homedir(), 'go', 'bin'), join(homedir(), '.local', 'bin'), join(homedir(), '.npm-global', 'bin'), '/opt/homebrew/bin', '/usr/local/bin']
+  return [...new Set([...fromPath, ...extra])].filter((dir) => dir !== '')
+}
+
+/**
+ * Whether a command exists in `dirs`, without running it.
+ *
+ * Starting a language server builds an index, so a "检测" button must never
+ * launch one: this only stats files. POSIX requires the execute bit (an
+ * unrelated `gopls` file must not count); Windows appends `PATHEXT`, because the
+ * extension is invisible to `join`.
+ *
+ * @param name - a bare command name; paths are refused.
+ * @param dirs - directories to search, in order.
+ * @param osName - `platform.name`, so the Windows rules can be tested anywhere.
+ * @param pathExt - `PATHEXT` (Windows only).
+ * @returns the first matching path, or `''`.
+ */
+export function findExecutable(name, dirs, osName = platform.name, pathExt = process.env.PATHEXT ?? '') {
+  if (typeof name !== 'string' || name === '' || name === '.' || name === '..') return ''
+  // A path would let the caller choose the file; only a name is accepted.
+  if (name.includes('/') || name.includes('\\')) return ''
+  const extensions = osName === 'windows'
+    ? ['', ...(pathExt === '' ? ['.exe', '.cmd', '.bat'] : pathExt.split(';').map((ext) => ext.trim().toLowerCase()).filter((ext) => ext !== ''))]
+    : ['']
+  for (const dir of Array.isArray(dirs) ? dirs : []) {
+    if (typeof dir !== 'string' || dir === '') continue
+    for (const extension of extensions) {
+      const candidate = join(dir, `${name}${extension}`)
+      try {
+        if (!existsSync(candidate)) continue
+        if (osName !== 'windows') accessSync(candidate, constants.X_OK)
+        return candidate
+      } catch (error) {
+        void error
+      }
+    }
+  }
+  return ''
+}
+
+/**
+ * Answer "do I need to install this?" for a list of language servers.
+ *
+ * Settings used to show only the states a real query had taught it (connected /
+ * unconfigured), so a fresh profile sat on 「未检测」 with no way to ask. This is
+ * the answer: the command is on disk or it is not. It deliberately says nothing
+ * about whether DSH has wired the server up — that is still learned from a real
+ * query, and the client shows both facts separately.
+ *
+ * @param payload - `{bins: [{id, bin}]}`.
+ * @returns `{results: [{id, bin, found, path}]}`, in request order.
+ */
+export function detectLanguageServers(payload) {
+  const list = Array.isArray(payload?.bins) ? payload.bins : []
+  if (list.length === 0) throw new RouteError(400, 'invalid-arguments', 'bins is required')
+  if (list.length > MAX_DETECT_SERVERS) throw new RouteError(400, 'too-many-servers', `at most ${MAX_DETECT_SERVERS} servers per request`)
+  const dirs = executableDirectories()
+  const seen = new Set()
+  const results = list.map((item) => {
+    const id = typeof item?.id === 'string' ? item.id : ''
+    const bin = typeof item?.bin === 'string' ? item.bin : ''
+    if (id === '' || bin === '') throw new RouteError(400, 'invalid-arguments', 'every item needs id and bin')
+    // 只认裸命令名：带路径的写法会让「检测」变成任意文件探测。
+    if (bin.includes('/') || bin.includes('\\')) throw new RouteError(400, 'invalid-arguments', 'bin must be a bare command name')
+    if (seen.has(id)) throw new RouteError(400, 'duplicate-id', `duplicate server id "${id}"`)
+    seen.add(id)
+    const path = findExecutable(bin, dirs)
+    return { id, bin, found: path !== '', path }
+  })
+  logEvent('info', 'lsp', 'detected language servers', results.filter((row) => row.found).map((row) => row.id))
+  return { results }
 }
 
 /**
@@ -2063,7 +2153,7 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_PLUGIN_UPDATE) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_PLUGIN_UPDATE) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
@@ -2111,6 +2201,8 @@ function createHandler(ctx) {
                 ? await openScreenPermission()
               : pathname === ROUTE_LSP_UPDATE
                 ? await lspUpdateCommand(payload)
+              : pathname === ROUTE_LSP_DETECT
+                ? detectLanguageServers(payload)
               : pathname === ROUTE_PLUGIN_UPDATE
                 ? await pluginUpdateCommand(ctx, payload)
             : await query(ctx, payload)
@@ -2227,6 +2319,11 @@ export function apply(ctx) {
     path: ROUTE_LSP_UPDATE,
     handler,
   }), 'dsh-ide-window: lsp update route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_LSP_DETECT,
+    handler,
+  }), 'dsh-ide-window: lsp detect route')
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: ROUTE_PLUGIN_UPDATE,

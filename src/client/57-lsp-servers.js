@@ -2,12 +2,36 @@
  * 语言服务目录：设置页里「语言服务」那一段，以及「点了没有服务的语言」时的引导。
  *
  * 每个条目描述「一个服务器能覆盖的语言」：许可、启动方式、扩展名映射，以及
- * 接线用的 `servers` 片段。安装/卸载的文字来自 `docs/guides/lsp-install.md`
- * 与 `docs/guides/lsp-remove.md`（构建时内联成 `IDE_GUIDES`），这里只做占位符
- * 替换——引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml →
- * 重启 DSH → 验证」。
+ * 接线用的 `servers` 片段。通用安装/卸载引导来自 `docs/guides/lsp-install.md`
+ * 与 `docs/guides/lsp-remove.md`；PHP 走自己的 `lsp-php-install.md`（都是构建时
+ * 内联成 `IDE_GUIDES`），这里只做占位符替换——引导是给 AI 读的，必须能独立
+ * 完成「装包 → 改 cordis.patch.yml → 重启 DSH → 验证」。
  */
 const IDE_LSP_SERVERS = [
+  {
+    id: 'php',
+    languages: 'PHP',
+    langs: ['php'],
+    server: 'dsh-lsp-php',
+    license: 'MIT',
+    start: 'dsh-lsp-php --stdio',
+    install: 'npm install -g github:simons-jiang/dsh-lsp-php',
+    remove: 'npm uninstall -g dsh-lsp-php',
+    probe: 'npm ls -g dsh-lsp-php --depth=0',
+    exts: '.php .phtml',
+    extHint: '.php',
+    bin: 'dsh-lsp-php',
+    yaml: [
+      'php:',
+      '  command: <node>',
+      "  args: ['<prefix>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.php': php",
+      "    '.phtml': php",
+    ].join('\n'),
+    guide: 'lsp-php-install',
+    noteKey: 'lspNotePhp',
+  },
   {
     id: 'typescript',
     languages: 'TypeScript / JavaScript',
@@ -250,7 +274,10 @@ function ideLspGuideField(entry, field, translate) {
 /** 引导占位符替换：<node>/<prefix> 用文字说明，不让 AI 照着占位符原样抄。 */
 function ideLspGuide(entry, action, tr) {
   const translate = typeof tr === 'function' ? tr : (key) => key
-  const template = ideGuideText(action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  const guideId = action === 'install' && typeof entry.guide === 'string'
+    ? entry.guide
+    : (action === 'remove' ? 'lsp-remove' : 'lsp-install')
+  const template = ideGuideText(guideId)
   if (template === '') return ''
   const serverId = (entry.serverIds ?? [entry.id]).join(translate('lspServerIdJoin'))
   return template
@@ -273,11 +300,25 @@ function ideLspGuide(entry, action, tr) {
     .replaceAll('{{NOTE}}', ideLspGuideField(entry, 'note', translate))
 }
 
-/** 条目在设置页的状态：已连接 / 未配置 / 未检测。 */
-function ideLspStateOf(entry, known) {
+/**
+ * 条目在设置页的状态。
+ *
+ * 两个来源，缺一不可：
+ *  - `known`：真实查询学来的（`ok` 查通过、`missing` 宿主说没人接这个扩展名）；
+ *  - `detected`：宿主对命令做的文件系统检查（`found`），回答「装了没」。
+ *
+ * 优先级按「用户下一步该做什么」排：已经能用（ok）> 命令不在（absent，去装）
+ * > 装了但 DSH 没接（missing，去改配置）> 命令在、还没查过（installed）
+ * > 什么都不知道（''）。
+ */
+function ideLspStateOf(entry, known, detected) {
   const states = entry.langs.map((lang) => (known ?? {})[lang]).filter((value) => value !== undefined)
   if (states.includes('ok')) return 'ok'
+  const probe = (detected ?? {})[entry.id]
+  const found = probe !== undefined && typeof probe.found === 'boolean' ? probe.found : undefined
+  if (found === false) return 'absent'
   if (states.length > 0 && states.every((value) => value === 'missing')) return 'missing'
+  if (found === true) return 'installed'
   return ''
 }
 
@@ -312,6 +353,40 @@ async function ideLspUpdateQuery(action) {
 }
 
 /**
+ * 问宿主：这些语言服务器的命令在本机装了没。
+ *
+ * 只查 PATH（外加几个常见的全局 bin 目录），不执行任何命令——一执行就等于
+ * 把服务器拉起来建索引，那不是「检测」该干的事。
+ */
+async function ideLspDetectQuery(entries) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  const bins = (Array.isArray(entries) ? entries : [])
+    .filter((entry) => typeof entry?.bin === 'string' && entry.bin !== '')
+    .map((entry) => ({ id: entry.id, bin: entry.bin }))
+  if (bins.length === 0) return { ok: true, value: {} }
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-detect', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ bins })),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) return { ok: false, error: parsed.error?.code ?? 'failed' }
+    const results = {}
+    for (const row of parsed.value?.results ?? []) {
+      if (typeof row?.id !== 'string') continue
+      results[row.id] = { found: row.found === true, path: typeof row.path === 'string' ? row.path : '' }
+    }
+    return { ok: true, value: results }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'network' }
+  }
+}
+
+/**
  * 宿主失败码 → 当前语言的说明。
  *
  * 存的是 code 而不是句子，同一个失败在中英文界面都能读；未知的 code 用宿主原文。
@@ -342,6 +417,18 @@ function IdeLspServersGroup({ tr, store }) {
   const [guide, setGuide] = React.useState(null)
   const [copyState, setCopyState] = React.useState('')
   const known = state.lspKnown ?? {}
+  // 命令装没装：打开设置时问一次宿主（只查 PATH 上的文件，不启动服务器）。
+  // 之前这里只有「学来的」状态，于是全新环境一直停在「未检测」，用户没法判断。
+  const [detect, setDetect] = React.useState({ busy: false, failed: false, results: {} })
+  const runDetect = React.useCallback(async (entries) => {
+    const list = Array.isArray(entries) && entries.length > 0 ? entries : IDE_LSP_SERVERS
+    setDetect((previous) => ({ ...previous, busy: true }))
+    const result = await ideLspDetectQuery(list)
+    setDetect((previous) => (result.ok
+      ? { busy: false, failed: false, results: { ...previous.results, ...result.value } }
+      : { ...previous, busy: false, failed: true }))
+  }, [])
+  React.useEffect(() => { void runDetect(IDE_LSP_SERVERS) }, [runDetect])
   // Java 服务器（dsh-lsp-java）的版本与一键更新：状态只在打开设置时查一次。
   const [update, setUpdate] = React.useState({ loading: false, busy: false, status: null, message: '', command: '', copied: false })
   const checkUpdate = React.useCallback(async () => {
@@ -392,10 +479,22 @@ function IdeLspServersGroup({ tr, store }) {
     setCopyState(ideCopyToClipboard(`${tr('lspGuidePrefix')}\n\n${text}`) ? 'done' : 'failed')
   }
   const stateText = (entry) => {
-    const status = ideLspStateOf(entry, known)
+    const status = ideLspStateOf(entry, known, detect.results)
     if (status === 'ok') return tr('settingsLspOk')
     if (status === 'missing') return tr('settingsLspMissing')
+    if (status === 'absent') return tr('settingsLspAbsent')
+    if (status === 'installed') return tr('settingsLspInstalled')
     return tr('settingsLspUnknown')
+  }
+  const stateClass = (entry) => {
+    const status = ideLspStateOf(entry, known, detect.results)
+    return `iw-lsp-state${status === '' ? ' unknown' : ` ${status}`}`
+  }
+  // 装了的话把解析到的路径挂在状态上，用户能一眼看出它用的是哪个副本。
+  const stateTitle = (entry) => {
+    const status = ideLspStateOf(entry, known, detect.results)
+    if (status !== 'installed' && status !== 'missing') return ''
+    return detect.results[entry.id]?.path ?? ''
   }
   // Java 的服务器是插件默认装的那一个：放进同一个列表，带版本检查和一键更新。
   const javaRow = h('div', { key: 'java', className: 'iw-lsp-row iw-lsp-java' }, [
@@ -455,7 +554,18 @@ function IdeLspServersGroup({ tr, store }) {
       h('span', { key: 'lang', className: 'iw-lsp-lang' }, entry.languages),
       h('span', { key: 'meta', className: 'iw-lsp-meta' }, `${entry.server} · ${entry.license}`),
       h('div', { key: 'actions', className: 'iw-lsp-actions' }, [
-        h('span', { key: 'state', className: `iw-lsp-state${ideLspStateOf(entry, known) === '' ? ' unknown' : ` ${ideLspStateOf(entry, known)}`}` }, stateText(entry)),
+        h('span', {
+          key: 'state',
+          className: stateClass(entry),
+          title: stateTitle(entry),
+        }, stateText(entry)),
+        h('button', {
+          key: 'detect',
+          type: 'button',
+          className: 'iw-btn',
+          disabled: detect.busy,
+          onClick: () => void runDetect([entry]),
+        }, detect.busy ? tr('settingsLspDetecting') : tr('settingsLspDetect')),
         h('button', {
           key: 'install',
           type: 'button',
@@ -507,6 +617,9 @@ function IdeLspServersGroup({ tr, store }) {
   // 设置页的左栏标题已经写着「语言服务」，这里直接把服务器列表铺开。
   return h('div', { key: 'lsp', className: 'iw-lsp-pane' }, [
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsLspHint')),
+    detect.failed
+      ? h('div', { key: 'detect-failed', className: 'iw-gesture-hint' }, tr('settingsLspDetectFailed'))
+      : null,
     listNode,
   ])
 }
