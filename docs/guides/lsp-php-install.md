@@ -23,7 +23,7 @@
 npm install -g dsh-lsp-php
 ```
 
-npm 上还没有这个版本时，直接从 GitHub 装：
+也可以直接从 GitHub 装（与 npm 包等价；离线或想跟仓库主线时用）：
 
 ```bash
 npm install -g github:simons-jiang/dsh-lsp-php

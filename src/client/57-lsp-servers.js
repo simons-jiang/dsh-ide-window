@@ -15,7 +15,7 @@ const IDE_LSP_SERVERS = [
     server: 'dsh-lsp-php',
     license: 'MIT',
     start: 'dsh-lsp-php --stdio',
-    install: 'npm install -g github:simons-jiang/dsh-lsp-php',
+    install: 'npm install -g dsh-lsp-php',
     remove: 'npm uninstall -g dsh-lsp-php',
     probe: 'npm ls -g dsh-lsp-php --depth=0',
     exts: '.php .phtml',
@@ -419,16 +419,31 @@ function IdeLspServersGroup({ tr, store }) {
   const known = state.lspKnown ?? {}
   // 命令装没装：打开设置时问一次宿主（只查 PATH 上的文件，不启动服务器）。
   // 之前这里只有「学来的」状态，于是全新环境一直停在「未检测」，用户没法判断。
-  const [detect, setDetect] = React.useState({ busy: false, failed: false, results: {} })
-  const runDetect = React.useCallback(async (entries) => {
+  //
+  // 进行中的行按 id 记，不要用一个全局布尔：点一行会让整列按钮一起变成
+  // 「检测中…」再变回来，看着像「全部重查了一遍」（用户实测反馈）。
+  const [detect, setDetect] = React.useState({ pending: {}, failed: false, results: {} })
+  const runDetect = React.useCallback(async (entries, options) => {
     const list = Array.isArray(entries) && entries.length > 0 ? entries : IDE_LSP_SERVERS
-    setDetect((previous) => ({ ...previous, busy: true }))
+    // 打开这一页时的自动检测是静默的：不闪按钮，状态直接落位。
+    const silent = options?.silent === true
+    const ids = list.map((entry) => entry.id)
+    if (!silent) {
+      setDetect((previous) => ({
+        ...previous,
+        pending: { ...previous.pending, ...Object.fromEntries(ids.map((id) => [id, true])) },
+      }))
+    }
     const result = await ideLspDetectQuery(list)
-    setDetect((previous) => (result.ok
-      ? { busy: false, failed: false, results: { ...previous.results, ...result.value } }
-      : { ...previous, busy: false, failed: true }))
+    setDetect((previous) => {
+      const pending = { ...previous.pending }
+      ids.forEach((id) => delete pending[id])
+      return result.ok
+        ? { pending, failed: false, results: { ...previous.results, ...result.value } }
+        : { ...previous, pending, failed: true }
+    })
   }, [])
-  React.useEffect(() => { void runDetect(IDE_LSP_SERVERS) }, [runDetect])
+  React.useEffect(() => { void runDetect(IDE_LSP_SERVERS, { silent: true }) }, [runDetect])
   // Java 服务器（dsh-lsp-java）的版本与一键更新：状态只在打开设置时查一次。
   const [update, setUpdate] = React.useState({ loading: false, busy: false, status: null, message: '', command: '', copied: false })
   const checkUpdate = React.useCallback(async () => {
@@ -563,9 +578,9 @@ function IdeLspServersGroup({ tr, store }) {
           key: 'detect',
           type: 'button',
           className: 'iw-btn',
-          disabled: detect.busy,
+          disabled: detect.pending[entry.id] === true,
           onClick: () => void runDetect([entry]),
-        }, detect.busy ? tr('settingsLspDetecting') : tr('settingsLspDetect')),
+        }, detect.pending[entry.id] === true ? tr('settingsLspDetecting') : tr('settingsLspDetect')),
         h('button', {
           key: 'install',
           type: 'button',

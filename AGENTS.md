@@ -330,7 +330,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
   - 引导文件随包发布（`package.json` 的 `files` 里，中英各一份），`test/guide.mjs` 校验中文原文、`test/i18n.mjs` 校验英文原文与占位符一致、bundle 里两种语言都在。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
 - **语言服务（设置 →「代码工作区」→「语言服务」）**：列 9 个服务器——PHP、TypeScript/JS、Python、Go、C/C++、Shell、SQL、YAML/JSON/HTML/CSS、Markdown；每行显示服务器名、许可、启动命令、扩展名与状态，右侧「安装 / 卸载」展开一段**给 AI 的引导**（来自 `docs/guides/lsp-install.md` / `lsp-remove.md`，构建时内联进 `IDE_GUIDES`，运行时用条目的 `yaml`/`install`/`remove` 替换 `{{…}}` 占位符），可复制、也可直接选中全文。
-  - 状态有两个来源：**学来的**（查询成功记 `ok`「已连接」，宿主回 `LSP_UNAVAILABLE`（`no LSP provider handles`）记 `missing`「未配置」）+ **点「检测」学来的**（`/dsh-ide/lsp-detect` 只查 PATH 上命令在不在，**绝不执行命令**——探测查询会把服务器拉起来建索引）。优先级：`ok` > 命令不在（`absent`「未安装」）> `missing`「未配置」> 命令在（`installed`「已安装」）> 「未检测」。进这一页会自动检测一次，每行也能单测；装了的话把解析到的路径挂在状态标签的 `title` 上。**不要**为了让状态变绿去发探测查询。
+  - 状态有两个来源：**学来的**（查询成功记 `ok`「已连接」，宿主回 `LSP_UNAVAILABLE`（`no LSP provider handles`）记 `missing`「未配置」）+ **点「检测」学来的**（`/dsh-ide/lsp-detect` 只查 PATH 上命令在不在，**绝不执行命令**——探测查询会把服务器拉起来建索引）。优先级：`ok` > 命令不在（`absent`「未安装」）> `missing`「未配置」> 命令在（`installed`「已安装」）> 「未检测」。进这一页会自动检测一次（**静默**，不闪按钮），每行也能单测；**进行中的行按 id 记**（`detect.pending[id]`），不要用一个全局 `busy`——那会让整列按钮一起变「检测中…」再变回来，用户以为「点一行查了全部」（实测反馈）。装了的话把解析到的路径挂在状态标签的 `title` 上。**不要**为了让状态变绿去发探测查询。
   - 点到没有服务器的语言（目录里有）时：双击 / ⌘+单击失败会弹 `IdeLspPromptDialog`（`40-panel.js` 渲染，`state.lspPrompt`），里面是安装引导 + 「设置 → 代码工作区 → 语言服务」的指路；目录外的语言维持原来的「未找到定义」。
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。

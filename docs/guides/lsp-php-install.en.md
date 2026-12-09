@@ -26,7 +26,8 @@ definition, references, implementation and hover. It is pure Node: **no PHP runt
 npm install -g dsh-lsp-php
 ```
 
-When npm does not have this version yet, install straight from GitHub:
+You can also install straight from GitHub (equivalent to the npm package; useful offline
+or to track the repository's main branch):
 
 ```bash
 npm install -g github:simons-jiang/dsh-lsp-php
