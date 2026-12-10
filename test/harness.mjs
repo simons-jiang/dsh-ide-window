@@ -1742,6 +1742,14 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const accessor = grabSource('openAccessorProperty', '30-code.js')
   const typeLookup = grabSource('openLocalType', '30-code.js')
   const implementation = grabSource('openImplementation', '30-code.js')
+  // 打开「已编辑」卡片里的文件时要落到被改的那一行，不是第 1 行。
+  const firstChangedLine = new Function(`${grabSource('ideFirstChangedLine', '68-grep.js')}\nreturn ideFirstChangedLine`)()
+  check(firstChangedLine([{ start: 12, end: 14 }, { start: 40, end: 41 }]) === 12,
+    'a file opens on its first changed hunk', String(firstChangedLine([{ start: 12, end: 14 }, { start: 40, end: 41 }])))
+  check(firstChangedLine([{ start: 40, end: 41 }, { start: 12, end: 14 }]) === 12, 'hunk order does not matter')
+  check(firstChangedLine([{ start: 0, end: 0, kind: 'deleted' }]) === 0, 'a zero anchor is not a line')
+  check(firstChangedLine([]) === 0 && firstChangedLine(undefined) === 0, 'no hunks opens at the top')
+
   const matcher = new Function(`${grabSource('ideIsMethodDeclaration', '30-code.js')}\nreturn ideIsMethodDeclaration`)()
   check(matcher('    private final AdminUserSubjectAccountClient adminUserSubjectAccountClient;', 'AdminUserSubjectAccountClient') === false,
     '字段声明的类型不是方法声明（否则双击类型只说「当前位置就是定义」而不是进 jar）')

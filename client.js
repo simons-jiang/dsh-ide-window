@@ -21201,6 +21201,24 @@ async function ideDiffQuery(root, path, signal) {
   }
 }
 
+/**
+ * The first line a file's uncommitted changes touch, or 0 when it has none.
+ *
+ * 「已编辑」卡片只带路径；打开文件时应该落到被改的那一块，而不是第 1 行。
+ * `git diff -U0` 的每个 hunk 都带新文件的起始行，取最小者即可。
+ *
+ * @param hunks - `/dsh-ide/diff` 的 `hunks`：`{ start, end, kind }`（1 基）。
+ */
+function ideFirstChangedLine(hunks) {
+  let first = 0
+  for (const hunk of Array.isArray(hunks) ? hunks : []) {
+    const start = Number(hunk?.start)
+    if (!Number.isFinite(start) || start < 1) continue
+    if (first === 0 || start < first) first = start
+  }
+  return first
+}
+
 /** The status route, resolved against the page base. */
 function ideStatusUrl() {
   const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
@@ -29489,11 +29507,23 @@ function apply(ctx) {
    */
   ctx.effect(() => {
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+    // 「已编辑」卡片只带路径；打开后要求 git 给出这块改动从哪一行开始，
+    // 落到被编辑的代码上，而不是永远停在文件开头（用户实测）。
+    const revealFirstChange = async (path) => {
+      const answer = await ideDiffQuery(store.getState().rootPath, path).catch(() => undefined)
+      if (answer === undefined || answer.ok !== true) return
+      const line = ideFirstChangedLine(answer.hunks)
+      if (line <= 0) return
+      // 用户可能已经切到别处了：只在还停在这个文件上时才滚过去。
+      if (store.getState().activePath !== path) return
+      store.openAt(path, line)
+    }
     const openInWorkspace = (path) => {
       if (path === '') return false
       if (!store.openAt(path, undefined)) return false
       store.setNotice('')
       selectPanel(IDE_PANEL_ID)
+      void revealFirstChange(path)
       return true
     }
     const cardPath = (card) => ideRelativeWorkspacePath(

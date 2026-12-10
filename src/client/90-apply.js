@@ -976,11 +976,23 @@ function apply(ctx) {
    */
   ctx.effect(() => {
     if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return undefined
+    // 「已编辑」卡片只带路径；打开后要求 git 给出这块改动从哪一行开始，
+    // 落到被编辑的代码上，而不是永远停在文件开头（用户实测）。
+    const revealFirstChange = async (path) => {
+      const answer = await ideDiffQuery(store.getState().rootPath, path).catch(() => undefined)
+      if (answer === undefined || answer.ok !== true) return
+      const line = ideFirstChangedLine(answer.hunks)
+      if (line <= 0) return
+      // 用户可能已经切到别处了：只在还停在这个文件上时才滚过去。
+      if (store.getState().activePath !== path) return
+      store.openAt(path, line)
+    }
     const openInWorkspace = (path) => {
       if (path === '') return false
       if (!store.openAt(path, undefined)) return false
       store.setNotice('')
       selectPanel(IDE_PANEL_ID)
+      void revealFirstChange(path)
       return true
     }
     const cardPath = (card) => ideRelativeWorkspacePath(
