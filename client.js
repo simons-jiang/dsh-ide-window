@@ -655,6 +655,185 @@ window.__ModuleLoader__.load({
     "settingsVersionUnavailable": "This profile has no plugin manager",
     "settingsVersionRefused": "This install cannot update itself (only npm/Git installs can)",
     "floatBallLabel": "Chat",
+    "gitBranchTitle": "Git branch: {branch}",
+    "gitDetached": "Detached HEAD",
+    "gitAhead": "{count} ahead",
+    "gitBehind": "{count} behind",
+    "gitDirty": "{count} uncommitted",
+    "gitChanges": "{count} changed files",
+    "gitNoChanges": "No changes",
+    "gitSearchPlaceholder": "Search branches and actions",
+    "gitBusy": "Working…",
+    "gitRefresh": "Refresh Git status",
+    "gitRecent": "Recent",
+    "gitLocal": "Local",
+    "gitRemote": "Remote",
+    "gitNoMatches": "No matching branch or action",
+    "gitUpdate": "Update project…",
+    "gitCommit": "Commit…",
+    "gitPush": "Push…",
+    "gitNewBranch": "New branch…",
+    "gitMerge": "Merge branch…",
+    "gitAbortMerge": "Abort merge",
+    "gitNoUpstreamShort": "No upstream",
+    "gitPublishHintShort": "Publish branch",
+    "gitUpToDate": "Already up to date",
+    "gitSwitchSuccess": "Switched to {branch}",
+    "gitAbortSuccess": "Merge aborted",
+    "gitCancel": "Cancel",
+    "gitCommitTitle": "Commit changes",
+    "gitCommitOn": "On branch {branch}",
+    "gitCommitMessage": "Commit message",
+    "gitCommitPlaceholder": "Describe this change…",
+    "gitCommitAmend": "Amend the last commit",
+    "gitCommitSelected": "{count} of {total} files selected",
+    "gitCommitAndPush": "Commit and push",
+    "gitCommitButton": "Commit",
+    "gitCommitSuccess": "Committed {sha}: {subject}",
+    "gitCommitPushFailed": "Committed {sha}, but the push failed",
+    "gitCommitEmptyMessage": "Enter a commit message",
+    "gitCommitNone": "Select at least one file",
+    "gitPushTitle": "Push commits",
+    "gitPushTo": "Push to {target}",
+    "gitPushButton": "Push",
+    "gitPushNothing": "Nothing to push",
+    "gitPushSuccess": "Pushed {branch}",
+    "gitPushPublished": "Published {branch}, tracking {remote}",
+    "gitPublishTitle": "Publish branch",
+    "gitPublishBranch": "Publish branch",
+    "gitPublishConfirm": "Branch {branch} has no upstream yet; it will be pushed and tracked",
+    "gitPublishNoCommits": "No commits to publish yet",
+    "gitUpdateTitle": "Update project",
+    "gitUpdateHint": "Update {branch} from {upstream}",
+    "gitUpdateIncoming": "{count} incoming commits",
+    "gitUpdateButton": "Update",
+    "gitStrategyMerge": "Merge",
+    "gitStrategyRebase": "Rebase",
+    "gitPullDone": "Updated {branch}",
+    "gitCreateTitle": "New branch",
+    "gitCreateFrom": "Create from {branch}",
+    "gitCreatePlaceholder": "Branch name, e.g. feature/order-export",
+    "gitCreateCheckout": "Check out after creating",
+    "gitCreateButton": "Create",
+    "gitCreateSuccess": "Created and switched to {branch}",
+    "gitCreateDone": "Created branch {branch}",
+    "gitMergeTitle": "Merge branch",
+    "gitMergeInto": "Merge into {branch}",
+    "gitMergeButton": "Merge",
+    "gitMergeSuccess": "Merged {name}",
+    "gitMergeConflict": "Merge conflicts must be resolved in a terminal (or abort the merge)",
+    "gitNoWorkspace": "The workspace is not ready",
+    "gitNetworkError": "Network request failed",
+    "gitNoUpstream": "The current branch has no upstream branch",
+    "gitNoRemote": "The repository has no remote",
+    "gitInvalidBranch": "Invalid branch name: {name}",
+    "gitBranchExists": "Branch {name} already exists",
+    "gitUnknownBranch": "Branch {name} does not exist",
+    "gitSameBranch": "Cannot merge a branch into itself",
+    "gitDetachedHint": "Detached HEAD; switch to a branch first",
+    "gitNoRepo": "This workspace is not a Git repository",
+    "gitReadOnly": "A read-only session cannot run Git writes",
+    "gitOpFailed": "Git operation failed",
+    "gitOpFailedStep": "{step} failed",
+    "gitStepAdd": "Staging",
+    "gitStepCommit": "Commit",
+    "gitStepPush": "Push",
+    "gitStepPull": "Update",
+    "gitStepMerge": "Merge",
+    "gitStepSwitch": "Switch branch",
+    "gitStepCreateBranch": "Create branch",
+    "gitStepAbortMerge": "Abort merge",
+    "gitFetching": "Fetching from the remote…",
+    "gitStepFetch": "Fetch",
+    "gitResolveConflicts": "Resolve conflicts…",
+    "gitConflictFiles": "{count} conflicted files",
+    "gitFinishMerge": "Finish merge…",
+    "gitConflictsTitle": "Git Merge Problems",
+    "gitConflictsResolved": "All conflicts are resolved. You can finish the merge.",
+    "gitConflictsDesc": "These files have conflicts. Double-click one to open the merge tool; when every file is resolved, click Finish Merge.",
+    "gitConflictAbort": "Don't merge",
+    "gitConflictSmartMerge": "Smart merge",
+    "gitConflictFinish": "Finish merge",
+    "gitConflictLoading": "Reading conflicts…",
+    "gitConflictOpenHint": "Double-click to resolve",
+    "gitConflictStatusBoth": "Conflict",
+    "gitConflictStatusBothAdded": "Added by both",
+    "gitConflictStatusDeletedByThem": "Deleted on remote",
+    "gitConflictStatusDeletedByUs": "Deleted locally",
+    "gitConflictStatusAddedByUs": "Added locally",
+    "gitConflictStatusAddedByThem": "Added on remote",
+    "gitConflictStatusBothDeleted": "Deleted by both",
+    "gitConflictsDoneHint": "No conflicted files remain.",
+    "gitConflictFinished": "Conflicts resolved; merge completed",
+    "gitConflictNotice": "The merge has conflicts; resolve them first",
+    "gitConflictEditorTitle": "Merge conflict: {path}",
+    "gitConflictEditorHint": "The result starts from the base revision and is editable. Accept or ignore each change on either side; overlapping changes are conflicts. After >> / << the button becomes ↺; undo it to accept again.",
+    "gitConflictBinary": "Binary files cannot be merged visually; choose the local or the remote version.",
+    "gitConflictUseOurs": "Use local version",
+    "gitConflictUseTheirs": "Use remote version",
+    "gitConflictTooLarge": "The file is too large to merge in the panel; resolve it in a terminal.",
+    "gitConflictBlock": "Conflict {index}",
+    "gitConflictLines": "Lines {start}–{end}",
+    "gitConflictLocal": "Local changes",
+    "gitConflictRemote": "Remote changes",
+    "gitConflictResult": "Result",
+    "gitConflictAcceptOurs": "Accept local",
+    "gitConflictAcceptTheirs": "Accept remote",
+    "gitConflictAcceptBoth": "Keep both",
+    "gitConflictPosition": "{current} / {total} conflicts",
+    "gitConflictPrev": "Previous conflict",
+    "gitConflictNext": "Next conflict",
+    "gitConflictAcceptAllOurs": "Accept all local",
+    "gitConflictAcceptAllTheirs": "Accept all remote",
+    "gitConflictNoBlocks": "This file has no conflict markers; it may have been resolved elsewhere.",
+    "gitConflictEmptySide": "(empty)",
+    "gitConflictNoContent": "(file does not exist)",
+    "gitConflictApply": "Apply changes",
+    "gitConflictFileResolved": "Resolved {path}; back to the conflict list",
+    "gitConflictChooseAll": "Choose a side for every conflict first",
+    "gitConflictRemainingLeft": "{remaining} files are still unresolved",
+    "gitNoMergeInProgress": "No merge or rebase is in progress",
+    "gitConflictTakeOurs": "Add this local block to the result",
+    "gitConflictTakeTheirs": "Add this remote block to the result",
+    "gitConflictDropOurs": "Leave this local block out of the result",
+    "gitConflictDropTheirs": "Leave this remote block out of the result",
+    "gitConflictUnresolved": "Conflict {index}: click » in the left or right pane to add it",
+    "gitConflictExcluded": "Conflict {index}: neither side was added",
+    "gitConflictUndoOurs": "Undo: remove this local block from the result",
+    "gitConflictUndoTheirs": "Undo: remove this remote block from the result",
+    "gitConflictApplyNonConflicting": "Apply non-conflicting changes",
+    "gitConflictResetAll": "Reset all choices",
+    "gitConflictTakeHunk": "Apply this change",
+    "gitConflictDropHunk": "Ignore this change",
+    "gitConflictUndoHunk": "Undo this change",
+    "gitConflictDeletedBlock": "{count} deleted lines",
+    "gitConflictManualHint": "Edited manually",
+    "gitConflictRestoreAuto": "Restore auto result",
+    "gitBranchActions": "Branch actions",
+    "gitBranchCheckout": "Check out",
+    "gitBranchMergeInto": "Merge {branch} into {current}",
+    "gitBranchPush": "Push",
+    "gitOnlyCurrent": "Current branch only",
+    "gitCurrentBranch": "Current branch",
+    "gitOnlyLocal": "Local branches only",
+    "gitConflictMarkersLeft": "Some files still contain conflict markers; resolve them before finishing the merge",
+    "gitConflictStillUnresolved": "There are still unresolved conflicts in this merge",
+    "gitMergeDoneTitle": "Merge complete",
+    "gitMergeDoneRebaseTitle": "Rebase complete",
+    "gitMergeDoneBody": "The conflict is resolved and your local commit is updated; no extra commit is needed. Push to make it visible on the remote.",
+    "gitMergeDoneNoUpstream": "Branch {branch} has no upstream yet; pushing will publish it and set tracking.",
+    "gitMergeDoneAhead": "Branch {branch} is {count} commit(s) ahead of the remote; push to sync it.",
+    "gitMergeDoneSynced": "Branch {branch} is already in sync with the remote.",
+    "gitMergeDoneLater": "Later",
+    "gitBranchUpdate": "Update",
+    "gitBranchUpdated": "Branch {branch} updated to {to}",
+    "gitBranchUpToDate": "Branch {branch} is up to date",
+    "gitCurrentBranchUpdate": "Use Update Project for the current branch",
+    "gitBranchDiverged": "Branch {branch} has diverged from its upstream (ahead {ahead}, behind {behind}); check it out to update",
+    "gitBranchCheckedOut": "Branch {branch} is checked out in another worktree and cannot be updated directly",
+    "gitUpdateInProgress": "Finish the current merge or rebase before updating another branch",
+    "gitStepUpdateBranch": "update branch",
+    "gitBranchUpdateConflicts": "Updating branch {branch} produced conflicts; check it out to resolve them",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1303,6 +1482,185 @@ window.__ModuleLoader__.load({
     "settingsVersionUnavailable": "当前 profile 没有插件管理器",
     "settingsVersionRefused": "当前安装方式不支持自动更新（只有 npm / Git 安装能更新）",
     "floatBallLabel": "对话",
+    "gitBranchTitle": "Git 分支：{branch}",
+    "gitDetached": "游离 HEAD",
+    "gitAhead": "领先 {count}",
+    "gitBehind": "落后 {count}",
+    "gitDirty": "未提交：{count}",
+    "gitChanges": "{count} 个文件有改动",
+    "gitNoChanges": "没有改动",
+    "gitSearchPlaceholder": "搜索分支和操作",
+    "gitBusy": "执行中…",
+    "gitRefresh": "刷新 Git 状态",
+    "gitRecent": "最近",
+    "gitLocal": "本地",
+    "gitRemote": "远程",
+    "gitNoMatches": "没有匹配的分支或操作",
+    "gitUpdate": "更新项目…",
+    "gitCommit": "提交…",
+    "gitPush": "推送…",
+    "gitNewBranch": "新建分支…",
+    "gitMerge": "合并分支…",
+    "gitAbortMerge": "中止合并",
+    "gitNoUpstreamShort": "没有上游分支",
+    "gitPublishHintShort": "发布分支",
+    "gitUpToDate": "已经是最新",
+    "gitSwitchSuccess": "已切换到 {branch}",
+    "gitAbortSuccess": "已中止合并",
+    "gitCancel": "取消",
+    "gitCommitTitle": "提交更改",
+    "gitCommitOn": "当前分支 {branch}",
+    "gitCommitMessage": "提交信息",
+    "gitCommitPlaceholder": "描述这次改动…",
+    "gitCommitAmend": "修改上一次提交",
+    "gitCommitSelected": "已选 {count} / {total} 个文件",
+    "gitCommitAndPush": "提交并推送",
+    "gitCommitButton": "提交",
+    "gitCommitSuccess": "已提交 {sha}：{subject}",
+    "gitCommitPushFailed": "已提交 {sha}，但推送失败",
+    "gitCommitEmptyMessage": "请填写提交信息",
+    "gitCommitNone": "请至少选择一个文件",
+    "gitPushTitle": "推送提交",
+    "gitPushTo": "推送到 {target}",
+    "gitPushButton": "推送",
+    "gitPushNothing": "没有需要推送的提交",
+    "gitPushSuccess": "已推送 {branch}",
+    "gitPushPublished": "已发布 {branch}，跟踪 {remote}",
+    "gitPublishTitle": "发布分支",
+    "gitPublishBranch": "发布分支",
+    "gitPublishConfirm": "当前分支 {branch} 还没有上游分支，将推送到远端并建立跟踪",
+    "gitPublishNoCommits": "还没有提交可发布",
+    "gitUpdateTitle": "更新项目",
+    "gitUpdateHint": "{branch} 将合并来自 {upstream} 的更新",
+    "gitUpdateIncoming": "{count} 个传入提交",
+    "gitUpdateButton": "更新",
+    "gitStrategyMerge": "合并",
+    "gitStrategyRebase": "变基",
+    "gitPullDone": "已更新 {branch}",
+    "gitCreateTitle": "新建分支",
+    "gitCreateFrom": "从 {branch} 创建",
+    "gitCreatePlaceholder": "分支名，例如 feature/order-export",
+    "gitCreateCheckout": "创建后切换到此分支",
+    "gitCreateButton": "创建",
+    "gitCreateSuccess": "已创建并切换到 {branch}",
+    "gitCreateDone": "已创建分支 {branch}",
+    "gitMergeTitle": "合并分支",
+    "gitMergeInto": "合并到当前分支 {branch}",
+    "gitMergeButton": "合并",
+    "gitMergeSuccess": "已合并 {name}",
+    "gitMergeConflict": "合并产生冲突，请在终端解决后提交，或中止合并",
+    "gitNoWorkspace": "工作区还没准备好",
+    "gitNetworkError": "网络请求失败",
+    "gitNoUpstream": "当前分支没有上游分支",
+    "gitNoRemote": "仓库没有配置远端",
+    "gitInvalidBranch": "分支名不合法：{name}",
+    "gitBranchExists": "分支 {name} 已存在",
+    "gitUnknownBranch": "分支 {name} 不存在",
+    "gitSameBranch": "不能把分支合并到它自己",
+    "gitDetachedHint": "当前处于游离 HEAD，请先切换到分支",
+    "gitNoRepo": "当前工作区不是 Git 仓库",
+    "gitReadOnly": "只读会话不能执行 Git 写操作",
+    "gitOpFailed": "Git 操作失败",
+    "gitOpFailedStep": "{step}失败",
+    "gitStepAdd": "暂存文件",
+    "gitStepCommit": "提交",
+    "gitStepPush": "推送",
+    "gitStepPull": "更新",
+    "gitStepMerge": "合并",
+    "gitStepSwitch": "切换分支",
+    "gitStepCreateBranch": "新建分支",
+    "gitStepAbortMerge": "中止合并",
+    "gitFetching": "正在获取远端…",
+    "gitStepFetch": "获取远端",
+    "gitResolveConflicts": "解决冲突…",
+    "gitConflictFiles": "{count} 个冲突文件",
+    "gitFinishMerge": "完成合并…",
+    "gitConflictsTitle": "Git 合并 问题",
+    "gitConflictsResolved": "所有冲突已解决，可以完成合并。",
+    "gitConflictsDesc": "以下文件存在冲突。双击文件打开合并工具；全部解决后点击「完成合并」。",
+    "gitConflictAbort": "不合并",
+    "gitConflictSmartMerge": "智能合并",
+    "gitConflictFinish": "完成合并",
+    "gitConflictLoading": "正在读取冲突…",
+    "gitConflictOpenHint": "双击解决",
+    "gitConflictStatusBoth": "冲突",
+    "gitConflictStatusBothAdded": "双方新增",
+    "gitConflictStatusDeletedByThem": "远程已删除",
+    "gitConflictStatusDeletedByUs": "本地已删除",
+    "gitConflictStatusAddedByUs": "本地新增",
+    "gitConflictStatusAddedByThem": "远程新增",
+    "gitConflictStatusBothDeleted": "双方删除",
+    "gitConflictsDoneHint": "没有待解决的冲突文件。",
+    "gitConflictFinished": "冲突已解决，合并完成",
+    "gitConflictNotice": "合并产生冲突，请先解决",
+    "gitConflictEditorTitle": "合并冲突：{path}",
+    "gitConflictEditorHint": "中间结果从 base 开始，可直接编辑；左右栏每个 change 都能接受或忽略，重叠的 change 是冲突。点过 >> / << 后变成 ↺，撤销后才能再点。",
+    "gitConflictBinary": "二进制文件无法可视化合并，请选择保留本地或远程版本。",
+    "gitConflictUseOurs": "使用本地版本",
+    "gitConflictUseTheirs": "使用远程版本",
+    "gitConflictTooLarge": "文件过大，无法在面板内合并，请在终端解决。",
+    "gitConflictBlock": "冲突 {index}",
+    "gitConflictLines": "第 {start}–{end} 行",
+    "gitConflictLocal": "本地更改",
+    "gitConflictRemote": "远程更改",
+    "gitConflictResult": "结果",
+    "gitConflictAcceptOurs": "接受本地",
+    "gitConflictAcceptTheirs": "接受远程",
+    "gitConflictAcceptBoth": "保留双方",
+    "gitConflictPosition": "第 {current} / {total} 个冲突",
+    "gitConflictPrev": "上一个冲突",
+    "gitConflictNext": "下一个冲突",
+    "gitConflictAcceptAllOurs": "全部接受本地",
+    "gitConflictAcceptAllTheirs": "全部接受远程",
+    "gitConflictNoBlocks": "这个文件没有冲突标记，可能已经在外部解决。",
+    "gitConflictEmptySide": "（空）",
+    "gitConflictNoContent": "（文件不存在）",
+    "gitConflictApply": "应用更改",
+    "gitConflictFileResolved": "已解决 {path}，回到冲突列表",
+    "gitConflictChooseAll": "请先为每个冲突选择保留哪一边",
+    "gitConflictRemainingLeft": "还有 {remaining} 个文件未解决",
+    "gitNoMergeInProgress": "当前没有进行中的合并或变基",
+    "gitConflictTakeOurs": "把本地这段加入结果",
+    "gitConflictTakeTheirs": "把远程这段加入结果",
+    "gitConflictDropOurs": "不把本地这段加入结果",
+    "gitConflictDropTheirs": "不把远程这段加入结果",
+    "gitConflictUnresolved": "冲突 {index}：在左/右栏点 » 加入结果",
+    "gitConflictExcluded": "冲突 {index}：两侧都没有加入",
+    "gitConflictUndoOurs": "撤销：把本地这段移出结果",
+    "gitConflictUndoTheirs": "撤销：把远程这段移出结果",
+    "gitConflictApplyNonConflicting": "应用不冲突的更改",
+    "gitConflictResetAll": "还原所有选择",
+    "gitConflictTakeHunk": "应用这处更改",
+    "gitConflictDropHunk": "忽略这处更改",
+    "gitConflictUndoHunk": "撤销这处更改",
+    "gitConflictDeletedBlock": "删除 {count} 行",
+    "gitConflictManualHint": "手动编辑中",
+    "gitConflictRestoreAuto": "还原为自动结果",
+    "gitBranchActions": "分支操作",
+    "gitBranchCheckout": "签出",
+    "gitBranchMergeInto": "将 {branch} 合并到 {current}",
+    "gitBranchPush": "推送",
+    "gitOnlyCurrent": "仅当前分支",
+    "gitCurrentBranch": "当前分支",
+    "gitOnlyLocal": "仅本地分支",
+    "gitConflictMarkersLeft": "还有文件包含冲突标记，请先解决后再完成合并",
+    "gitConflictStillUnresolved": "当前合并中依然有冲突未解决",
+    "gitMergeDoneTitle": "合并已完成",
+    "gitMergeDoneRebaseTitle": "变基已完成",
+    "gitMergeDoneBody": "冲突已解决，本地提交已更新，不需要再提交。推送后远程和协作者才能看到。",
+    "gitMergeDoneNoUpstream": "分支 {branch} 还没有上游，推送时会同时发布并建立跟踪。",
+    "gitMergeDoneAhead": "分支 {branch} 领先远程 {count} 个提交，需要推送才会同步。",
+    "gitMergeDoneSynced": "分支 {branch} 已与远程同步。",
+    "gitMergeDoneLater": "稍后处理",
+    "gitBranchUpdate": "更新",
+    "gitBranchUpdated": "分支 {branch} 已更新到 {to}",
+    "gitBranchUpToDate": "分支 {branch} 已是最新",
+    "gitCurrentBranchUpdate": "当前分支请使用「更新项目」",
+    "gitBranchDiverged": "分支 {branch} 与上游已分叉（领先 {ahead}、落后 {behind}），请签出后更新",
+    "gitBranchCheckedOut": "分支 {branch} 正在另一个工作树中，无法直接更新",
+    "gitUpdateInProgress": "请先完成当前合并或变基，再更新其他分支",
+    "gitStepUpdateBranch": "更新分支",
+    "gitBranchUpdateConflicts": "分支 {branch} 更新时发生冲突，请签出该分支后解决",
   }
   const IDE_GUIDES = {
     "navigation": { zh: "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n", en: "# Code-navigation install guide (for an AI assistant)\n\n> **This file is written for an AI assistant, not for the end user.** The user will paste the whole\n> thing to you and ask you to set up **code navigation** in DSH (DeepSeek Harness) on their machine.\n> The Java language server is [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java): a read-only\n> npm package (about 600 KB) that indexes with tree-sitter and keeps the index **outside the workspace**.\n> It needs no account and no multi-hundred-MB IDE download. The user does not need to know the\n> commands: you run them and explain in one sentence. Go step by step.\n>\n> Target state: DSH's `ctx.lsp` is mounted, the code workspace's \"code navigation is not ready\" banner\n> is gone, double-clicking a method jumps to it, and `⌥+click` shows the call chain.\n\n## 0. Look at the machine first (do not skip)\n\nRun the following per platform and **state the results in one line in your reply** before touching anything:\n\n| What to find out | macOS | Windows |\n|---|---|---|\n| OS and architecture | `uname -sm` (`Darwin arm64` / `Darwin x86_64`) | `$env:PROCESSOR_ARCHITECTURE` (`ARM64` / `AMD64`) |\n| DSH version | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| Profile name | `desktop` by default; run `ls ~/.dsh/profiles` to see whether `web` etc. exist | `dir %USERPROFILE%\\.dsh\\profiles` |\n| Pipeline packages installed? | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | same |\n| Server already installed? | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | same |\n| Node shipped with DSH | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **Profile name**: the profile the user normally opens is `desktop` (the DSH desktop app); it is\n  `web` only if they explicitly use a Web profile. Ask if unsure.\n- **The version number is the pipeline package version**: something like `0.2.2-rc.5`. It **must match\n  the DSH build**; hard-coding it breaks on the next upgrade.\n- Below, `$DSH` means `~/.dsh` (`%USERPROFILE%\\.dsh` on Windows), `$P` is the profile name, and\n  `$DSH_VERSION` is the version read in step 0 (for example `0.2.2-rc.5`).\n- `dsh-lsp-java` only requires Node >= 20; DSH ships 24.x, so use that and do not depend on PATH.\n\n## 1. Install the server (`dsh-lsp-java`, one npm package)\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # this file must exist\n```\n\n```powershell\n# Windows (PowerShell)\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **If the global install fails, do not sudo the npm cache** (`EACCES` / `EPERM`, usually because the\n  cache has files owned by root). Install into the user directory instead and point `SERVER` at\n  `node_modules`:\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- If the machine already has a source checkout you may use that path\n  (`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`), but you **must install its dependencies first**:\n  `npm install --omit=dev` (or `pnpm install --prod`). Copying only `src/` fails with\n  `Cannot find module 'vscode-languageserver'`.\n- Record the version (state it in the report): `npm ls -g --depth=0 dsh-lsp-java`.\n\nThe `command` Node must also be an **absolute path**; prefer the one shipped with DSH (the GUI's PATH is\noften only `/usr/bin:/bin`):\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\nRun `<NODE> -v` once to confirm >= 20; if the path does not exist, find the real one with\n`ls ~/.dsh/dsh-runtimes/*/dependencies/node/` rather than falling back to a system `node` that may not exist.\n\n## 2. Install the pipeline packages (the LSP pipeline, not the server itself)\n\nThe pipeline is two npm packages published by DSH itself; their versions **follow the DSH version**:\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows (PowerShell, run inside the profile directory)\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **Use DSH's own pnpm**, otherwise a store version mismatch reports `ERR_PNPM_UNEXPECTED_STORE`:\n  - macOS: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - If the bundled one is missing, use `pnpm` from PATH; if neither exists, `npm i -g pnpm` (user directory, no sudo).\n- **If it will not install** (that version is not published yet): retry with `@latest` and say so in the report.\n- The install prints \"declares no dsh.bundle\" — **that is normal**; pipeline packages are mounted by the\n  `cordis.patch.yml` from step 3.\n- If the user also wants the **agent to use the `lsp` tool** (definition/references/implementation/hover),\n  install `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION` as well and add it as an `insert` entry in the step-3 patch;\n  skip it when the code workspace is the only caller.\n\n## 3. Edit the profile's `cordis.patch.yml`\n\nThe file is `$DSH/profiles/$P/cordis.patch.yml`; **it is a top-level YAML array**.\n\n### Case A: the profile has no `lsp` / `lsp-stdio` yet\n\nInsert the block below **at the very top** (create the file if it does not exist) and replace `<…>` with the\nreal absolute paths found in step 1:\n\n```yaml\n# Code navigation: dsh-lsp-java (read-only Java language server)\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <absolute NODE path>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <absolute SERVER path>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### Case B: the profile already mounts `lsp-stdio` (left over from wiring a language service before)\n\n**Do not insert again**; override `servers.java` by id:\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <absolute NODE path>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <absolute SERVER path>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\nDelete **all** old launch flags (`--eula=…`, `--system-path=…`, `--data-sharing=…`, `--log-level=…` and the\nlike) and any `command:` pointing at the old server; keep only the block above — leaving them makes the\nserver fail to start. Keep other language entries under `servers` untouched.\n\n### Path rules\n\n- `command` and `args[0]` must be **absolute paths**: DSH spawns directly, without a shell, so `~` and\n  environment variables are not expanded.\n- `indexDir` is optional; it defaults to `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`. When present it must be\n  absolute and **must not be inside the workspace** (the server refuses, falls back to the default, and warns\n  on stderr).\n- `mavenRepo` is optional (it reads `<localRepository>` from `~/.m2/settings.xml`, then\n  `~/.m2/repository`); set it only when the repository lives elsewhere. Jumping into external dependencies\n  depends on `*-sources.jar`.\n- `maxDocumentBytes: 4000000` is `dsh-lsp-stdio`'s per-file limit; the server itself only parses files up to 2 MB.\n- Indentation is 4 spaces per level; nothing else may consume the `- insert:` item. On Windows forward\n  slashes are safest (`C:/Users/<you>/.dsh/...`); quote values that contain spaces.\n\n## 4. Restart DSH (a full quit)\n\nThe profile patch is read **when the process starts**; closing the window or refreshing the page does not count:\n\n- macOS: `⌘Q` or the \"Quit DeepSeek Harness\" menu item;\n- Windows: right-click the tray icon → Quit, or end the process in Task Manager.\n\nAfter the restart, ask the user to check whether the banner is gone in the **code workspace** (`⌘2` / `Ctrl+2`).\n\n## 5. Verify\n\n1. **User-visible**: open the code workspace; the old \"code navigation is not ready\" banner is gone.\n   Double-clicking a Java method jumps to it; `⌘+click` (Windows `Ctrl+click`) shows implementations/callers;\n   `⌥+click` (Windows `Alt+click`) opens the call chain; a getter on an `@Data` class jumps to its field.\n2. **File level** (confirm yourself):\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` and `dsh-lsp-stdio` exist;\n   - `$DSH/profiles/$P/cordis.patch.yml` contains `id: lsp` / `id: lsp-stdio` (or the `lsp-stdio` override),\n     with `command:` pointing at Node and `args[0]` at `dsh-lsp-java.mjs`;\n   - the index was created: `find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` shows `manifest.json`\n     and `index.json.gz`;\n   - **the workspace must not contain** `.project` / `.classpath` / `.settings` or any index files.\n3. **Settings** (confirm once after installing): DSH → Settings → \"Code workspace\" → \"Jar source scan limit\",\n   default **3000** (how many `-sources.jar` files one lookup may scan). When the local repository is very\n   large and a dependency's sources sit far down the list, double-clicking a dependency method says \"this jar\n   has no sources\"; raise the limit (max 20000) at the cost of a slightly slower lookup.\n4. **Logs** (when it is still wrong):\n   - plugin side: `~/.dsh/logs/dsh-ide-window.log` (route failures, LSP errors);\n   - server stderr (kept by `dsh-lsp-stdio`): `initialize root=… indexDir=…`, `indexed N Java files …` or\n     `loaded index: N Java files …`, `Maven sources repository: …`.\n\n## 6. Failure table\n\n| Symptom | Cause | Fix |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` is not an absolute path, or the Node path is wrong | rewrite with the real path printed in step 1 |\n| `Cannot find module 'vscode-languageserver'` | the package's runtime dependencies are missing (only `src/` was copied) | `npm install --omit=dev` inside the package directory |\n| Every query comes back empty | the index was not built, or the workspace root is wrong | look for `indexed` / `loaded index` on stderr; confirm the workspace really has `.java` files |\n| External dependencies do not resolve | the local repository lacks `*-sources.jar` | configure `mavenRepo`, or run `mvn dependency:sources` on the dependency |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | the query started from a jar tab | this design only supports \"workspace → jar\"; query from a workspace file |\n| `indexDir … inside the workspace` | `indexDir` points inside the workspace | drop the setting (use the default) or point it outside |\n| `LSP_UNAVAILABLE` | the pipeline packages are not installed in this profile, or the patch line did not take effect | check the profile name and steps 2–3 |\n| `ERR_PNPM_UNEXPECTED_STORE` | the system pnpm was used | use DSH's bundled pnpm from step 2 |\n| pnpm reports 404 / cannot fetch the package | that DSH version's pipeline packages are not published yet | retry with `@latest` and say so in the report |\n| Node version error | older than 20 | use the Node 24 shipped with DSH |\n| The banner is still there after a restart | the app was not fully quit (only the page was refreshed) | `⌘Q` / tray Quit, reopen, then click \"Check again\" |\n\n## 7. Roll back and uninstall\n\n1. Remove the `insert` block or the `lsp-stdio` override from `cordis.patch.yml` and fully restart DSH;\n2. Remove the server: `npm uninstall -g dsh-lsp-java` (for a user-directory install, `rm -rf \"$HOME/.local/lib/dsh-lsp\"`);\n3. Remove the index: `rm -rf ~/.dsh/lsp-data/dsh-lsp-java`;\n4. If `dsh-tool-lsp` was installed and is no longer needed, delete its patch entry and\n   `pnpm remove @deepseek-ai/dsh-tool-lsp`;\n5. `~/.dsh/lsp-bin/` left by the old approach (if present) is no longer referenced and can be deleted —\n   **tell the user before deleting**; to return to the old approach, restore a `cordis.patch.yml.bak-*` backup.\n\n## 8. Boundaries (must be respected)\n\n- Write only under `~/.dsh`: `profiles/`, `lsp-data/`, `logs/`. The user's workspace is read-only.\n- **Never modify the DSH application itself** (`/Applications/DeepSeek Harness.app`, the Windows install\n  directory), and do not touch the user's business repositories or run their builds.\n- Do not bump the user's `package.json` versions, do not `git commit`, do not `npm publish`, do not sudo the\n  system or the npm cache.\n- The install works offline apart from `npm install` and `pnpm add`, which do need the network.\n- When done, state three things: what you did, the current state, and what the user still needs to do.\n" },
@@ -4956,6 +5314,960 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-md-body .iw-float-md-table { font-size: 13px; }
 .iw-md-body .iw-float-md-pre { font-size: 11px; }
 ${IDE_FONT_CSS}
+/* ── Git 分支按钮与弹层（参照 IDEA 的 Git 部件）──────────────────── */
+.iw-git {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.iw-git-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  max-width: 320px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+.iw-git-btn:hover,
+.iw-git-btn.open {
+  background: var(--dsw-alias-bg-layer-2, #2a2e35);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-git-btn:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: 1px;
+}
+.iw-git-branch {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-git-sync {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1;
+}
+.iw-git-sync.up { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-git-sync.down { color: var(--dsw-alias-state-business-primary, #61aefe); }
+.iw-git-dirty {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warning-primary, #d9a13b);
+  flex: 0 0 auto;
+}
+
+/* 分支徽标尾部的展开指示：告诉用户这里能点开菜单 */
+.iw-git-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  margin-left: 5px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  transition: transform 120ms ease;
+}
+.iw-git-btn.open .iw-git-caret { transform: rotate(180deg); }
+.iw-git-row-menu {
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  margin-right: -2px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 14px;
+  pointer-events: none;
+}
+.iw-git-row:hover .iw-git-row-menu { color: var(--dsw-alias-label-primary, #e6e8ec); }
+.iw-git-branchmenu {
+  width: 340px;
+  padding: 3px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  border: 1px solid var(--dsw-alias-border-l2, #3a3f48);
+  box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, .4));
+}
+.iw-git-branchmenu-head {
+  padding: 5px 8px 4px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 弹层本身复用 .iw-pop；这里只改宽度和内部排版。 */
+.iw-git-pop {
+  width: 460px;
+  max-width: 94vw;
+  /* 弹层贴着工具栏，用实色面板色而不是半透明的 overlay 色：后者在深色主题
+     里是一块浅灰，和面板对不上（用户实测截图）。 */
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-git-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+}
+.iw-git-searchinput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.iw-git-searchinput::placeholder { color: var(--dsw-alias-label-caption, #8b93a1); }
+.iw-git-busy {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+}
+.iw-git-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 2px;
+}
+.iw-git-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-git-row:hover,
+.iw-git-row.active {
+  background: var(--dsw-alias-bg-layer-3, #353638);
+}
+.iw-git-row.current { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-git-row:disabled { cursor: default; opacity: 0.6; }
+.iw-git-row--disabled {
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  cursor: default;
+}
+.iw-git-row--disabled:hover { background: transparent; }
+.iw-git-row--danger { color: var(--dsw-alias-state-error-primary, #e5646a); }
+.iw-git-row-icon { display: inline-flex; flex: 0 0 auto; }
+.iw-git-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-git-branch-sync {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 2px;
+}
+.iw-git-sync-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l2, #3a3f48);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  box-sizing: border-box;
+}
+.iw-git-sync-badge.up {
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 34%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 12%, transparent);
+}
+.iw-git-sync-badge.down {
+  color: var(--dsw-alias-state-business-primary, #61aefe);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 34%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 12%, transparent);
+}
+.iw-git-row-detail {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11px;
+}
+.iw-git-tick {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 12px;
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+}
+.iw-git-section { margin-top: 2px; }
+.iw-git-group {
+  padding: 5px 8px 2px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+.iw-git-empty {
+  padding: 12px 10px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+}
+.iw-git-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11.5px;
+}
+.iw-git-foot-repo {
+  flex: 0 0 auto;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-git-foot-last {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.iw-git-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  cursor: pointer;
+}
+.iw-git-iconbtn:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); color: var(--dsw-alias-label-primary, #e6e8ec); }
+.iw-git-iconbtn:disabled { opacity: 0.4; cursor: default; }
+
+/* 对话框 */
+.iw-overlay .iw-pop.iw-git-dialog {
+  width: min(560px, 92vw);
+  max-height: min(80vh, 720px);
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-git-dialog-sub {
+  flex: 0 0 auto;
+  padding: 8px 14px 0;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11.5px;
+}
+.iw-git-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 14px;
+}
+.iw-git-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  border-top: 1px solid var(--dsw-alias-border-l1, #2c3038);
+}
+.iw-git-message {
+  width: 100%;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+.iw-git-message:focus { border-color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-git-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+}
+.iw-git-input:focus { border-color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-git-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+  cursor: pointer;
+}
+.iw-git-files-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11.5px;
+}
+.iw-git-filelist,
+.iw-git-picklist {
+  max-height: 210px;
+  overflow: auto;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 6px;
+  padding: 3px;
+}
+.iw-git-filerow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: 12px;
+  cursor: pointer;
+}
+.iw-git-filerow:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
+.iw-git-filestatus {
+  flex: 0 0 20px;
+  color: var(--dsw-alias-state-warning-primary, #d9a13b);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.iw-git-filename {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+.iw-git-note {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+}
+.iw-git-choices {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.iw-git-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: 12px;
+  cursor: pointer;
+}
+.iw-git-log {
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 6px;
+  max-height: 200px;
+  overflow: auto;
+}
+.iw-git-log-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.06));
+  font-size: 11.5px;
+}
+.iw-git-log-row:last-child { border-bottom: 0; }
+.iw-git-log-sha {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.iw-git-log-subject {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-git-log-meta {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 10.5px;
+}
+.iw-git-merge-done {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 2px 4px;
+}
+.iw-git-merge-branch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: 13px;
+}
+.iw-git-merge-hint {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.iw-git-log-empty {
+  padding: 10px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+}
+.iw-git-error {
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-state-error-primary, #e5646a);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5646a) 12%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5646a);
+  font-size: 12px;
+  padding: 7px 9px;
+}
+.iw-git-errortext { line-height: 1.45; }
+.iw-git-output {
+  margin: 6px 0 0;
+  max-height: 150px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+/* ── 合并冲突：文件列表 + 三栏合并工具 ─────────────────────────── */
+.iw-cf-filelist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 3px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 6px;
+}
+.iw-cf-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  outline: none;
+}
+.iw-cf-file:hover,
+.iw-cf-file.active {
+  background: var(--dsw-alias-bg-layer-2, #2a2e35);
+}
+.iw-cf-file:focus-visible { box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary, #5b9dff) inset; }
+.iw-cf-status {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  height: 17px;
+  line-height: 17px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d9a13b) 18%, transparent);
+  color: var(--dsw-alias-state-warning-primary, #d9a13b);
+  font-size: 10.5px;
+}
+.iw-cf-path {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.iw-cf-hint { flex: 0 0 auto; color: var(--dsw-alias-label-secondary, #98a0ad); font-size: 10.5px; }
+.iw-cf-done,
+.iw-cf-message,
+.iw-cf-loading {
+  padding: 12px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 三栏工具：占满对话框，三列各自滚动 */
+.iw-overlay .iw-pop.iw-conflict-editor {
+  width: min(1500px, 96vw);
+  height: min(88vh, 900px);
+  max-height: 88vh;
+}
+.iw-conflict-editor .iw-pop-name {
+  max-width: 78%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-cf-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.iw-cf-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11.5px;
+}
+.iw-cf-position { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.iw-cf-bar-spacer { flex: 1 1 auto; }
+.iw-cf-panes-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.iw-cf-panes-wrap > .iw-cf-panes { flex: 1 1 auto; min-width: 0; }
+/* 来源连线：画在三栏之上，只做视觉提示，不接收鼠标 */
+.iw-cf-links {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.iw-cf-link {
+  fill: none;
+  stroke: var(--dsw-alias-state-error-primary, #e06c75);
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+/* IDEA 风格：已接受冲突的来源框用淡化虚线，不再盖住代码 */
+.iw-cf-frame {
+  fill: none;
+  stroke: var(--dsw-alias-state-error-primary, #e06c75);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+  vector-effect: non-scaling-stroke;
+}
+.iw-cf-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  background: var(--dsw-alias-border-l1, #2c3038);
+  gap: 1px;
+}
+.iw-cf-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+}
+.iw-cf-pane-head {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #212429));
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 11.5px;
+}
+.iw-cf-pane-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+.iw-cf-code-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 4px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 18px;
+}
+.iw-cf-gutter-column {
+  flex: 0 0 52px;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 0;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-cf-pane.result .iw-cf-pane-body { padding: 4px 6px; }
+.iw-cf-line {
+  position: relative;
+  min-width: max-content;
+  min-height: 18px;
+  white-space: pre;
+}
+.iw-cf-ln {
+  flex: 0 0 42px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10px;
+  user-select: none;
+}
+.iw-cf-code { white-space: pre; }
+/* 以共同祖先为基线：新增绿、删除红、修改蓝 */
+.iw-cf-line.added {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #50a14f) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-success-primary, #50a14f);
+}
+.iw-cf-line.modified {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-business-primary, #61aefe);
+}
+/* 未解决冲突：整块红底；处理过（conflictSides 有记录）后不再加这个类 */
+.iw-cf-line.conflict {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e06c75) 16%, transparent);
+}
+/* 红色标记放在靠结果的这一侧，和 >> / << 按钮同一边 */
+.iw-cf-line.side-ours.conflict { box-shadow: inset -2px 0 0 var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-cf-line.side-theirs.conflict { box-shadow: inset 2px 0 0 var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-cf-line.conflict .iw-cf-ln { color: var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-cf-gutter-line.conflict .iw-cf-gutter { background: transparent; }
+/* 本地 » 在右、远程 « 在左，都朝向中间的结果栏 */
+/* 结果栏：base 初始的可编辑编辑器；textarea 透明，语法/冲突底色画在 pre 上 */
+.iw-cf-result-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  overflow: hidden;
+}
+.iw-cf-result-gutter {
+  overflow: hidden;
+  padding: 4px 0;
+  border-right: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: var(--dsw-alias-bg-base, #1b1d21);
+}
+.iw-cf-result-ln {
+  height: 18px;
+  padding-right: 8px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  line-height: 18px;
+  text-align: right;
+  user-select: none;
+}
+.iw-cf-result-ln.conflict { color: var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-cf-result-editor {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.iw-cf-result-highlight,
+.iw-cf-result-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 18px;
+  tab-size: 4;
+  white-space: pre;
+}
+.iw-cf-result-highlight {
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cf-result-input {
+  width: 100%;
+  height: 100%;
+  resize: none;
+  overflow: auto;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cf-result-input::selection { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 32%, transparent); }
+.iw-cf-result-line { height: 18px; white-space: pre; }
+.iw-cf-result-line.added {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-primary, #50a14f) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-success-primary, #50a14f);
+}
+.iw-cf-result-line.modified {
+  background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-business-primary, #61aefe);
+}
+.iw-cf-result-line.conflict {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e06c75) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--dsw-alias-state-error-primary, #e06c75);
+}
+.iw-cf-result-head { display: flex; align-items: center; gap: 8px; }
+.iw-cf-result-dirty { color: var(--dsw-alias-state-warning-primary, #d9a13b); font-size: 11px; }
+.iw-cf-result-restore {
+  margin-left: auto;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.iw-cf-result-restore:hover:not(:disabled) { color: var(--dsw-alias-label-primary, #e6e8ec); background: var(--dsw-alias-bg-layer-2, #2a2e35); }
+.iw-cf-result-restore:disabled { opacity: .4; cursor: default; }
+.iw-cf-toolbar-btn { height: 22px; padding: 0 8px; font-size: 11.5px; }
+
+/* 行号与操作按钮是独立固定列，不随代码横向滚动；
+   代码列自己横向滚动，长行保持单行。 */
+.iw-cf-gutter-line {
+  height: 18px;
+  display: flex;
+  align-items: center;
+  padding: 0 2px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-cf-gutter-line.conflict { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e06c75) 16%, var(--dsw-alias-bg-layer-1, #212429)); }
+.iw-cf-gutter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+.iw-cf-gutter-line .iw-cf-gutter { justify-content: flex-start; }
+.iw-cf-gutter-line.side-ours .iw-cf-gutter { justify-content: flex-end; }
+.iw-cf-gutter-line.side-theirs .iw-cf-gutter { justify-content: flex-start; }
+.iw-cf-gutter .iw-cf-ln {
+  flex: 0 0 auto;
+  min-width: 12px;
+  padding: 0;
+  text-align: center;
+}
+.iw-cf-gutter .iw-cf-take { min-width: 18px; padding: 0 2px; }
+.iw-cf-gutter .iw-cf-drop { min-width: 14px; padding: 0 2px; }
+.iw-cf-gutter .iw-cf-undo { min-width: 20px; padding: 0 2px; }
+.iw-cf-take,
+.iw-cf-drop,
+.iw-cf-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 90ms ease, color 90ms ease, border-color 90ms ease;
+}
+.iw-cf-take { min-width: 22px; }
+.iw-cf-drop { min-width: 18px; }
+.iw-cf-undo {
+  min-width: 22px;
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 14%, transparent);
+}
+.iw-cf-take:hover,
+.iw-cf-drop:hover {
+  background: var(--dsw-alias-bg-layer-2, #2a2e35);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cf-undo:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 22%, transparent);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cf-take.on {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 16%, transparent);
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+}
+.iw-cf-take:focus-visible,
+.iw-cf-drop:focus-visible {
+  outline: 1px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: 1px;
+}
+.iw-cf-placeholder {
+  display: flex;
+  align-items: baseline;
+  padding: 2px 8px 2px 0;
+  color: var(--dsw-alias-state-warning-primary, #d9a13b);
+  font-size: 11.5px;
+  line-height: 18px;
+  white-space: normal;
+}
+.iw-cf-placeholder-text { flex: 1 1 auto; min-width: 0; }
+.iw-cf-excluded {
+  padding: 2px 8px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 18px;
+  white-space: normal;
+}
+.iw-cf-orphans {
+  flex: 0 0 auto;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-cf-orphan {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.iw-cf-orphan.conflict { background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e06c75) 10%, transparent); }
+.iw-cf-orphan-label {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+}
+.iw-cf-bar-hint {
+  margin-left: 4px;
+  color: var(--dsw-alias-label-caption, #8b93a1);
+  font-size: 10.5px;
+}
+.iw-cf-empty {
+  padding: 14px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-family: inherit;
+}
+.iw-cf-card {
+  margin: 5px 2px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d9a13b) 55%, transparent);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  overflow: hidden;
+}
+.iw-cf-card.current {
+  border-color: var(--dsw-alias-brand-primary, #5b9dff);
+  box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary, #5b9dff) inset;
+}
+.iw-cf-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d9a13b) 14%, transparent);
+  font-size: 11.5px;
+}
+.iw-cf-card-title { font-weight: 600; }
+.iw-cf-card-lines { color: var(--dsw-alias-label-secondary, #98a0ad); font-size: 10.5px; }
+.iw-cf-versions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--dsw-alias-border-l1, #2c3038);
+}
+.iw-cf-version {
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+}
+.iw-cf-version.chosen {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 12%, var(--dsw-alias-bg-layer-1, #212429));
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary, #5b9dff);
+}
+.iw-cf-version-label {
+  margin-bottom: 3px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 10.5px;
+}
+.iw-cf-version-code {
+  margin: 0;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cf-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--dsw-alias-border-l1, #2c3038);
+}
+
 `
 
 /** Render the stylesheet as a React element so unmounting removes it. */
@@ -5502,6 +6814,52 @@ function IdeClockIcon({ size = 13 }) {
   return ideSvg(size, [
     h('circle', { key: 'a', cx: 7, cy: 7, r: 5 }),
     h('path', { key: 'b', d: 'M7 4.2V7l2 1.3' }),
+  ])
+}
+
+/** 分支：一条从下方节点弯到右上方节点的曲线，IDEA 的分支图标。 */
+function IdeBranchIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 4.2, cy: 11.8, r: 1.7 }),
+    h('circle', { key: 'b', cx: 11.8, cy: 4.2, r: 1.7 }),
+    h('path', { key: 'c', d: 'M4.2 10.1V6.6a2.4 2.4 0 0 1 2.4-2.4h3.5' }),
+  ])
+}
+
+/** 提交：一条线上的一个圆点。 */
+function IdeCommitIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 8, cy: 8, r: 2.4 }),
+    h('path', { key: 'b', d: 'M2.4 8h3.2M10.4 8h3.2' }),
+  ])
+}
+
+/** 推送：向上的箭头落到一条横线上。 */
+function IdePushIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M8 12.4V4.4' }),
+    h('path', { key: 'b', d: 'M4.8 7.6 8 4.4l3.2 3.2' }),
+    h('path', { key: 'c', d: 'M3.2 2.8h9.6' }),
+  ])
+}
+
+/** 更新：向下的箭头落进托盘。 */
+function IdePullIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M8 3.2v8' }),
+    h('path', { key: 'b', d: 'M4.8 8 8 11.2 11.2 8' }),
+    h('path', { key: 'c', d: 'M3.2 13.2h9.6' }),
+  ])
+}
+
+/** 合并：两条线汇到一个节点。 */
+function IdeMergeIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 4, cy: 4, r: 1.6 }),
+    h('circle', { key: 'b', cx: 4, cy: 12, r: 1.6 }),
+    h('circle', { key: 'c', cx: 12, cy: 8, r: 1.6 }),
+    h('path', { key: 'd', d: 'M5.6 4.6c2.4.6 4.2 1.8 4.9 4.1' }),
+    h('path', { key: 'e', d: 'M5.6 11.4c2.4-.6 4.2-1.8 4.9-4.1' }),
   ])
 }
 
@@ -7134,6 +8492,10 @@ function ideCreateStore(refs) {
     gestureRecording: '',
     /** Uncommitted files by workspace path: `path → porcelain code`. */
     vcs: {},
+    /** Git 分支信息（工具栏分支按钮与弹层共用），由 `refreshGit` 填充。 */
+    git: ideEmptyGit(),
+    /** 打开中的 Git 对话框：`{ kind, ... }` 或 null。 */
+    gitDialog: null,
     /** Java index progress: `{ status, done, total }`. */
     indexInfo: { status: 'idle', done: 0, total: 0 },
     /**
@@ -7424,6 +8786,7 @@ function ideCreateStore(refs) {
     if (state.sessionId !== null) void loadDir('', { force: true })
     if (state.sessionId !== null && state.rootPath !== '') watchDir('')
     if (state.rootPath !== '') void refreshVcs()
+    if (state.rootPath !== '') void refreshGit({ force: true })
     if (options.keepView === true) {
       for (const tab of state.tabs) {
         tabByAbsolute.set(ideAbs(state.rootPath, tab.path), tab.path)
@@ -7676,7 +9039,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : clearedNavigation()) })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null }) })
     restart({ restore: true })
   }
 
@@ -7684,7 +9047,7 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot, ...clearedNavigation() })
+    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null })
     restart({ restore: true })
   }
 
@@ -7936,12 +9299,47 @@ function ideCreateStore(refs) {
     }, 250)
   }
 
+  /**
+   * 重新读取分支信息（工具栏的分支按钮）。
+   *
+   * 默认 4 秒内不重复读：窗口聚焦、文件变更帧、手动刷新都会触发它，而一个
+   * 大仓库的 `git status` 不该被每个事件各跑一遍。写操作之后用
+   * `refreshGit({ force: true })` 立刻更新。
+   */
+  let gitReadAt = 0
+  async function refreshGit(options = {}) {
+    const root = state.rootPath
+    if (root === '') return
+    const now = Date.now()
+    if (options.force !== true && now - gitReadAt < 4000) return
+    gitReadAt = now
+    const found = await ideGitRequest(root, 'info')
+    if (disposed || state.rootPath !== root) return
+    if (found.ok !== true) {
+      patch({ git: { ...ideEmptyGit(), loaded: true, error: found.code } })
+      return
+    }
+    patch({ git: { ...ideEmptyGit(), ...found.value, loaded: true, error: '' } })
+  }
+
+  /**
+   * 写操作完成后刷新整个工作区。
+   *
+   * 切分支、合并、更新都会改磁盘上的文件：目录、打开的标签与 VCS 颜色都要
+   * 重读。`refreshAll` 会清掉横幅，所以调用方要在这之后再 `setNotice`。
+   */
+  function afterGitWrite() {
+    refreshAll()
+    void refreshGit({ force: true })
+  }
+
   function refreshAll() {
     patch({ liveNotice: '' })
     for (const path of state.expanded.slice()) void loadDir(path, { force: true })
     void loadDir('', { force: true })
     refreshTabs()
     void refreshVcs()
+    void refreshGit()
   }
 
   /** Open one workspace file in a tab, or focus its existing tab. */
@@ -8597,6 +9995,14 @@ function ideCreateStore(refs) {
     refreshTabs,
     reloadActive,
     refreshVcs,
+    /* Git 分支按钮的数据与对话框：写操作完成后由 afterGitWrite 统一刷新。 */
+    refreshGit,
+    afterGitWrite,
+    setGitInfo: (info) => {
+      if (info === null || typeof info !== 'object') return
+      patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
+    },
+    setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
     readLines,
     rememberScroll,
     setRevealApplied,
@@ -12001,6 +13407,8 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar }) {
   return h('div', { className: 'iw-toolbar' }, [
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
+    // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
+    h(IdeGitChip, { key: 'git', store, state, tr }),
     h('div', { key: 'history', className: 'iw-history' }, [
       h(IdeToolButton, {
         key: 'back',
@@ -12336,6 +13744,8 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     const onFocus = () => {
       store.reloadActive?.()
       void store.refreshVcs?.()
+      // 外部编辑器或终端里可能刚切过分支/提交过，回到窗口时顺手读一次。
+      void store.refreshGit?.()
     }
     globalThis.addEventListener('focus', onFocus)
     return () => globalThis.removeEventListener('focus', onFocus)
@@ -12610,6 +14020,12 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       tr,
       copy: copyText,
     }),
+    h(IdeGitDialog, {
+      key: 'gitdialog',
+      store,
+      state,
+      tr,
+    }),
     h(IdeSetupDialog, {
       key: 'setup',
       tr,
@@ -12652,6 +14068,2708 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
         onClose: () => store.setPaletteOpen(false),
       })
       : null,
+  ])
+}
+
+// ---- 41-merge.js ---------------------------------------------------------
+/**
+ * 三方合并模型（base / 本地 / 远程）。
+ *
+ * 这里的模型刻意不复用宿主返回的冲突块：IDEA 的 Merge Revisions 是按
+ * base 行槽工作的，左右栏每个 change 都能单独接受/忽略，中间结果是
+ * base 加上被接受的 change。把两侧相对 base 的行级 hunk 求出来，重叠
+ * 的 hunk 归成一个冲突组，不重叠的 hunk 是普通的 change。
+ */
+
+/** 大文件 LCS 上限（格数）；超过后退化成整文件一个 hunk，界面仍可用。 */
+const IDE_MERGE_DP_LIMIT = 2_000_000
+
+/** 求 base → side 的编辑操作；只返回 hunk，不生成行级颜色。 */
+function ideMergeHunks(baseLines, sideLines) {
+  const n = baseLines.length
+  const m = sideLines.length
+  if (n === 0) {
+    return [{ baseStart: 0, baseEnd: 0, sideStart: 0, sideEnd: m }]
+  }
+  if (m === 0) {
+    return [{ baseStart: 0, baseEnd: n, sideStart: 0, sideEnd: 0 }]
+  }
+  if (n * m > IDE_MERGE_DP_LIMIT) {
+    return [{ baseStart: 0, baseEnd: n, sideStart: 0, sideEnd: m }]
+  }
+  const width = m + 1
+  const dp = new Uint32Array((n + 1) * width)
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const row = i * width
+    const next = (i + 1) * width
+    for (let j = m - 1; j >= 0; j -= 1) {
+      dp[row + j] = baseLines[i] === sideLines[j]
+        ? dp[next + j + 1] + 1
+        : Math.max(dp[next + j], dp[row + j + 1])
+    }
+  }
+  const ops = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (baseLines[i] === sideLines[j]) {
+      ops.push({ kind: 'equal' })
+      i += 1
+      j += 1
+    } else if (dp[(i + 1) * width + j] >= dp[i * width + j + 1]) {
+      ops.push({ kind: 'del' })
+      i += 1
+    } else {
+      ops.push({ kind: 'add' })
+      j += 1
+    }
+  }
+  while (i < n) {
+    ops.push({ kind: 'del' })
+    i += 1
+  }
+  while (j < m) {
+    ops.push({ kind: 'add' })
+    j += 1
+  }
+
+  const hunks = []
+  let basePos = 0
+  let sidePos = 0
+  let k = 0
+  while (k < ops.length) {
+    if (ops[k].kind === 'equal') {
+      basePos += 1
+      sidePos += 1
+      k += 1
+      continue
+    }
+    const baseStart = basePos
+    const sideStart = sidePos
+    while (k < ops.length && ops[k].kind !== 'equal') {
+      if (ops[k].kind === 'del') basePos += 1
+      else sidePos += 1
+      k += 1
+    }
+    hunks.push({ baseStart, baseEnd: basePos, sideStart, sideEnd: sidePos })
+  }
+  return hunks
+}
+
+/** 两个 hunk 在 base 坐标里是否重叠（插入点也算）。 */
+function ideMergeHunksOverlap(a, b) {
+  if (a.baseStart === a.baseEnd && b.baseStart === b.baseEnd) {
+    return a.baseStart === b.baseStart
+  }
+  if (a.baseStart === a.baseEnd) {
+    return a.baseStart > b.baseStart && a.baseStart < b.baseEnd
+  }
+  if (b.baseStart === b.baseEnd) {
+    return b.baseStart > a.baseStart && b.baseStart < a.baseEnd
+  }
+  return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd
+}
+
+/**
+ * 生成合并计划。
+ *
+ * 返回 `{groups}`，每个 group：
+ * - `conflict`：是否两侧都改了同一段；
+ * - `baseStart/baseEnd`：在 base 里的范围；
+ * - `oursLines/theirsLines`：这个组里该侧要放进去的行；
+ * - `oursHunks/theirsHunks`：原始 hunk，供左右栏定位按钮。
+ */
+function ideMergePlan(baseLines, oursLines, theirsLines) {
+  const oursHunks = ideMergeHunks(baseLines, oursLines).map((hunk, index) => ({ ...hunk, id: `o${index}`, side: 'ours' }))
+  const theirsHunks = ideMergeHunks(baseLines, theirsLines).map((hunk, index) => ({ ...hunk, id: `t${index}`, side: 'theirs' }))
+  const all = [...oursHunks, ...theirsHunks]
+  const parent = all.map((_, index) => index)
+  const find = (x) => {
+    let root = x
+    while (parent[root] !== root) root = parent[root]
+    while (parent[x] !== x) {
+      const next = parent[x]
+      parent[x] = root
+      x = next
+    }
+    return root
+  }
+  const union = (a, b) => {
+    const ra = find(a)
+    const rb = find(b)
+    if (ra !== rb) parent[rb] = ra
+  }
+  for (let i = 0; i < oursHunks.length; i += 1) {
+    for (let j = 0; j < theirsHunks.length; j += 1) {
+      if (ideMergeHunksOverlap(oursHunks[i], theirsHunks[j])) {
+        union(i, oursHunks.length + j)
+      }
+    }
+  }
+  const buckets = new Map()
+  all.forEach((hunk, index) => {
+    const root = find(index)
+    if (!buckets.has(root)) buckets.set(root, [])
+    buckets.get(root).push(hunk)
+  })
+  const groups = [...buckets.values()].map((hunks, index) => {
+    const ours = hunks.filter((hunk) => hunk.side === 'ours').sort((a, b) => a.sideStart - b.sideStart)
+    const theirs = hunks.filter((hunk) => hunk.side === 'theirs').sort((a, b) => a.sideStart - b.sideStart)
+    const baseStart = Math.min(...hunks.map((hunk) => hunk.baseStart))
+    const baseEnd = Math.max(...hunks.map((hunk) => hunk.baseEnd))
+    return {
+      id: `g${index}`,
+      conflict: ours.length > 0 && theirs.length > 0,
+      baseStart,
+      baseEnd,
+      oursHunks: ours,
+      theirsHunks: theirs,
+      oursLines: ours.flatMap((hunk) => oursLines.slice(hunk.sideStart, hunk.sideEnd)),
+      theirsLines: theirs.flatMap((hunk) => theirsLines.slice(hunk.sideStart, hunk.sideEnd)),
+    }
+  }).sort((a, b) => a.baseStart - b.baseStart)
+  groups.forEach((group, index) => { group.id = `g${index}` })
+  return { groups, baseLines }
+}
+
+/**
+ * 按决策生成结果行，并给出仍未解决、需要在中间栏标红的行区间。
+ *
+ * - `decisions[groupId]` 未定义 = 没碰过；`[]` = 两侧都忽略（保留 base）；
+ *   数组 = 按点击顺序放进结果的侧；
+ * - `applied` 是非冲突 group 的“应用”集合。
+ */
+function ideMergeResult(plan, decisionMap, applied) {
+  const groups = plan.groups
+  const decisions = decisionMap ?? {}
+  const appliedMap = applied ?? {}
+  const replacements = new Map()
+  for (const group of groups) {
+    if (group.conflict) {
+      const sides = decisions[group.id]
+      if (sides === undefined || sides.length === 0) {
+        if (sides === undefined) continue
+        continue
+      }
+      const segments = sides.map((side) => ({
+        side,
+        lines: side === 'ours' ? group.oursLines : group.theirsLines,
+      }))
+      const lines = segments.flatMap((segment) => segment.lines)
+      replacements.set(group.baseStart, { end: group.baseEnd, lines, segments, groupId: group.id })
+    } else if (appliedMap[group.id] === true) {
+      const lines = group.oursHunks.length > 0 ? group.oursLines : group.theirsLines
+      replacements.set(group.baseStart, { end: group.baseEnd, lines })
+    }
+  }
+  const starts = new Map()
+  for (const group of groups) {
+    if (group.conflict && decisions[group.id] === undefined) starts.set(group.baseStart, group)
+  }
+
+  const lines = []
+  const ranges = []
+  const origins = []
+  const baseLines = plan.baseLines ?? []
+  const used = new Set()
+  let i = 0
+  const applyAt = (position) => {
+    const replacement = replacements.get(position)
+    if (replacement === undefined || used.has(position)) return false
+    used.add(position)
+    if (replacement.segments === undefined) {
+      lines.push(...replacement.lines)
+    } else {
+      for (const segment of replacement.segments) {
+        if (segment.lines.length === 0) continue
+        const start = lines.length
+        lines.push(...segment.lines)
+        origins.push({ start, end: lines.length, groupId: replacement.groupId, side: segment.side })
+      }
+    }
+    i = replacement.end
+    return true
+  }
+  while (i < baseLines.length) {
+    if (applyAt(i)) continue
+    const group = starts.get(i)
+    if (group !== undefined) {
+      const start = lines.length
+      for (let row = group.baseStart; row < group.baseEnd; row += 1) lines.push(baseLines[row])
+      ranges.push({ start, end: lines.length, groupId: group.id })
+      i = group.baseEnd
+      continue
+    }
+    lines.push(baseLines[i])
+    i += 1
+  }
+  applyAt(baseLines.length)
+  return { lines, ranges, origins }
+}
+
+/** 结果相对本地文件的 diff，供中间栏染新增/修改色。 */
+function ideMergeResultDiff(oursLines, resultLines) {
+  return ideLineDiff(oursLines, resultLines)
+}
+
+// ---- 42-git.js -----------------------------------------------------------
+/**
+ * 工具栏的 Git 分支按钮。
+ *
+ * 参照 IDEA 的 Git 部件：工作区旁边显示当前分支，点开后是「搜索分支和操作」、
+ * 更新 / 提交 / 推送 / 新建 / 合并，以及最近、本地、远程三组分支。所有写操作
+ * 走宿主 `/dsh-ide/git`，参数校验和只读会话的拒绝都在宿主；这里只负责界面、
+ * 进度与错误文案。
+ */
+
+/** 弹层宽度；与 `.iw-git-pop` 的宽度一致，定位时要提前知道。 */
+const IDE_GIT_POPUP_WIDTH = 460
+
+/** Git 状态为空时的形状，保证界面永远拿得到字段。 */
+function ideEmptyGit() {
+  return {
+    loaded: false,
+    repo: false,
+    root: '',
+    branch: '',
+    detached: false,
+    upstream: '',
+    ahead: 0,
+    behind: 0,
+    dirty: 0,
+    total: 0,
+    files: [],
+    conflicts: [],
+    conflictCount: 0,
+    branches: [],
+    lastCommit: null,
+    merging: false,
+    rebasing: false,
+    incoming: [],
+    outgoing: [],
+    error: '',
+  }
+}
+
+/** `/dsh-ide/git` 的地址。 */
+function ideGitUrl() {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  return new URL('dsh-ide/git', base).href
+}
+
+/**
+ * 发一个 Git 请求。
+ *
+ * @returns `{ ok: true, value }` 或 `{ ok: false, code, message, details }`；
+ *   网络与路由错误都归一成同一种失败形状，界面只写一套错误渲染。
+ */
+async function ideGitRequest(root, action, extra = {}) {
+  if (root === '') return { ok: false, code: 'no-workspace', message: '' }
+  let response
+  try {
+    response = await fetch(ideGitUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, action, ...extra })),
+    })
+  } catch (error) {
+    void error
+    ideLogRecord('warn', 'route', `git ${action} → network`, '')
+    return { ok: false, code: 'network', message: '' }
+  }
+  const parsed = await response.json().catch(() => null)
+  if (parsed === null) {
+    ideLogRecord('warn', 'route', `git ${action} → http-${response.status}`, '')
+    return { ok: false, code: `http-${response.status}`, message: '' }
+  }
+  if (parsed.ok !== true) {
+    const code = typeof parsed.error?.code === 'string' ? parsed.error.code : 'git-failed'
+    const message = typeof parsed.error?.message === 'string' ? parsed.error.message : ''
+    ideLogRecord('warn', 'route', `git ${action} → ${code}`, message)
+    return { ok: false, code, message, details: parsed.error?.details, command: parsed.error?.command ?? '' }
+  }
+  return { ok: true, value: parsed.value }
+}
+
+/** 宿主错误码 → 字典键。 */
+const IDE_GIT_ERROR_KEYS = {
+  'no-workspace': 'gitNoWorkspace',
+  network: 'gitNetworkError',
+  'git-no-upstream': 'gitNoUpstream',
+  'git-no-remote': 'gitNoRemote',
+  'git-empty-message': 'gitCommitEmptyMessage',
+  'git-no-paths': 'gitCommitNone',
+  'git-invalid-branch-name': 'gitInvalidBranch',
+  'git-branch-exists': 'gitBranchExists',
+  'git-unknown-branch': 'gitUnknownBranch',
+  'git-same-branch': 'gitSameBranch',
+  'git-detached-head': 'gitDetachedHint',
+  'not-a-repository': 'gitNoRepo',
+  'read-only-session': 'gitReadOnly',
+  'git-conflicts-unresolved': 'gitConflictStillUnresolved',
+  'git-unresolved': 'gitConflictRemainingLeft',
+  'git-conflict-markers': 'gitConflictMarkersLeft',
+  'git-file-too-large': 'gitConflictTooLarge',
+  'git-nothing-to-finish': 'gitNoMergeInProgress',
+  'git-no-merge': 'gitNoMergeInProgress',
+  'git-current-branch-update': 'gitCurrentBranchUpdate',
+  'git-branch-diverged': 'gitBranchDiverged',
+  'git-branch-update-conflicts': 'gitBranchUpdateConflicts',
+  'git-branch-checked-out': 'gitBranchCheckedOut',
+  'git-update-in-progress': 'gitUpdateInProgress',
+}
+
+/** 失败步骤 → 字典键（`git-failed` 的 details.step）。 */
+const IDE_GIT_STEP_KEYS = {
+  add: 'gitStepAdd',
+  commit: 'gitStepCommit',
+  push: 'gitStepPush',
+  fetch: 'gitStepFetch',
+  pull: 'gitStepPull',
+  merge: 'gitStepMerge',
+  switch: 'gitStepSwitch',
+  'create-branch': 'gitStepCreateBranch',
+  'abort-merge': 'gitStepAbortMerge',
+  'update-branch': 'gitStepUpdateBranch',
+}
+
+/** 把一次 Git 失败翻成当前语言；认不出来的码沿用宿主英文说明。 */
+function ideGitErrorText(error, tr) {
+  const code = typeof error?.code === 'string' ? error.code : ''
+  const details = error?.details ?? {}
+  if (code === 'git-failed') {
+    if (details.step === 'merge' && details.merging === true) return tr('gitMergeConflict')
+    const key = IDE_GIT_STEP_KEYS[details.step]
+    return key === undefined ? tr('gitOpFailed') : tr('gitOpFailedStep', { step: tr(key) })
+  }
+  const key = IDE_GIT_ERROR_KEYS[code]
+  if (key !== undefined) {
+    return tr(key, {
+      branch: details.branch ?? '',
+      name: details.name ?? '',
+      upstream: details.upstream ?? '',
+      remote: details.remote ?? '',
+      remaining: details.remaining ?? 0,
+      count: details.count ?? 0,
+      ahead: details.ahead ?? 0,
+      behind: details.behind ?? 0,
+    })
+  }
+  return typeof error?.message === 'string' && error.message !== '' ? error.message : tr('gitOpFailed')
+}
+
+/** 失败提示：一句当前语言的说明，加上 git 自己输出的原文。 */
+function IdeGitError({ error, tr }) {
+  if (error === null || error === undefined) return null
+  const output = typeof error.details?.output === 'string' ? error.details.output : ''
+  return h('div', { className: 'iw-git-error' }, [
+    h('div', { key: 'm', className: 'iw-git-errortext' }, ideGitErrorText(error, tr)),
+    output === '' ? null : h('pre', { key: 'o', className: 'iw-git-output' }, output),
+  ])
+}
+
+/** 提交列表：待推送 / 传入的提交共用。 */
+function IdeGitCommitList({ rows, tr, emptyKey }) {
+  return h('div', { className: 'iw-git-log' }, rows.length === 0
+    ? h('div', { key: 'empty', className: 'iw-git-log-empty' }, tr(emptyKey))
+    : rows.map((row, index) => h('div', { key: `${row.sha}:${index}`, className: 'iw-git-log-row' }, [
+      h('span', { key: 'sha', className: 'iw-git-log-sha' }, row.sha),
+      h('span', { key: 's', className: 'iw-git-log-subject' }, row.subject),
+      h('span', { key: 'm', className: 'iw-git-log-meta' }, `${row.author} · ${row.date}`),
+    ])))
+}
+
+/** 分支徽标：工作区旁边的一颗小按钮。 */
+function IdeGitChip({ store, state, tr }) {
+  const git = state.git ?? ideEmptyGit()
+  const [anchor, setAnchor] = useState(null)
+  const buttonRef = useRef(null)
+
+  // 弹层是瞬态的：点外面、按 Esc 都关；弹层自己在 `.iw-git` 里面，所以点
+  // 搜索框和按钮不会被这条监听误伤。
+  useEffect(() => {
+    if (anchor === null) return undefined
+    const onDown = (event) => {
+      const element = event.target
+      if (element instanceof Element && element.closest('.iw-git') !== null) return
+      setAnchor(null)
+    }
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      setAnchor(null)
+    }
+    globalThis.addEventListener('pointerdown', onDown, true)
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => {
+      globalThis.removeEventListener('pointerdown', onDown, true)
+      globalThis.removeEventListener('keydown', onKey, true)
+    }
+  }, [anchor])
+
+  // 不是仓库时没有可操作的东西，别在工具栏放一个永远点不动的按钮。
+  if (git.loaded !== true || git.repo !== true) return null
+  const branch = git.detached === true ? tr('gitDetached') : (git.branch === '' ? tr('gitDetached') : git.branch)
+  const title = tr('gitBranchTitle', { branch })
+  const toggle = () => {
+    if (anchor !== null) {
+      setAnchor(null)
+      return
+    }
+    const rect = buttonRef.current?.getBoundingClientRect()
+    if (rect === undefined) return
+    setAnchor({ x: Math.round(rect.left), y: Math.round(rect.bottom + 6) })
+    void store.refreshGit?.({ force: true })
+  }
+
+  return h('div', { className: 'iw-git' }, [
+    h('button', {
+      key: 'btn',
+      ref: buttonRef,
+      type: 'button',
+      className: `iw-git-btn${anchor !== null ? ' open' : ''}`,
+      title,
+      'aria-label': title,
+      'aria-haspopup': 'menu',
+      'aria-expanded': anchor !== null,
+      onClick: toggle,
+    }, [
+      h(IdeBranchIcon, { key: 'ic', size: 14 }),
+      h('span', { key: 'b', className: 'iw-git-branch' }, branch),
+      git.ahead > 0
+        ? h('span', { key: 'a', className: 'iw-git-sync up', title: tr('gitAhead', { count: git.ahead }) }, `\u2191${git.ahead}`)
+        : null,
+      git.behind > 0
+        ? h('span', { key: 'd', className: 'iw-git-sync down', title: tr('gitBehind', { count: git.behind }) }, `\u2193${git.behind}`)
+        : null,
+      git.dirty > 0
+        ? h('span', { key: 'm', className: 'iw-git-dirty', title: tr('gitDirty', { count: git.dirty }) })
+        : null,
+      h('span', { key: 'caret', className: 'iw-git-caret', 'aria-hidden': 'true' }),
+    ]),
+    anchor === null
+      ? null
+      : h(IdeGitPopup, { key: 'pop', store, git, tr, anchor, onClose: () => setAnchor(null) }),
+  ])
+}
+
+/** 分支弹层：搜索 + 操作 + 最近 / 本地 / 远程分支。 */
+function IdeGitPopup({ store, git, tr, anchor, onClose }) {
+  const [query, setQuery] = useState('')
+  const [cursor, setCursor] = useState(0)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState(null)
+  const [branchMenu, setBranchMenu] = useState(null)
+  const inputRef = useRef(null)
+  const placement = useMenuPlacement(anchor.x, anchor.y, IDE_GIT_POPUP_WIDTH)
+
+  // 分支操作菜单挂在主弹层右侧，避免盖住分支名；右侧放不下才翻到左侧。
+  const menuAnchor = (element) => {
+    const popup = placement.ref.current?.getBoundingClientRect()
+    const rect = element.getBoundingClientRect()
+    const width = 340
+    const gap = 0
+    const root = typeof document === 'undefined' ? null : document.querySelector('.iw-root')
+    const boundary = root === null ? (globalThis.innerWidth || 1280) : root.getBoundingClientRect().right
+    let x = (popup?.right ?? rect.right) + gap
+    if (x + width > boundary - gap) x = (popup?.left ?? rect.left) - width - gap
+    return { x: Math.max(8, Math.round(x)), y: Math.max(8, Math.round(rect.top)) }
+  }
+
+  // 弹层定位前祖先还是 visibility:hidden，立刻 focus 会被浏览器忽略；等定位
+  // 落地后再补一次，用户打开就能直接输入（IDEA 的行为）。
+  useEffect(() => {
+    const focus = () => inputRef.current?.focus()
+    const first = setTimeout(focus, 0)
+    const retry = setTimeout(focus, 60)
+    return () => {
+      clearTimeout(first)
+      clearTimeout(retry)
+    }
+  }, [])
+
+  const root = store.getState().rootPath
+  const detached = git.detached === true
+  const upstream = typeof git.upstream === 'string' ? git.upstream : ''
+  const hasUpstream = upstream !== ''
+  const needle = query.trim().toLowerCase()
+  const hit = (text) => needle === '' || String(text ?? '').toLowerCase().includes(needle)
+
+  const actions = [
+    {
+      id: 'update',
+      labelKey: 'gitUpdate',
+      icon: IdePullIcon,
+      detail: hasUpstream && git.behind === 0 ? tr('gitUpToDate') : (hasUpstream ? '' : tr('gitNoUpstreamShort')),
+      sync: hasUpstream && git.behind > 0 ? { kind: 'down', count: git.behind } : null,
+      disabled: detached || !hasUpstream,
+    },
+    {
+      id: 'commit',
+      labelKey: 'gitCommit',
+      icon: IdeCommitIcon,
+      detail: git.dirty > 0 ? tr('gitChanges', { count: git.dirty }) : tr('gitNoChanges'),
+      disabled: git.dirty === 0,
+    },
+    {
+      id: 'push',
+      labelKey: 'gitPush',
+      icon: IdePushIcon,
+      detail: !hasUpstream
+        ? tr('gitPublishHintShort')
+        : (git.ahead === 0 ? tr('gitUpToDate') : ''),
+      sync: hasUpstream && git.ahead > 0 ? { kind: 'up', count: git.ahead } : null,
+      disabled: detached || (hasUpstream && git.ahead === 0),
+    },
+    { id: 'create', labelKey: 'gitNewBranch', icon: IdePlusIcon, detail: '', disabled: false },
+    { id: 'merge', labelKey: 'gitMerge', icon: IdeMergeIcon, detail: '', disabled: detached },
+  ]
+  if (git.conflictCount > 0) {
+    actions.push({
+      id: 'conflicts',
+      labelKey: 'gitResolveConflicts',
+      icon: IdeMergeIcon,
+      detail: tr('gitConflictFiles', { count: git.conflictCount }),
+      disabled: false,
+      danger: true,
+    })
+  } else if (git.merging === true || git.rebasing === true) {
+    actions.push({ id: 'finish', labelKey: 'gitFinishMerge', icon: IdeCheckIcon, detail: '', disabled: false })
+  }
+  if (git.merging === true || git.rebasing === true) {
+    actions.push({ id: 'abort', labelKey: 'gitAbortMerge', icon: IdeStopMarkIcon, detail: '', disabled: false, danger: true })
+  }
+
+  const visibleActions = actions.filter((action) => hit(tr(action.labelKey)))
+  const localRows = (git.branches ?? []).filter((row) => row.kind === 'local'
+    && (hit(row.name) || hit(row.upstream)))
+  const remoteRows = (git.branches ?? []).filter((row) => row.kind === 'remote' && hit(row.name))
+
+  const flat = []
+  const actionEntries = visibleActions.map((action) => {
+    const index = action.disabled === true ? -1 : flat.length
+    if (index >= 0) flat.push({ kind: 'action', action })
+    return { action, index }
+  })
+  const groupOf = (rows, groupKey) => rows.map((row) => {
+    const index = flat.length
+    flat.push({ kind: 'branch', row })
+    return { row, index, group: groupKey }
+  })
+  const localEntries = groupOf(localRows, 'local')
+  const remoteEntries = groupOf(remoteRows, 'remote')
+  const activeIndex = Math.min(cursor, Math.max(0, flat.length - 1))
+
+  useEffect(() => {
+    setCursor((value) => (value >= flat.length ? Math.max(0, flat.length - 1) : value))
+  }, [flat.length])
+
+  const runAction = (id) => {
+    if (busy !== '') return
+    if (id === 'abort') {
+      void abortMerge()
+      return
+    }
+    if (id === 'conflicts' || id === 'finish') {
+      onClose()
+      store.setGitDialog({ kind: 'conflicts' })
+      return
+    }
+    onClose()
+    store.setGitDialog({ kind: id })
+  }
+
+  const switchTo = async (row) => {
+    if (busy !== '') return
+    setBranchMenu(null)
+    if (row.current === true) {
+      onClose()
+      return
+    }
+    setBusy('switch')
+    setError(null)
+    const result = await ideGitRequest(root, 'switch', { name: row.name })
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.afterGitWrite()
+    onClose()
+    store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
+  }
+
+  const updateBranch = async (row) => {
+    if (busy !== '') return
+    setBranchMenu(null)
+    if (row.kind !== 'local' || row.upstream === '') return
+    if (row.current === true) {
+      onClose()
+      store.setGitDialog({ kind: 'update' })
+      return
+    }
+    if (detached) return
+    setBusy('update-branch')
+    setError(null)
+    const result = await ideGitRequest(root, 'update-branch', { branch: row.name })
+    setBusy('')
+    if (result.ok !== true) {
+      setError(result)
+      store.setNotice(ideGitErrorText(result, tr))
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.afterGitWrite()
+    store.setNotice(result.value.updated === true
+      ? tr('gitBranchUpdated', { branch: result.value.branch, to: result.value.to })
+      : tr('gitBranchUpToDate', { branch: result.value.branch }))
+  }
+
+  const mergeBranch = async (row) => {
+    if (busy !== '' || row.current === true || detached) return
+    setBranchMenu(null)
+    setBusy('merge')
+    setError(null)
+    const current = git.branch
+    const result = await ideGitRequest(root, 'merge', { name: row.name })
+    if (result.ok !== true) {
+      if (result.details?.merging === true || result.details?.rebasing === true) {
+        onClose()
+        void store.refreshGit?.({ force: true })
+        store.setGitDialog({ kind: 'conflicts' })
+        store.setNotice(tr('gitConflictNotice'))
+        return
+      }
+      setBusy('')
+      setError(result)
+      void store.refreshGit?.({ force: true })
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(tr('gitMergeSuccess', { name: result.value.merged }))
+    onClose()
+  }
+
+  const pushBranch = async (row) => {
+    if (busy !== '' || detached || row.kind !== 'local') return
+    setBranchMenu(null)
+    setBusy('push')
+    setError(null)
+    const result = await ideGitRequest(root, 'push', { branch: row.name, setUpstream: true })
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      void store.refreshGit?.({ force: true })
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.afterGitWrite()
+    store.setNotice(result.value.published === true
+      ? tr('gitPushPublished', { branch: result.value.branch, remote: result.value.remote })
+      : tr('gitPushSuccess', { branch: result.value.branch }))
+    onClose()
+  }
+
+  const abortMerge = async () => {
+    if (busy !== '') return
+    setBusy('abort')
+    setError(null)
+    const result = await ideGitRequest(root, 'abort-merge', {})
+    setBusy('')
+    if (result.ok !== true) {
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.afterGitWrite()
+    store.setNotice(tr('gitAbortSuccess'))
+  }
+
+  const refresh = async () => {
+    if (busy !== '') return
+    setBusy('refresh')
+    setError(null)
+    const result = await ideGitRequest(root, 'info', {})
+    setBusy('')
+    if (result.ok !== true) {
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value)
+  }
+
+  const move = (delta) => {
+    if (flat.length === 0) return
+    setCursor((value) => (value + delta + flat.length) % flat.length)
+  }
+
+  const activate = () => {
+    if (busy !== '') return
+    const item = flat[activeIndex]
+    if (item === undefined) return
+    if (item.kind === 'action') {
+      runAction(item.action.id)
+      return
+    }
+    const rowElement = document.querySelector(`.iw-git-pop [data-git-row="${activeIndex}"]`)
+    if (rowElement !== null) {
+      setBranchMenu({ row: item.row, ...menuAnchor(rowElement) })
+      return
+    }
+    void switchTo(item.row)
+  }
+
+  const onKeyDown = (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      move(1)
+      return
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      move(-1)
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      activate()
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+  }
+
+  const actionRow = (entry) => {
+    const action = entry.action
+    const disabled = action.disabled === true
+    const className = `iw-git-row${disabled ? ' iw-git-row--disabled' : ''}${action.danger === true ? ' iw-git-row--danger' : ''}${!disabled && entry.index === activeIndex ? ' active' : ''}`
+    const children = [
+      h('span', { key: 'ic', className: 'iw-git-row-icon' }, h(action.icon, { size: 14 })),
+      h('span', { key: 'l', className: 'iw-git-row-label' }, tr(action.labelKey)),
+      action.detail === '' ? null : h('span', { key: 'd', className: 'iw-git-row-detail' }, action.detail),
+      action.sync === undefined || action.sync === null ? null : h('span', {
+        key: 'sync',
+        className: `iw-git-sync-badge ${action.sync.kind}`,
+        title: tr(action.sync.kind === 'up' ? 'gitAhead' : 'gitBehind', { count: action.sync.count }),
+        'aria-label': tr(action.sync.kind === 'up' ? 'gitAhead' : 'gitBehind', { count: action.sync.count }),
+      }, `${action.sync.kind === 'up' ? '\u2191' : '\u2193'}${action.sync.count}`),
+    ]
+    if (disabled) return h('div', { key: action.id, className }, children)
+    return h('button', {
+      key: action.id,
+      type: 'button',
+      className,
+      onClick: () => runAction(action.id),
+      onPointerMove: () => { if (entry.index !== activeIndex) setCursor(entry.index) },
+    }, children)
+  }
+
+  const branchRow = (entry) => {
+    const row = entry.row
+    const current = row.current === true
+    const openMenu = (element) => {
+      setBranchMenu({ row, ...menuAnchor(element) })
+    }
+    const detail = row.kind === 'local' && row.upstream !== '' ? row.upstream : ''
+    const ahead = row.kind === 'local' ? (Number(row.ahead) || (current ? Number(git.ahead) || 0 : 0)) : 0
+    const behind = row.kind === 'local' ? (Number(row.behind) || (current ? Number(git.behind) || 0 : 0)) : 0
+    const sync = ahead > 0 || behind > 0
+      ? h('span', { key: 'sync', className: 'iw-git-branch-sync' }, [
+        ahead > 0 ? h('span', {
+          key: 'a',
+          className: 'iw-git-sync up',
+          title: tr('gitAhead', { count: ahead }),
+        }, `\u2191${ahead}`) : null,
+        behind > 0 ? h('span', {
+          key: 'b',
+          className: 'iw-git-sync down',
+          title: tr('gitBehind', { count: behind }),
+        }, `\u2193${behind}`) : null,
+      ])
+      : null
+    return h('button', {
+      key: `${entry.group}:${row.kind}:${row.name}`,
+      type: 'button',
+      className: `iw-git-row${current ? ' current' : ''}${entry.index === activeIndex ? ' active' : ''}`,
+      'data-git-row': entry.index,
+      title: row.name,
+      disabled: busy !== '',
+      onClick: (event) => openMenu(event.currentTarget),
+      onPointerMove: () => { if (entry.index !== activeIndex) setCursor(entry.index) },
+    }, [
+      h('span', { key: 'tick', className: 'iw-git-tick' }, current ? h(IdeCheckIcon, { size: 12 }) : null),
+      h('span', { key: 'ic', className: 'iw-git-row-icon' }, h(IdeBranchIcon, { size: 13 })),
+      h('span', { key: 'l', className: 'iw-git-row-label' }, row.name),
+      sync,
+      detail === '' ? null : h('span', { key: 'd', className: 'iw-git-row-detail' }, detail),
+      h('span', { key: 'menu', className: 'iw-git-row-menu', 'aria-hidden': 'true' }, '\u203a'),
+    ])
+  }
+
+  const section = (key, title, entries) => (entries.length === 0 ? null : h('div', { key, className: 'iw-git-section' }, [
+    h('div', { key: 'h', className: 'iw-git-group' }, title),
+    ...entries.map((entry) => branchRow(entry)),
+  ]))
+
+  return h('div', {
+    className: 'iw-pop iw-git-pop',
+    ref: placement.ref,
+    style: placement.style,
+    role: 'menu',
+    'aria-label': tr('gitBranchTitle', { branch: git.branch }),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'search', className: 'iw-git-search' }, [
+      h(IdeSearchIcon, { key: 'ic', size: 13 }),
+      h('input', {
+        key: 'q',
+        ref: inputRef,
+        className: 'iw-git-searchinput',
+        type: 'text',
+        value: query,
+        placeholder: tr('gitSearchPlaceholder'),
+        'aria-label': tr('gitSearchPlaceholder'),
+        onChange: (event) => setQuery(event.target.value),
+        onKeyDown,
+      }),
+      busy === ''
+        ? null
+        : h('span', { key: 'busy', className: 'iw-git-busy' }, tr('gitBusy')),
+    ]),
+    h('div', { key: 'body', className: 'iw-git-body' }, [
+      error === null ? null : h(IdeGitError, { key: 'err', error, tr }),
+      ...actionEntries.map(actionRow),
+      section('local', tr('gitLocal'), localEntries),
+      section('remote', tr('gitRemote'), remoteEntries),
+      localEntries.length === 0 && remoteEntries.length === 0 && visibleActions.length === 0
+        ? h('div', { key: 'none', className: 'iw-git-empty' }, tr('gitNoMatches'))
+        : null,
+    ]),
+    h('div', { key: 'foot', className: 'iw-git-foot' }, [
+      h('span', { key: 'repo', className: 'iw-git-foot-repo', title: git.root }, ideBasename(git.root === '' ? root : git.root)),
+      h('span', { key: 'last', className: 'iw-git-foot-last' },
+        git.lastCommit === null ? '' : `${git.lastCommit.sha} ${git.lastCommit.subject}`),
+      h('button', {
+        key: 'refresh',
+        type: 'button',
+        className: 'iw-git-iconbtn',
+        title: tr('gitRefresh'),
+        'aria-label': tr('gitRefresh'),
+        disabled: busy !== '',
+        onClick: () => void refresh(),
+      }, h(IdeRefreshIcon, { size: 13 })),
+    ]),
+    branchMenu === null ? null : h(IdeGitBranchMenu, {
+      key: 'bmenu',
+      menu: branchMenu,
+      git,
+      tr,
+      onDismiss: () => setBranchMenu(null),
+      onCheckout: (row) => {
+        setBranchMenu(null)
+        void switchTo(row)
+      },
+      onUpdate: (row) => void updateBranch(row),
+      onMerge: (row) => void mergeBranch(row),
+      onPush: (row) => void pushBranch(row),
+    }),
+  ])
+}
+
+/** 具体分支的操作菜单：签出、合并到当前分支、推送当前分支。 */
+function IdeGitBranchMenu({ menu, git, tr, onDismiss, onUpdate, onCheckout, onMerge, onPush }) {
+  const placement = useMenuPlacement(menu.x, menu.y, 340)
+  const row = menu.row
+  const current = row.current === true
+  const detached = git.detached === true
+  const currentBranch = detached ? tr('gitDetached') : git.branch
+
+  useEffect(() => {
+    const onDown = (event) => {
+      const target = event.target
+      if (target instanceof Element && target.closest('.iw-git-branchmenu') !== null) return
+      onDismiss()
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') onDismiss()
+    }
+    globalThis.addEventListener('pointerdown', onDown, true)
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => {
+      globalThis.removeEventListener('pointerdown', onDown, true)
+      globalThis.removeEventListener('keydown', onKey, true)
+    }
+  }, [onDismiss])
+
+  const item = (key, icon, label, detail, disabled, run) => h('button', {
+    key,
+    type: 'button',
+    className: `iw-git-row${disabled ? ' iw-git-row--disabled' : ''}`,
+    disabled,
+    onClick: () => { if (!disabled) run() },
+  }, [
+    h('span', { key: 'ic', className: 'iw-git-row-icon' }, h(icon, { size: 13 })),
+    h('span', { key: 'l', className: 'iw-git-row-label' }, label),
+    detail === '' ? null : h('span', { key: 'd', className: 'iw-git-row-detail' }, detail),
+  ])
+
+  return h('div', {
+    className: 'iw-pop iw-git-branchmenu',
+    ref: placement.ref,
+    style: placement.style,
+    role: 'menu',
+    'aria-label': tr('gitBranchActions'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'head', className: 'iw-git-branchmenu-head' }, row.name),
+    item('update', IdePullIcon, tr('gitBranchUpdate'),
+      row.kind === 'remote' ? tr('gitOnlyLocal') : (row.upstream === '' ? tr('gitNoUpstreamShort') : ''),
+      row.kind !== 'local' || detached || row.upstream === '', () => onUpdate(row)),
+    item('checkout', IdeBranchIcon, tr('gitBranchCheckout'), current ? tr('gitCurrentBranch') : '', current, () => onCheckout(row)),
+    item('merge', IdeMergeIcon, tr('gitBranchMergeInto', { branch: row.name, current: currentBranch }), '', current || detached, () => onMerge(row)),
+    item('push', IdePushIcon, tr('gitBranchPush'), row.kind === 'remote' ? tr('gitOnlyLocal') : '', row.kind === 'remote' || detached, () => onPush(row)),
+  ])
+}
+
+/** 对话框外壳：遮罩、可拖标题、正文与底部按钮。 */
+function IdeGitDialogCard({ title, subtitle, tr, onClose, busy, children, footer, className = 'iw-git-dialog', bodyClass = 'iw-git-dialog-body' }) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || busy === true) return
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    }
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => globalThis.removeEventListener('keydown', onKey, true)
+  }, [busy, onClose])
+  return h('div', {
+    className: 'iw-overlay',
+    onPointerDown: () => { if (busy !== true) onClose() },
+    onContextMenu: (event) => {
+      event.preventDefault()
+      if (busy !== true) onClose()
+    },
+  }, h('div', {
+    key: 'card',
+    className: `iw-pop ${className}`,
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'head', className: 'iw-pop-head' }, [
+      h('span', { key: 't', className: 'iw-pop-name' }, title),
+      h('button', {
+        key: 'x',
+        type: 'button',
+        className: 'iw-pop-close',
+        title: tr('close'),
+        disabled: busy === true,
+        onClick: onClose,
+      }, '\u00d7'),
+    ]),
+    subtitle === '' ? null : h('div', { key: 'sub', className: 'iw-git-dialog-sub' }, subtitle),
+    h('div', { key: 'body', className: bodyClass }, children),
+    footer === null ? null : h('div', { key: 'foot', className: 'iw-git-dialog-actions' }, footer),
+  ]))
+}
+
+/** 提交：选文件、写信息，可顺手推送。 */
+function IdeGitCommitDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const files = Array.isArray(git.files) ? git.files : []
+  const [selected, setSelected] = useState(() => new Set(files.map((file) => file.path)))
+  const [message, setMessage] = useState('')
+  const [amend, setAmend] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState(null)
+  const textareaRef = useRef(null)
+
+  useEffect(() => {
+    textareaRef.current?.focus()
+  }, [])
+
+  const root = store.getState().rootPath
+  const allSelected = files.length > 0 && selected.size === files.length
+  const toggleAll = () => {
+    setSelected(allSelected ? new Set() : new Set(files.map((file) => file.path)))
+  }
+  const toggle = (path) => {
+    const next = new Set(selected)
+    if (next.has(path)) next.delete(path)
+    else next.add(path)
+    setSelected(next)
+  }
+
+  const submit = async (andPush) => {
+    if (busy !== '') return
+    const paths = files.filter((file) => selected.has(file.path)).map((file) => file.path)
+    if (paths.length === 0) {
+      setError({ code: 'git-no-paths' })
+      return
+    }
+    if (message.trim() === '') {
+      setError({ code: 'git-empty-message' })
+      return
+    }
+    setError(null)
+    setBusy(andPush ? 'push' : 'commit')
+    const result = await ideGitRequest(root, 'commit', { message, paths, amend })
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(tr('gitCommitSuccess', { sha: result.value.sha, subject: result.value.subject }))
+    if (!andPush) return
+    const info = result.value.info ?? ideEmptyGit()
+    const push = await ideGitRequest(root, 'push', info.upstream === '' ? { setUpstream: true } : {})
+    if (push.ok !== true) {
+      store.setNotice(tr('gitCommitPushFailed', { sha: result.value.sha }))
+      store.setGitDialog({ kind: 'push', error: push })
+      return
+    }
+    store.setGitInfo(push.value.info)
+    store.afterGitWrite()
+    store.setNotice(push.value.published === true
+      ? tr('gitPushPublished', { branch: push.value.branch, remote: push.value.remote })
+      : tr('gitPushSuccess', { branch: push.value.branch }))
+  }
+
+  const footer = [
+    h('button', {
+      key: 'cancel',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy !== '',
+      onClick: onClose,
+    }, tr('gitCancel')),
+    git.detached === true ? null : h('button', {
+      key: 'commit-push',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy !== '',
+      onClick: () => void submit(true),
+    }, busy === 'push' ? tr('gitBusy') : tr('gitCommitAndPush')),
+    h('button', {
+      key: 'commit',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy !== '',
+      onClick: () => void submit(false),
+    }, busy === 'commit' ? tr('gitBusy') : tr('gitCommitButton')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitCommitTitle'),
+    subtitle: tr('gitCommitOn', { branch: git.detached === true ? tr('gitDetached') : git.branch }),
+    tr,
+    onClose,
+    busy: busy !== '',
+    footer,
+  }, [
+    h('textarea', {
+      key: 'message',
+      ref: textareaRef,
+      className: 'iw-git-message',
+      value: message,
+      placeholder: tr('gitCommitPlaceholder'),
+      'aria-label': tr('gitCommitMessage'),
+      spellCheck: false,
+      onChange: (event) => setMessage(event.target.value),
+    }),
+    h('label', { key: 'amend', className: 'iw-git-check' }, [
+      h('input', {
+        key: 'c',
+        type: 'checkbox',
+        checked: amend,
+        onChange: (event) => setAmend(event.target.checked),
+      }),
+      h('span', { key: 'l' }, tr('gitCommitAmend')),
+    ]),
+    h('div', { key: 'files-head', className: 'iw-git-files-head' }, [
+      h('label', { key: 'all', className: 'iw-git-check' }, [
+        h('input', {
+          key: 'c',
+          type: 'checkbox',
+          checked: allSelected,
+          onChange: toggleAll,
+        }),
+        h('span', { key: 'l' }, tr('gitCommitSelected', { count: selected.size, total: files.length })),
+      ]),
+    ]),
+    h('div', { key: 'files', className: 'iw-git-filelist' }, files.map((file) => h('label', {
+      key: file.path,
+      className: 'iw-git-filerow',
+      title: file.path,
+    }, [
+      h('input', {
+        key: 'c',
+        type: 'checkbox',
+        checked: selected.has(file.path),
+        onChange: () => toggle(file.path),
+      }),
+      h('span', { key: 's', className: 'iw-git-filestatus' }, file.status),
+      h('span', { key: 'p', className: 'iw-git-filename' }, file.path),
+    ]))),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/** 推送：列待推送提交；没有上游时是「发布分支」。 */
+function IdeGitPushDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const dialog = state.gitDialog ?? {}
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState(dialog.error ?? null)
+  const publishing = git.upstream === ''
+  const outgoing = Array.isArray(git.outgoing) ? git.outgoing : []
+  const root = store.getState().rootPath
+
+  const submit = async () => {
+    if (busy !== '') return
+    setBusy('push')
+    setError(null)
+    const result = await ideGitRequest(root, 'push', publishing ? { setUpstream: true } : {})
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(result.value.published === true
+      ? tr('gitPushPublished', { branch: result.value.branch, remote: result.value.remote })
+      : tr('gitPushSuccess', { branch: result.value.branch }))
+  }
+
+  const footer = [
+    h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy !== '', onClick: onClose }, tr('gitCancel')),
+    h('button', {
+      key: 'push',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy !== '',
+      onClick: () => void submit(),
+    }, busy === 'push' ? tr('gitBusy') : publishing ? tr('gitPublishBranch') : tr('gitPushButton')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: publishing ? tr('gitPublishTitle') : tr('gitPushTitle'),
+    subtitle: publishing
+      ? tr('gitPublishConfirm', { branch: git.branch })
+      : tr('gitPushTo', { target: git.upstream }),
+    tr,
+    onClose,
+    busy: busy !== '',
+    footer,
+  }, [
+    h(IdeGitCommitList, {
+      key: 'commits',
+      rows: outgoing,
+      tr,
+      emptyKey: publishing ? 'gitPublishNoCommits' : 'gitPushNothing',
+    }),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/** 更新项目：看传入的提交，选合并或变基。 */
+function IdeGitUpdateDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const [strategy, setStrategy] = useState('merge')
+  const [busy, setBusy] = useState(false)
+  const [fetching, setFetching] = useState(true)
+  const [error, setError] = useState(null)
+  const incoming = Array.isArray(git.incoming) ? git.incoming : []
+  const behind = Number(git.behind) || 0
+  const root = store.getState().rootPath
+
+  // 打开时先 fetch：分支徽标里的 ahead/behind 是上一次读取时缓存的，直接拿
+  // 它当「传入的提交」会漏掉别人刚推上来的东西。
+  useEffect(() => {
+    let cancelled = false
+    void ideGitRequest(root, 'fetch', {}).then((result) => {
+      if (cancelled) return
+      setFetching(false)
+      if (result.ok === true) store.setGitInfo(result.value.info)
+      else setError(result)
+    })
+    return () => { cancelled = true }
+  }, [root, store])
+
+  const submit = async () => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const result = await ideGitRequest(root, 'pull', { strategy })
+    if (result.ok !== true) {
+      if (result.details?.merging === true || result.details?.rebasing === true) {
+        void store.refreshGit?.({ force: true })
+        store.setGitDialog({ kind: 'conflicts' })
+        store.setNotice(tr('gitConflictNotice'))
+        return
+      }
+      setBusy(false)
+      setError(result)
+      void store.refreshGit?.({ force: true })
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(behind > 0 ? tr('gitPullDone', { branch: result.value.branch }) : tr('gitUpToDate'))
+  }
+
+  const footer = [
+    h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+    h('button', {
+      key: 'pull',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy || fetching,
+      onClick: () => void submit(),
+    }, busy || fetching ? tr('gitBusy') : tr('gitUpdateButton')),
+  ]
+
+  const choice = (id, labelKey) => h('label', { key: id, className: 'iw-git-choice' }, [
+    h('input', {
+      key: 'r',
+      type: 'radio',
+      name: 'iw-git-strategy',
+      checked: strategy === id,
+      onChange: () => setStrategy(id),
+    }),
+    h('span', { key: 'l' }, tr(labelKey)),
+  ])
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitUpdateTitle'),
+    subtitle: tr('gitUpdateHint', { branch: git.branch, upstream: git.upstream }),
+    tr,
+    onClose,
+    busy,
+    footer,
+  }, [
+    h('div', { key: 'behind', className: 'iw-git-note' }, fetching
+      ? tr('gitFetching')
+      : (behind > 0 ? tr('gitUpdateIncoming', { count: behind }) : tr('gitUpToDate'))),
+    h('div', { key: 'choices', className: 'iw-git-choices' }, [
+      choice('merge', 'gitStrategyMerge'),
+      choice('rebase', 'gitStrategyRebase'),
+    ]),
+    h(IdeGitCommitList, { key: 'incoming', rows: incoming, tr, emptyKey: 'gitUpToDate' }),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/** 新建分支：从当前 HEAD 创建，可选立刻切过去。 */
+function IdeGitCreateDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const [name, setName] = useState('')
+  const [checkout, setCheckout] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const root = store.getState().rootPath
+  const nameRef = useRef(null)
+
+  useEffect(() => {
+    nameRef.current?.focus()
+  }, [])
+
+  const submit = async () => {
+    if (busy) return
+    if (name.trim() === '') {
+      setError({ code: 'git-invalid-branch-name', details: { name: '' } })
+      return
+    }
+    setBusy(true)
+    setError(null)
+    const result = await ideGitRequest(root, 'create-branch', { name, checkout })
+    if (result.ok !== true) {
+      setBusy(false)
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    if (checkout) store.afterGitWrite()
+    else void store.refreshGit?.({ force: true })
+    store.setNotice(checkout
+      ? tr('gitCreateSuccess', { branch: result.value.branch })
+      : tr('gitCreateDone', { branch: result.value.branch }))
+  }
+
+  const footer = [
+    h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+    h('button', {
+      key: 'create',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy || name.trim() === '',
+      onClick: () => void submit(),
+    }, busy ? tr('gitBusy') : tr('gitCreateButton')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitCreateTitle'),
+    subtitle: tr('gitCreateFrom', { branch: git.detached === true ? tr('gitDetached') : git.branch }),
+    tr,
+    onClose,
+    busy,
+    footer,
+  }, [
+    h('input', {
+      key: 'name',
+      ref: nameRef,
+      className: 'iw-git-input',
+      type: 'text',
+      value: name,
+      placeholder: tr('gitCreatePlaceholder'),
+      'aria-label': tr('gitCreateTitle'),
+      spellCheck: false,
+      onChange: (event) => setName(event.target.value),
+      onKeyDown: (event) => { if (event.key === 'Enter') void submit() },
+    }),
+    h('label', { key: 'checkout', className: 'iw-git-check' }, [
+      h('input', {
+        key: 'c',
+        type: 'checkbox',
+        checked: checkout,
+        onChange: (event) => setCheckout(event.target.checked),
+      }),
+      h('span', { key: 'l' }, tr('gitCreateCheckout')),
+    ]),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/** 合并分支：从本地或远端分支里挑一个。 */
+function IdeGitMergeDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const [pick, setPick] = useState('')
+  const [query, setQuery] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const root = store.getState().rootPath
+  const needle = query.trim().toLowerCase()
+  const candidates = (git.branches ?? []).filter((row) => {
+    if (row.kind === 'local' && row.current === true) return false
+    if (row.name === git.branch) return false
+    // 当前分支自己的远端镜像也不用列：把它合进自己只会得到「Already up to date」。
+    if (row.kind === 'remote' && git.branch !== '' && row.name.endsWith(`/${git.branch}`)) return false
+    if (needle === '') return true
+    return row.name.toLowerCase().includes(needle)
+  })
+
+  const submit = async () => {
+    if (busy || pick === '') return
+    setBusy(true)
+    setError(null)
+    const result = await ideGitRequest(root, 'merge', { name: pick })
+    if (result.ok !== true) {
+      // 冲突不是「失败」结束，而是进入解决冲突流程：直接把列表弹出来。
+      if (result.details?.merging === true || result.details?.rebasing === true) {
+        void store.refreshGit?.({ force: true })
+        store.setGitDialog({ kind: 'conflicts' })
+        store.setNotice(tr('gitConflictNotice'))
+        return
+      }
+      setBusy(false)
+      setError(result)
+      void store.refreshGit?.({ force: true })
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(tr('gitMergeSuccess', { name: result.value.merged }))
+  }
+
+  const footer = [
+    h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+    h('button', {
+      key: 'merge',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy || pick === '',
+      onClick: () => void submit(),
+    }, busy ? tr('gitBusy') : tr('gitMergeButton')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitMergeTitle'),
+    subtitle: tr('gitMergeInto', { branch: git.detached === true ? tr('gitDetached') : git.branch }),
+    tr,
+    onClose,
+    busy,
+    footer,
+  }, [
+    h('input', {
+      key: 'search',
+      className: 'iw-git-input',
+      type: 'text',
+      value: query,
+      placeholder: tr('gitSearchPlaceholder'),
+      'aria-label': tr('gitSearchPlaceholder'),
+      spellCheck: false,
+      onChange: (event) => setQuery(event.target.value),
+    }),
+    h('div', { key: 'list', className: 'iw-git-picklist' }, candidates.length === 0
+      ? h('div', { key: 'empty', className: 'iw-git-empty' }, tr('gitNoMatches'))
+      : candidates.map((row) => h('button', {
+        key: `${row.kind}:${row.name}`,
+        type: 'button',
+        className: `iw-git-row${pick === row.name ? ' active' : ''}`,
+        disabled: busy,
+        onClick: () => setPick(row.name),
+      }, [
+        h('span', { key: 'tick', className: 'iw-git-tick' }, pick === row.name ? h(IdeCheckIcon, { size: 12 }) : null),
+        h('span', { key: 'ic', className: 'iw-git-row-icon' }, h(IdeBranchIcon, { size: 13 })),
+        h('span', { key: 'l', className: 'iw-git-row-label' }, row.name),
+        h('span', { key: 'd', className: 'iw-git-row-detail' }, row.kind === 'remote' ? tr('gitRemote') : row.date),
+      ]))),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/** 面板级入口：按 `state.gitDialog.kind` 挂一个对话框。 */
+function IdeGitDialog({ store, state, tr }) {
+  const dialog = state.gitDialog
+  if (dialog === null || dialog === undefined) return null
+  const close = () => store.setGitDialog(null)
+  if (dialog.kind === 'commit') return h(IdeGitCommitDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'push') return h(IdeGitPushDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'update') return h(IdeGitUpdateDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'create') return h(IdeGitCreateDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'merge') return h(IdeGitMergeDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'conflicts') return h(IdeGitConflictsDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'merged') return h(IdeGitMergedDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'conflict-editor') return h(IdeGitConflictEditorDialog, { store, state, tr, onClose: close })
+  return null
+}
+
+/** 冲突状态码 → 字典键。 */
+const IDE_GIT_CONFLICT_STATUS_KEYS = {
+  UU: 'gitConflictStatusBoth',
+  AA: 'gitConflictStatusBothAdded',
+  DU: 'gitConflictStatusDeletedByThem',
+  UD: 'gitConflictStatusDeletedByUs',
+  AU: 'gitConflictStatusAddedByUs',
+  UA: 'gitConflictStatusAddedByThem',
+  DD: 'gitConflictStatusBothDeleted',
+}
+
+/** 某一侧的冲突范围；该侧在冲突里没有内容时返回 null。 */
+function ideConflictSideRange(conflict, side) {
+  const range = side === 'ours' ? conflict.oursRange : conflict.theirsRange
+  return range === undefined ? null : range
+}
+
+/** 该侧的行号 → 冲突 id。 */
+function ideConflictLineMap(conflicts, side) {
+  const map = new Map()
+  for (const conflict of conflicts) {
+    const range = ideConflictSideRange(conflict, side)
+    if (range === null) continue
+    for (let line = range.start; line <= range.end; line += 1) map.set(line, conflict.id)
+  }
+  return map
+}
+
+/** 把分词结果渲染成带语法色的节点。 */
+function ideConflictRuns(runs) {
+  return runs.map((run, index) => (run.cls === ''
+    ? run.text
+    : h('span', { key: index, className: run.cls }, run.text)))
+}
+
+/** 行内词元，用于判断一对删除/新增算「修改」还是互不相关的两行。 */
+function ideLineTokens(text) {
+  return String(text).toLowerCase().match(/[a-z_$][\w$]*|\d+|"[^"]*"|'[^']*'/g) ?? []
+}
+
+/** 两行是否足够像：像的配成「修改」（蓝），不像的拆成删除（红）+ 新增（绿）。 */
+function ideLinesSimilar(left, right) {
+  const a = ideLineTokens(left)
+  const b = ideLineTokens(right)
+  if (a.length === 0 || b.length === 0) return left.trim() === right.trim()
+  const leftSet = new Set(a)
+  let common = 0
+  for (const token of new Set(b)) if (leftSet.has(token)) common += 1
+  if (common === 0) return false
+  if (common >= 2) return common / Math.max(leftSet.size, new Set(b).size) >= 0.4
+  return Math.max(leftSet.size, new Set(b).size) <= 2
+}
+
+/**
+ * 行级 diff（base → 某一侧），用于给合并工具染新增/删除/修改色。
+ *
+ * 返回 `{ status, deletionsAt }`：
+ * - `status[i]`：side 第 i 行是 'equal' / 'added' / 'modified'；
+ * - `deletionsAt`：side 行号（0 基，插在这一行前面）→ 被删掉的 base 行。
+ *
+ * 文件太大（DP 超过 200 万格）时返回 null，界面退回纯冲突高亮，不会卡住。
+ */
+function ideLineDiff(baseLines, sideLines) {
+  const n = baseLines.length
+  const m = sideLines.length
+  if (n === 0) return { status: new Array(m).fill('added'), deletionsAt: new Map() }
+  if (m === 0) {
+    const deletionsAt = new Map()
+    deletionsAt.set(0, baseLines.slice())
+    return { status: [], deletionsAt }
+  }
+  if (n * m > 2_000_000) return null
+  const width = m + 1
+  const dp = new Uint32Array((n + 1) * width)
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const row = i * width
+    const next = (i + 1) * width
+    for (let j = m - 1; j >= 0; j -= 1) {
+      dp[row + j] = baseLines[i] === sideLines[j]
+        ? dp[next + j + 1] + 1
+        : Math.max(dp[next + j], dp[row + j + 1])
+    }
+  }
+  const ops = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (baseLines[i] === sideLines[j]) {
+      ops.push({ kind: 'equal' })
+      i += 1
+      j += 1
+    } else if (dp[(i + 1) * width + j] >= dp[i * width + j + 1]) {
+      ops.push({ kind: 'del', base: i })
+      i += 1
+    } else {
+      ops.push({ kind: 'add', side: j })
+      j += 1
+    }
+  }
+  while (i < n) {
+    ops.push({ kind: 'del', base: i })
+    i += 1
+  }
+  while (j < m) {
+    ops.push({ kind: 'add', side: j })
+    j += 1
+  }
+  const status = new Array(m).fill('equal')
+  const deletionsAt = new Map()
+  let k = 0
+  let sidePos = 0
+  while (k < ops.length) {
+    if (ops[k].kind === 'equal') {
+      sidePos += 1
+      k += 1
+      continue
+    }
+    const dels = []
+    const adds = []
+    while (k < ops.length && ops[k].kind !== 'equal') {
+      if (ops[k].kind === 'del') dels.push(ops[k].base)
+      else adds.push(ops[k].side)
+      k += 1
+    }
+    const used = new Set()
+    for (let p = 0; p < adds.length; p += 1) {
+      let match = -1
+      for (let q = 0; q < dels.length; q += 1) {
+        if (used.has(q)) continue
+        if (ideLinesSimilar(baseLines[dels[q]], sideLines[adds[p]])) {
+          match = q
+          break
+        }
+      }
+      if (match >= 0) {
+        status[adds[p]] = 'modified'
+        used.add(match)
+      } else {
+        status[adds[p]] = 'added'
+      }
+    }
+    const extra = dels.filter((_, q) => !used.has(q)).map((q) => baseLines[q])
+    if (extra.length > 0) deletionsAt.set(sidePos, extra)
+    sidePos += adds.length
+  }
+  return { status, deletionsAt }
+}
+
+/**
+ * 左/右栏：整份文件 + 每个 change 的操作。
+ *
+ * IDEA Merge Revisions 把每一处相对 base 的改动都当成可接受/忽略的 change；
+ * 两侧改到同一段的 change 归为一个冲突组。行号与按钮共用内侧窄栏。
+ */
+function IdeConflictSidePane({
+  side, title, lines, runsByLine, diff, lang, plan, conflictSides, conflictDropped, appliedHunks,
+  currentId, locked, paneRef, tr, onConflict, onHunk, onFocus,
+}) {
+  const groups = plan?.groups ?? []
+  const actionAt = new Map()
+  const ownerAt = new Map()
+  const ownerRange = new Map()
+  const orphans = []
+  for (const group of groups) {
+    const hunks = side === 'ours' ? group.oursHunks : group.theirsHunks
+    if (hunks.length === 0) {
+      if (group.conflict) orphans.push(group)
+      continue
+    }
+    if (hunks.every((hunk) => hunk.sideStart === hunk.sideEnd)) {
+      orphans.push(group)
+      continue
+    }
+    for (const hunk of hunks) {
+      actionAt.set(hunk.sideStart, group)
+      for (let index = hunk.sideStart; index < hunk.sideEnd; index += 1) ownerAt.set(index, group)
+    }
+    const first = Math.min(...hunks.map((hunk) => hunk.sideStart))
+    const last = Math.max(...hunks.map((hunk) => hunk.sideEnd))
+    ownerRange.set(group.id, { start: first, end: last })
+  }
+
+  const conflictActions = (group) => {
+    const sides = conflictSides[group.id] ?? []
+    const taken = sides.includes(side)
+    const buttons = []
+    if (taken) {
+      buttons.push(h('button', {
+        key: 'undo',
+        type: 'button',
+        className: 'iw-cf-undo',
+        title: tr(side === 'ours' ? 'gitConflictUndoOurs' : 'gitConflictUndoTheirs'),
+        'aria-label': tr(side === 'ours' ? 'gitConflictUndoOurs' : 'gitConflictUndoTheirs'),
+        disabled: locked,
+        onClick: (event) => {
+          event.stopPropagation()
+          onConflict(group.id, side, false)
+        },
+      }, '\u21ba'))
+      return buttons
+    }
+    const takeKey = side === 'ours' ? 'gitConflictTakeOurs' : 'gitConflictTakeTheirs'
+    const dropKey = side === 'ours' ? 'gitConflictDropOurs' : 'gitConflictDropTheirs'
+    const take = h('button', {
+      key: 'take',
+      type: 'button',
+      className: 'iw-cf-take',
+      title: tr(takeKey),
+      'aria-label': tr(takeKey),
+      disabled: locked,
+      onClick: (event) => {
+        event.stopPropagation()
+        onConflict(group.id, side, true)
+      },
+    }, side === 'ours' ? '>>' : '<<')
+    const drop = h('button', {
+      key: 'drop',
+      type: 'button',
+      className: 'iw-cf-drop',
+      title: tr(dropKey),
+      'aria-label': tr(dropKey),
+      disabled: locked,
+      onClick: (event) => {
+        event.stopPropagation()
+        onConflict(group.id, side, false)
+      },
+    }, '\u00d7')
+    return side === 'ours' ? [drop, take] : [take, drop]
+  }
+
+  const hunkActions = (group) => {
+    if (appliedHunks[group.id] === true) {
+      return [h('button', {
+        key: 'undo',
+        type: 'button',
+        className: 'iw-cf-undo',
+        title: tr('gitConflictUndoHunk'),
+        'aria-label': tr('gitConflictUndoHunk'),
+        disabled: locked,
+        onClick: (event) => {
+          event.stopPropagation()
+          onHunk(group.id, false)
+        },
+      }, '\u21ba')]
+    }
+    const take = h('button', {
+      key: 'take',
+      type: 'button',
+      className: 'iw-cf-take',
+      title: tr('gitConflictTakeHunk'),
+      'aria-label': tr('gitConflictTakeHunk'),
+      disabled: locked,
+      onClick: (event) => {
+        event.stopPropagation()
+        onHunk(group.id, true)
+      },
+    }, side === 'ours' ? '>>' : '<<')
+    const drop = h('button', {
+      key: 'drop',
+      type: 'button',
+      className: 'iw-cf-drop',
+      title: tr('gitConflictDropHunk'),
+      'aria-label': tr('gitConflictDropHunk'),
+      disabled: locked,
+      onClick: (event) => {
+        event.stopPropagation()
+        onHunk(group.id, false)
+      },
+    }, '\u00d7')
+    return side === 'ours' ? [drop, take] : [take, drop]
+  }
+
+  const actionsFor = (group) => (group.conflict ? conflictActions(group) : hunkActions(group))
+  const gutter = (number, actions) => h('span', { key: 'g', className: 'iw-cf-gutter' }, side === 'ours'
+    ? [...(actions ?? []), number]
+    : [number, ...(actions ?? [])])
+
+  const gutterRef = useRef(null)
+  const syncGutter = () => {
+    const code = paneRef.current
+    const gutter = gutterRef.current
+    if (code !== null && gutter !== null) gutter.scrollTop = code.scrollTop
+  }
+  const codeRows = []
+  const gutterRows = []
+  for (let index = 0; index < lines.length; index += 1) {
+    const lineNo = index + 1
+    const line = lines[index]
+    const owner = ownerAt.get(index)
+    const acceptedSides = owner !== undefined && owner.conflict === true ? conflictSides[owner.id] : undefined
+    const sourceGroup = acceptedSides !== undefined && acceptedSides.includes(side) ? owner.id : ''
+    const status = diff === null ? undefined : diff.status[index]
+    const classes = ['iw-cf-line', side === 'ours' ? 'side-ours' : 'side-theirs']
+    if (status === 'added') classes.push('added')
+    else if (status === 'modified') classes.push('modified')
+    // 未解决：整块红底；已接受：红框标出来源，但不铺红底。
+    if (owner !== undefined && owner.conflict === true) {
+      const sides = conflictSides[owner.id] ?? []
+      const accepted = sides.includes(side)
+      const dropped = (conflictDropped[owner.id] ?? []).includes(side)
+      if (!accepted && !dropped) {
+        classes.push('conflict')
+      } else if (accepted) {
+        classes.push('provenance')
+        const range = ownerRange.get(owner.id)
+        if (range !== undefined && index === range.start) classes.push('provenance-start')
+        if (range !== undefined && index === range.end - 1) classes.push('provenance-end')
+      }
+    }
+    const runs = runsByLine[index] ?? [{ text: line, cls: '' }]
+    const number = h('span', { key: 'n', className: 'iw-cf-ln' }, lineNo)
+    const code = h('span', { key: 'c', className: 'iw-cf-code' }, line === '' ? ' ' : ideConflictRuns(runs))
+    const actions = actionAt.has(index) ? actionsFor(actionAt.get(index)) : null
+    const focus = () => { if (owner !== undefined) onFocus(owner.id) }
+    codeRows.push(h('div', {
+      key: index,
+      className: classes.join(' '),
+      'data-cf-source-group': sourceGroup,
+      'data-cf-source-side': sourceGroup === '' ? '' : side,
+      onClick: focus,
+    }, [code]))
+    const gutterClasses = ['iw-cf-gutter-line', side === 'ours' ? 'side-ours' : 'side-theirs']
+    if (status === 'added') gutterClasses.push('added')
+    else if (status === 'modified') gutterClasses.push('modified')
+    if (classes.includes('conflict')) gutterClasses.push('conflict')
+    gutterRows.push(h('div', {
+      key: index,
+      className: gutterClasses.join(' '),
+      onClick: focus,
+    }, [gutter(number, actions)]))
+  }
+  const codePane = h('div', {
+    key: 'code',
+    className: 'iw-cf-code-scroll',
+    ref: paneRef,
+    'data-cf-side-scroll': side,
+    onScroll: syncGutter,
+    onWheel: (event) => {
+      if (paneRef.current !== null) paneRef.current.scrollTop += event.deltaY
+    },
+  }, lines.length === 0 ? h('div', { key: 'empty', className: 'iw-cf-empty' }, tr('gitConflictNoContent')) : codeRows)
+  const gutterPane = h('div', {
+    key: 'gutter',
+    className: 'iw-cf-gutter-column',
+    ref: gutterRef,
+  }, gutterRows)
+  const bodyChildren = side === 'ours' ? [codePane, gutterPane] : [gutterPane, codePane]
+  return h('div', { className: 'iw-cf-pane', 'data-cf-side-pane': side }, [
+    h('div', { key: 'head', className: 'iw-cf-pane-head' }, title),
+    orphans.length === 0 ? null : h('div', { key: 'orphans', className: 'iw-cf-orphans' }, orphans.map((group) => {
+      const index = groups.indexOf(group) + 1
+      const label = group.conflict
+        ? tr('gitConflictBlock', { index })
+        : tr('gitConflictDeletedBlock', { count: group.baseEnd - group.baseStart })
+      const sides = conflictSides[group.id] ?? []
+      const accepted = group.conflict && sides.includes(side)
+      const dropped = group.conflict && (conflictDropped[group.id] ?? []).includes(side)
+      return h('div', {
+        key: group.id,
+        className: `iw-cf-orphan${group.conflict && !accepted && !dropped ? ' conflict' : ''}${accepted ? ' provenance' : ''}`,
+      }, [
+        h('span', { key: 'l', className: 'iw-cf-orphan-label' }, label),
+        ...actionsFor(group),
+      ])
+    })),
+    h('div', { key: 'body', className: 'iw-cf-pane-body' }, bodyChildren),
+  ])
+}
+
+/**
+ * 合并/变基完成后的下一步提示。
+ *
+ * 完成合并已经在本地建好提交，但远程还看不到；这里把「无需再提交，下一步是
+ * 推送」说清楚，并直接打开推送对话框。
+ */
+function IdeGitMergedDialog({ store, state, tr, onClose }) {
+  const dialog = state.gitDialog ?? {}
+  const info = state.git ?? {}
+  const branch = typeof info.branch === 'string' ? info.branch : ''
+  const rebase = dialog.completed === 'rebase'
+  const hint = info.upstream === ''
+    ? tr('gitMergeDoneNoUpstream', { branch })
+    : (info.ahead > 0
+      ? tr('gitMergeDoneAhead', { branch, count: info.ahead })
+      : tr('gitMergeDoneSynced', { branch }))
+  const footer = [
+    h('button', {
+      key: 'later',
+      type: 'button',
+      className: 'iw-btn',
+      onClick: onClose,
+    }, tr('gitMergeDoneLater')),
+    h('button', {
+      key: 'push',
+      type: 'button',
+      className: 'iw-btn primary',
+      onClick: () => store.setGitDialog({ kind: 'push' }),
+    }, info.upstream === '' ? tr('gitPublishBranch') : tr('gitPush')),
+  ]
+  return h(IdeGitDialogCard, {
+    title: tr(rebase ? 'gitMergeDoneRebaseTitle' : 'gitMergeDoneTitle'),
+    subtitle: tr('gitMergeDoneBody'),
+    tr,
+    onClose,
+    footer,
+  }, [
+    h('div', { key: 'line', className: 'iw-git-merge-done' }, [
+      h('div', { key: 'branch', className: 'iw-git-merge-branch' }, [
+        h(IdeBranchIcon, { key: 'ic', size: 14 }),
+        h('span', { key: 'name' }, branch === '' ? tr('gitDetached') : branch),
+      ]),
+      h('div', { key: 'hint', className: 'iw-git-merge-hint' }, hint),
+    ]),
+  ])
+}
+
+/**
+ * 结果栏：base 初始，可编辑，语法高亮由下层 pre 提供。
+ *
+ * textarea 的文字透明、只留光标，语法色/冲突红底都画在同一个位置的 pre 上；
+ * 行号在左侧独立一列，滚动时同步。
+ */
+function IdeConflictResultPane({
+  text, lang, oursLines, ranges, origins, dirty, tr, paneRef, onChange, onRestore,
+}) {
+  const taRef = useRef(null)
+  const preRef = useRef(null)
+  const gutterRef = useRef(null)
+  const lines = text.split('\n')
+  const red = new Set()
+  for (const range of ranges ?? []) {
+    for (let line = range.start; line < range.end; line += 1) red.add(line)
+  }
+  // 已接受冲突的来源：结果里对应行画红色线框，和侧栏被选中的版本块对上。
+  const provenance = new Set()
+  const provenanceStart = new Set()
+  const provenanceEnd = new Set()
+  const originAt = new Map()
+  for (const origin of origins ?? []) {
+    for (let line = origin.start; line < origin.end; line += 1) {
+      provenance.add(line)
+      originAt.set(line, origin)
+    }
+    provenanceStart.add(origin.start)
+    provenanceEnd.add(origin.end - 1)
+  }
+  const diff = ideLineDiff(oursLines, lines)
+  let depth = 0
+  const rows = lines.map((line, index) => {
+    const tracked = ideTokenizeTracked(line, lang, depth)
+    depth = tracked.depth
+    const status = diff === null ? undefined : diff.status[index]
+    const classes = ['iw-cf-result-line']
+    if (red.has(index)) {
+      classes.push('conflict')
+    } else {
+      if (provenance.has(index)) {
+        classes.push('provenance')
+        if (provenanceStart.has(index)) classes.push('provenance-start')
+        if (provenanceEnd.has(index)) classes.push('provenance-end')
+      }
+      if (status === 'added') classes.push('added')
+      else if (status === 'modified') classes.push('modified')
+    }
+    const origin = originAt.get(index)
+    return h('div', {
+      key: index,
+      className: classes.join(' '),
+      'data-cf-result-group': origin === undefined ? '' : origin.groupId,
+      'data-cf-result-side': origin === undefined ? '' : origin.side,
+    }, line === ''
+      ? ' '
+      : ideConflictRuns(tracked.runs))
+  })
+
+  const sync = () => {
+    const input = taRef.current
+    if (input === null) return
+    if (preRef.current !== null) {
+      preRef.current.scrollTop = input.scrollTop
+      preRef.current.scrollLeft = input.scrollLeft
+    }
+    if (gutterRef.current !== null) gutterRef.current.scrollTop = input.scrollTop
+  }
+
+  return h('div', { className: 'iw-cf-pane result', 'data-cf-result-pane': 'true' }, [
+    h('div', { key: 'head', className: 'iw-cf-pane-head iw-cf-result-head' }, [
+      h('span', { key: 't' }, tr('gitConflictResult')),
+      dirty ? h('span', { key: 'd', className: 'iw-cf-result-dirty' }, tr('gitConflictManualHint')) : null,
+      h('button', {
+        key: 'restore',
+        type: 'button',
+        className: 'iw-cf-result-restore',
+        disabled: !dirty,
+        onClick: onRestore,
+      }, tr('gitConflictRestoreAuto')),
+    ]),
+    h('div', { key: 'body', className: 'iw-cf-result-wrap', ref: paneRef }, [
+      h('div', { key: 'g', className: 'iw-cf-result-gutter', ref: gutterRef }, lines.map((_, index) => h('div', {
+        key: index,
+        className: `iw-cf-result-ln${red.has(index) ? ' conflict' : ''}`,
+      }, index + 1))),
+      h('div', { key: 'e', className: 'iw-cf-result-editor' }, [
+        h('pre', {
+          key: 'pre',
+          className: 'iw-cf-result-highlight',
+          ref: preRef,
+          'aria-hidden': 'true',
+        }, rows),
+        h('textarea', {
+          key: 'ta',
+          className: 'iw-cf-result-input',
+          ref: taRef,
+          value: text,
+          spellCheck: false,
+          wrap: 'off',
+          'aria-label': tr('gitConflictResult'),
+          onChange: (event) => onChange(event.target.value),
+          onScroll: sync,
+        }),
+      ]),
+    ]),
+  ])
+}
+
+/**
+ * 「Git 合并 问题」：冲突文件列表。
+ *
+ * 双击文件进入三栏合并工具；全部解决后「完成合并」才可点。合并被中止或完成
+ * 都会刷新整个工作区，和普通的 Git 写操作走同一条收尾。
+ */
+function IdeGitConflictsDialog({ store, state, tr, onClose }) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [selected, setSelected] = useState(0)
+  const root = store.getState().rootPath
+
+  const load = async () => {
+    const result = await ideGitRequest(root, 'conflicts', {})
+    if (result.ok !== true) {
+      setError(result)
+      return
+    }
+    setError(null)
+    setData(result.value)
+    setSelected(0)
+  }
+
+  useEffect(() => {
+    void load()
+  }, [])
+
+  const loaded = data !== null
+  const files = Array.isArray(data?.files) ? data.files : []
+  const openFile = (path) => {
+    if (busy !== '' || path === '') return
+    store.setGitDialog({ kind: 'conflict-editor', path })
+  }
+  const openFirst = () => {
+    const file = files[selected] ?? files[0]
+    if (file !== undefined) openFile(file.path)
+  }
+  const finish = async () => {
+    if (busy !== '') return
+    setBusy('finish')
+    setError(null)
+    const result = await ideGitRequest(root, 'complete-merge', {})
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      void load()
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog({ kind: 'merged', completed: result.value.completed })
+    store.afterGitWrite()
+  }
+  const abort = async () => {
+    if (busy !== '') return
+    setBusy('abort')
+    setError(null)
+    const result = await ideGitRequest(root, 'abort-merge', {})
+    if (result.ok !== true) {
+      setBusy('')
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(tr('gitAbortSuccess'))
+  }
+
+  const footer = [
+    h('button', { key: 'abort', type: 'button', className: 'iw-btn', disabled: busy !== '', onClick: () => void abort() }, tr('gitConflictAbort')),
+    h('button', {
+      key: 'open',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy !== '' || files.length === 0,
+      onClick: openFirst,
+    }, tr('gitConflictSmartMerge')),
+    h('button', {
+      key: 'finish',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy !== '' || loaded !== true || files.length > 0,
+      onClick: () => void finish(),
+    }, busy === 'finish' ? tr('gitBusy') : tr('gitConflictFinish')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitConflictsTitle'),
+    subtitle: loaded !== true
+      ? tr('gitConflictLoading')
+      : (files.length === 0 ? tr('gitConflictsResolved') : tr('gitConflictsDesc')),
+    tr,
+    onClose,
+    busy: busy !== '',
+    footer,
+  }, [
+    data === null
+      ? h('div', { key: 'loading', className: 'iw-cf-loading' }, tr('gitConflictLoading'))
+      : h('div', { key: 'list', className: 'iw-cf-filelist' }, files.map((file, index) => h('div', {
+        key: file.path,
+        className: `iw-cf-file${index === selected ? ' active' : ''}`,
+        role: 'button',
+        tabIndex: 0,
+        title: tr('gitConflictOpenHint'),
+        onClick: () => setSelected(index),
+        onDoubleClick: () => openFile(file.path),
+        onKeyDown: (event) => {
+          if (event.key === 'Enter') openFile(file.path)
+          if (event.key === 'ArrowDown') {
+            event.preventDefault()
+            setSelected(Math.min(index + 1, files.length - 1))
+          }
+          if (event.key === 'ArrowUp') {
+            event.preventDefault()
+            setSelected(Math.max(index - 1, 0))
+          }
+        },
+      }, [
+        h('span', { key: 's', className: 'iw-cf-status' }, tr(IDE_GIT_CONFLICT_STATUS_KEYS[file.status] ?? 'gitConflictStatusBoth')),
+        h('span', { key: 'p', className: 'iw-cf-path' }, file.path),
+        h('span', { key: 'h', className: 'iw-cf-hint' }, tr('gitConflictOpenHint')),
+      ]))),
+    data !== null && files.length === 0
+      ? h('div', { key: 'done', className: 'iw-cf-done' }, tr('gitConflictsDoneHint'))
+      : null,
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
+/**
+ * 结果来源连线：把左右栏被选中的代码块和结果栏对应行连起来。
+ *
+ * 用一层绝对定位 SVG 覆盖三栏；不拦截鼠标，只负责画线。滚动任一侧或结果栏
+ * 时重新量一次块的位置。
+ */
+function IdeConflictLinks({ origins }) {
+  const ref = useRef(null)
+  const [paths, setPaths] = useState([])
+
+  useLayoutEffect(() => {
+    const svg = ref.current
+    if (svg === null) return
+    const wrap = svg.parentElement
+    const root = typeof svg.closest === 'function' ? svg.closest('.iw-conflict-editor') : null
+    if (wrap === null || root === null || (origins ?? []).length === 0) {
+      setPaths([])
+      return
+    }
+    let frame = 0
+    const measure = () => {
+      const wrapRect = wrap.getBoundingClientRect()
+      const boxOf = (attribute, groupId, side) => {
+        const rows = [...root.querySelectorAll(`[${attribute}]`)].filter((row) => row.getAttribute(attribute) === groupId
+          && row.getAttribute(attribute === 'data-cf-source-group' ? 'data-cf-source-side' : 'data-cf-result-side') === side)
+        if (rows.length === 0) return null
+        let top = Infinity
+        let bottom = -Infinity
+        let left = Infinity
+        let right = -Infinity
+        for (const row of rows) {
+          const rect = row.getBoundingClientRect()
+          top = Math.min(top, rect.top)
+          bottom = Math.max(bottom, rect.bottom)
+          left = Math.min(left, rect.left)
+          right = Math.max(right, rect.right)
+        }
+        return { top, bottom, left, right }
+      }
+      const next = []
+      for (const origin of origins ?? []) {
+        const source = boxOf('data-cf-source-group', origin.groupId, origin.side)
+        const target = boxOf('data-cf-result-group', origin.groupId, origin.side)
+        const sourceScroll = root.querySelector(`[data-cf-side-scroll="${origin.side}"]`)
+        if (source === null || target === null || sourceScroll === null) continue
+        const sourceView = sourceScroll.getBoundingClientRect()
+        const ours = origin.side === 'ours'
+        const sx = (ours ? sourceView.right : sourceView.left) - wrapRect.left
+        const tx = (ours ? target.left + 1 : target.right - 1) - wrapRect.left
+        const sy = (source.top + source.bottom) / 2 - wrapRect.top
+        const ty = (target.top + target.bottom) / 2 - wrapRect.top
+        const midX = (sx + tx) / 2
+        const bow = Math.max(2, Math.min(5, Math.abs(tx - sx) * 0.08))
+        const midY = (sy + ty) / 2 - bow
+        const d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`
+        next.push({
+          key: `${origin.groupId}:${origin.side}`,
+          d,
+          source: { x: sourceView.left - wrapRect.left - 1, y: source.top - wrapRect.top - 1, width: sourceView.width + 2, height: source.bottom - source.top + 2 },
+          target: { x: target.left - wrapRect.left - 1, y: target.top - wrapRect.top - 1, width: target.right - target.left + 2, height: target.bottom - target.top + 2 },
+        })
+      }
+      setPaths(next)
+    }
+    const schedule = () => {
+      if (frame !== 0) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        measure()
+      })
+    }
+    schedule()
+    const scrollers = root.querySelectorAll('.iw-cf-code-scroll, .iw-cf-result-input')
+    scrollers.forEach((node) => node.addEventListener('scroll', schedule, { passive: true }))
+    globalThis.addEventListener('resize', schedule)
+    return () => {
+      if (frame !== 0) cancelAnimationFrame(frame)
+      scrollers.forEach((node) => node.removeEventListener('scroll', schedule))
+      globalThis.removeEventListener('resize', schedule)
+    }
+  }, [origins])
+
+  return h('svg', { className: 'iw-cf-links', ref, 'aria-hidden': 'true' }, paths.flatMap((path) => [
+    h('rect', {
+      key: `${path.key}:source-frame`,
+      className: 'iw-cf-frame',
+      x: path.source.x,
+      y: path.source.y,
+      width: path.source.width,
+      height: path.source.height,
+      rx: 4,
+    }),
+    h('rect', {
+      key: `${path.key}:target-frame`,
+      className: 'iw-cf-frame',
+      x: path.target.x,
+      y: path.target.y,
+      width: path.target.width,
+      height: path.target.height,
+      rx: 4,
+    }),
+    h('path', {
+      key: `${path.key}:line`,
+      className: 'iw-cf-link',
+      d: path.d,
+    }),
+  ]))
+}
+
+function IdeGitConflictEditorDialog({ store, state, tr, onClose }) {
+  const dialog = state.gitDialog ?? {}
+  const path = typeof dialog.path === 'string' ? dialog.path : ''
+  const root = store.getState().rootPath
+  const [data, setData] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState('')
+  const [conflictSides, setConflictSides] = useState({})
+  const [conflictDropped, setConflictDropped] = useState({})
+  const [appliedHunks, setAppliedHunks] = useState({})
+  const [resultText, setResultText] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [current, setCurrent] = useState(0)
+  const oursRef = useRef(null)
+  const theirsRef = useRef(null)
+  const middleRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setData(null)
+    setError(null)
+    setConflictSides({})
+    setAppliedHunks({})
+    setDirty(false)
+    setCurrent(0)
+    void ideGitRequest(root, 'conflict', { path }).then((result) => {
+      if (cancelled) return
+      if (result.ok !== true) {
+        setError(result)
+        return
+      }
+      if (result.value.resolved === true) {
+        store.setGitDialog({ kind: 'conflicts' })
+        return
+      }
+      setData(result.value)
+    })
+    return () => { cancelled = true }
+  }, [path])
+
+  const view = useMemo(() => {
+    if (data === null) return null
+    const lang = ideLangOf(path)
+    const split = (value) => (value === null || value === undefined ? [] : String(value).split('\n'))
+    const baseLines = split(data.base)
+    const oursLines = split(data.ours)
+    const theirsLines = split(data.theirs)
+    const tokenize = (lines) => {
+      let depth = 0
+      const runs = lines.map((line) => {
+        const tracked = ideTokenizeTracked(line, lang, depth)
+        depth = tracked.depth
+        return tracked.runs
+      })
+      return runs
+    }
+    return {
+      lang,
+      baseLines,
+      oursLines,
+      theirsLines,
+      oursRuns: tokenize(oursLines),
+      theirsRuns: tokenize(theirsLines),
+      oursDiff: ideLineDiff(baseLines, oursLines),
+      theirsDiff: ideLineDiff(baseLines, theirsLines),
+      plan: ideMergePlan(baseLines, oursLines, theirsLines),
+    }
+  }, [data, path])
+
+  const auto = useMemo(() => (view === null
+    ? { lines: [], ranges: [] }
+    : ideMergeResult(view.plan, conflictSides, appliedHunks)), [view, conflictSides, appliedHunks])
+  const autoText = auto.lines.join('\n')
+
+  useEffect(() => {
+    if (view === null || dirty) return
+    setResultText(autoText)
+  }, [autoText, view, dirty])
+
+  const conflicts = view === null ? [] : view.plan.groups.filter((group) => group.conflict)
+  const currentConflict = conflicts[Math.min(current, Math.max(0, conflicts.length - 1))]
+  const sideHasHunks = (group, side) => (side === 'ours' ? group.oursHunks : group.theirsHunks).length > 0
+  const sideHandled = (group, side) => !sideHasHunks(group, side)
+    || (conflictSides[group.id] ?? []).includes(side)
+    || (conflictDropped[group.id] ?? []).includes(side)
+  const groupHandled = (group) => sideHandled(group, 'ours') && sideHandled(group, 'theirs')
+  const groupLine = (group) => Math.min(
+    ...(group.oursHunks ?? []).map((hunk) => hunk.sideStart),
+    ...(group.theirsHunks ?? []).map((hunk) => hunk.sideStart),
+  )
+  const locked = dirty
+  const scrollLock = useRef(false)
+  // 三栏垂直滚动联动：结果栏滚动时，左右版本栏按相同比例跟随。
+  // 行数可能因接受/删除而变化，按滚动比例比写死行号更稳。
+  useEffect(() => {
+    const result = middleRef.current === null
+      ? null
+      : middleRef.current.querySelector('.iw-cf-result-input')
+    const panes = [oursRef.current, result, theirsRef.current].filter((node) => node !== null)
+    if (panes.length < 3) return undefined
+    let frame = 0
+    const rowsOf = (node) => Array.from(node.classList.contains('iw-cf-result-input')
+      ? node.parentElement.querySelectorAll('.iw-cf-result-line')
+      : node.querySelectorAll('.iw-cf-line'))
+    const topRow = (rows, top) => {
+      let low = 0
+      let high = rows.length
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2)
+        if (rows[middle].offsetTop + rows[middle].offsetHeight <= top) low = middle + 1
+        else high = middle
+      }
+      return Math.min(low, Math.max(0, rows.length - 1))
+    }
+    const sync = (source) => {
+      if (scrollLock.current) return
+      const sourceRows = rowsOf(source)
+      if (sourceRows.length === 0) return
+      const sourceRow = topRow(sourceRows, source.scrollTop)
+      const ratio = (sourceRow + 0.5) / sourceRows.length
+      scrollLock.current = true
+      for (const node of panes) {
+        if (node === source) continue
+        const rows = rowsOf(node)
+        if (rows.length === 0) continue
+        const target = rows[Math.min(rows.length - 1, Math.floor(ratio * rows.length))]
+        node.scrollTop = Math.max(0, target.offsetTop)
+      }
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => { scrollLock.current = false })
+    }
+    const handlers = panes.map((node) => {
+      const handler = () => sync(node)
+      node.addEventListener('scroll', handler, { passive: true })
+      return [node, handler]
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      for (const [node, handler] of handlers) node.removeEventListener('scroll', handler)
+    }
+  }, [view])
+  const nonConflicting = view === null ? [] : view.plan.groups.filter((group) => !group.conflict)
+  const allAutoApplied = nonConflicting.length > 0 && nonConflicting.every((group) => appliedHunks[group.id] === true)
+
+  const goTo = (index) => {
+    if (conflicts.length === 0) return
+    const next = Math.max(0, Math.min(index, conflicts.length - 1))
+    setCurrent(next)
+    const group = conflicts[next]
+    const scroll = (ref, line) => {
+      if (ref.current === null || line === undefined) return
+      ref.current.scrollTop = Math.max(0, line * 18 - 60)
+    }
+    scroll(oursRef, group.oursHunks[0]?.sideStart)
+    scroll(theirsRef, group.theirsHunks[0]?.sideStart)
+  }
+
+  useEffect(() => {
+    if (view !== null) goTo(0)
+  }, [view])
+
+  const decideConflict = (id, side, take) => {
+    if (locked) return
+    const index = conflicts.findIndex((group) => group.id === id)
+    if (index >= 0 && index !== current) setCurrent(index)
+    const accepted = (conflictSides[id] ?? []).includes(side)
+    setConflictSides((previous) => {
+      const sides = previous[id] ?? []
+      const next = take
+        ? (sides.includes(side) ? sides : [...sides, side])
+        : sides.filter((entry) => entry !== side)
+      return { ...previous, [id]: next }
+    })
+    setConflictDropped((previous) => {
+      const dropped = previous[id] ?? []
+      if (take || accepted) return { ...previous, [id]: dropped.filter((entry) => entry !== side) }
+      return { ...previous, [id]: dropped.includes(side) ? dropped : [...dropped, side] }
+    })
+    setError(null)
+  }
+
+  const decideHunk = (id, take) => {
+    if (locked) return
+    setAppliedHunks((previous) => ({ ...previous, [id]: take === true }))
+  }
+
+  const decideAll = (side) => {
+    if (locked) return
+    const next = {}
+    const other = side === 'ours' ? 'theirs' : 'ours'
+    const dropped = {}
+    for (const group of conflicts) {
+      next[group.id] = [side]
+      dropped[group.id] = [other]
+    }
+    setConflictSides(next)
+    setConflictDropped(dropped)
+    setError(null)
+    const nextApplied = { ...appliedHunks }
+    for (const group of nonConflicting) {
+      const groupSide = group.oursHunks.length > 0 ? 'ours' : 'theirs'
+      if (groupSide === side) nextApplied[group.id] = true
+    }
+    setAppliedHunks(nextApplied)
+  }
+
+  const applyNonConflicting = () => {
+    if (locked) return
+    const next = { ...appliedHunks }
+    for (const group of nonConflicting) next[group.id] = true
+    setAppliedHunks(next)
+  }
+
+  const resetAll = () => {
+    setConflictSides({})
+    setConflictDropped({})
+    setAppliedHunks({})
+    setDirty(false)
+    setError(null)
+  }
+
+  const restoreAuto = () => {
+    setDirty(false)
+    setError(null)
+  }
+
+  const apply = async () => {
+    if (busy) return
+    if (!dirty) {
+      const pending = conflicts.filter((group) => !groupHandled(group))
+      if (pending.length > 0) {
+        const first = pending.reduce((best, group) => (groupLine(group) < groupLine(best) ? group : best))
+        const index = conflicts.indexOf(first)
+        if (index >= 0) {
+          setCurrent(index)
+          goTo(index)
+        }
+        setError({ code: 'git-conflicts-unresolved' })
+        return
+      }
+    }
+    setBusy(true)
+    setError(null)
+    const result = await ideGitRequest(root, 'resolve', { path, text: resultText })
+    if (result.ok !== true) {
+      setBusy(false)
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog({ kind: 'conflicts' })
+    store.setNotice(tr('gitConflictFileResolved', { path }))
+    void store.refreshVcs?.()
+    void store.refreshTabs?.()
+  }
+
+  const applySide = async (side) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    const result = await ideGitRequest(root, 'resolve-side', { path, side })
+    if (result.ok !== true) {
+      setBusy(false)
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog({ kind: 'conflicts' })
+    store.setNotice(tr('gitConflictFileResolved', { path }))
+    void store.refreshVcs?.()
+  }
+
+  const footer = [
+    h('button', {
+      key: 'all-ours',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy || locked,
+      onClick: () => decideAll('ours'),
+    }, tr('gitConflictAcceptAllOurs')),
+    h('button', {
+      key: 'all-theirs',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy || locked,
+      onClick: () => decideAll('theirs'),
+    }, tr('gitConflictAcceptAllTheirs')),
+    h('span', { key: 'spacer', className: 'iw-cf-bar-spacer' }),
+    h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+    h('button', {
+      key: 'apply',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy || data === null || data.binary === true || data.tooLarge === true,
+      onClick: () => void apply(),
+    }, busy ? tr('gitBusy') : tr('gitConflictApply')),
+  ]
+
+  const card = (children, extraFooter) => h(IdeGitDialogCard, {
+    title: tr('gitConflictEditorTitle', { path }),
+    subtitle: tr('gitConflictEditorHint'),
+    tr,
+    onClose,
+    busy,
+    className: 'iw-git-dialog iw-conflict-editor',
+    bodyClass: 'iw-cf-body',
+    footer: extraFooter ?? footer,
+  }, children)
+
+  if (data === null) {
+    return card([
+      h('div', { key: 'loading', className: 'iw-cf-loading' }, error === null ? tr('gitConflictLoading') : ''),
+      h(IdeGitError, { key: 'err', error, tr }),
+    ])
+  }
+  if (data.binary === true) {
+    return card([
+      h('div', { key: 'bin', className: 'iw-cf-message' }, tr('gitConflictBinary')),
+      h(IdeGitError, { key: 'err', error, tr }),
+    ], [
+      h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+      h('button', { key: 'ours', type: 'button', className: 'iw-btn', disabled: busy, onClick: () => void applySide('ours') }, tr('gitConflictUseOurs')),
+      h('button', { key: 'theirs', type: 'button', className: 'iw-btn primary', disabled: busy, onClick: () => void applySide('theirs') }, tr('gitConflictUseTheirs')),
+    ])
+  }
+  if (data.tooLarge === true) {
+    return card([
+      h('div', { key: 'big', className: 'iw-cf-message' }, tr('gitConflictTooLarge')),
+      h(IdeGitError, { key: 'err', error, tr }),
+    ], [
+      h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
+    ])
+  }
+  if (view === null) {
+    return card([h('div', { key: 'none', className: 'iw-cf-message' }, tr('gitConflictNoBlocks'))])
+  }
+
+  return card([
+    h('div', { key: 'bar', className: 'iw-cf-bar' }, [
+      h('span', { key: 'pos', className: 'iw-cf-position' }, tr('gitConflictPosition', {
+        current: conflicts.length === 0 ? 0 : current + 1,
+        total: conflicts.length,
+      })),
+      h('button', {
+        key: 'prev',
+        type: 'button',
+        className: 'iw-git-iconbtn',
+        title: tr('gitConflictPrev'),
+        'aria-label': tr('gitConflictPrev'),
+        disabled: current <= 0,
+        onClick: () => goTo(current - 1),
+      }, '\u2039'),
+      h('button', {
+        key: 'next',
+        type: 'button',
+        className: 'iw-git-iconbtn',
+        title: tr('gitConflictNext'),
+        'aria-label': tr('gitConflictNext'),
+        disabled: current >= conflicts.length - 1,
+        onClick: () => goTo(current + 1),
+      }, '\u203a'),
+      h('button', {
+        key: 'nonconflict',
+        type: 'button',
+        className: 'iw-btn iw-cf-toolbar-btn',
+        disabled: busy || locked || nonConflicting.length === 0 || allAutoApplied,
+        onClick: applyNonConflicting,
+      }, tr('gitConflictApplyNonConflicting')),
+      h('button', {
+        key: 'reset',
+        type: 'button',
+        className: 'iw-btn iw-cf-toolbar-btn',
+        disabled: busy,
+        onClick: resetAll,
+      }, tr('gitConflictResetAll')),
+      h('span', { key: 'sp', className: 'iw-cf-bar-spacer' }),
+    ]),
+    h('div', { key: 'panes-wrap', className: 'iw-cf-panes-wrap' }, [
+      h('div', { key: 'panes', className: 'iw-cf-panes' }, [
+        h(IdeConflictSidePane, {
+        key: 'ours',
+        side: 'ours',
+        title: tr('gitConflictLocal'),
+        lines: view.oursLines,
+        runsByLine: view.oursRuns,
+        diff: view.oursDiff,
+        lang: view.lang,
+        plan: view.plan,
+        conflictSides,
+        conflictDropped,
+        appliedHunks,
+        currentId: currentConflict === undefined ? -1 : currentConflict.id,
+        locked,
+        paneRef: oursRef,
+        tr,
+        onConflict: decideConflict,
+        onHunk: decideHunk,
+        onFocus: (id) => {
+          const index = conflicts.findIndex((group) => group.id === id)
+          if (index >= 0) goTo(index)
+        },
+      }),
+      h(IdeConflictResultPane, {
+        key: 'result',
+        text: resultText,
+        lang: view.lang,
+        oursLines: view.oursLines,
+        ranges: dirty ? [] : auto.ranges,
+        origins: dirty ? [] : (auto.origins ?? []),
+        dirty,
+        paneRef: middleRef,
+        tr,
+        onChange: (next) => {
+          setResultText(next)
+          setDirty(true)
+        },
+        onRestore: restoreAuto,
+      }),
+        h(IdeConflictSidePane, {
+          key: 'theirs',
+          side: 'theirs',
+          title: tr('gitConflictRemote'),
+          lines: view.theirsLines,
+          runsByLine: view.theirsRuns,
+          diff: view.theirsDiff,
+          lang: view.lang,
+          plan: view.plan,
+          conflictSides,
+          conflictDropped,
+          appliedHunks,
+          currentId: currentConflict === undefined ? -1 : currentConflict.id,
+          locked,
+          paneRef: theirsRef,
+          tr,
+          onConflict: decideConflict,
+          onHunk: decideHunk,
+          onFocus: (id) => {
+            const index = conflicts.findIndex((group) => group.id === id)
+            if (index >= 0) goTo(index)
+          },
+        }),
+      ]),
+      h(IdeConflictLinks, {
+        key: 'links',
+        origins: dirty ? [] : (auto.origins ?? []),
+      }),
+    ]),
+    h(IdeGitError, { key: 'err', error, tr }),
   ])
 }
 

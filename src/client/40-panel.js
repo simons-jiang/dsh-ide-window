@@ -119,6 +119,8 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar }) {
   return h('div', { className: 'iw-toolbar' }, [
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
+    // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
+    h(IdeGitChip, { key: 'git', store, state, tr }),
     h('div', { key: 'history', className: 'iw-history' }, [
       h(IdeToolButton, {
         key: 'back',
@@ -454,6 +456,8 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     const onFocus = () => {
       store.reloadActive?.()
       void store.refreshVcs?.()
+      // 外部编辑器或终端里可能刚切过分支/提交过，回到窗口时顺手读一次。
+      void store.refreshGit?.()
     }
     globalThis.addEventListener('focus', onFocus)
     return () => globalThis.removeEventListener('focus', onFocus)
@@ -727,6 +731,12 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       state,
       tr,
       copy: copyText,
+    }),
+    h(IdeGitDialog, {
+      key: 'gitdialog',
+      store,
+      state,
+      tr,
     }),
     h(IdeSetupDialog, {
       key: 'setup',

@@ -20,7 +20,7 @@ import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync,
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
-import { delimiter, dirname, join, parse, posix } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, parse, posix } from 'node:path'
 import { open as openFile, readFile, stat } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
@@ -50,6 +50,7 @@ const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
 const ROUTE_LSP_DETECT = '/dsh-ide/lsp-detect'
 const ROUTE_SYMBOLS = '/dsh-ide/symbols'
 const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
+const ROUTE_GIT = '/dsh-ide/git'
 
 /**
  * The routes that change the host rather than read from it.
@@ -60,6 +61,15 @@ const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
  * is not workspace data.
  */
 const WRITE_ROUTES = new Set([ROUTE_LSP_UPDATE])
+
+/**
+ * Git actions that only read the repository.
+ *
+ * Every other git action rewrites the working tree or refs, so a read-only
+ * Session is refused even though the route itself talks to the workspace and
+ * not to the host.
+ */
+const GIT_READ_ACTIONS = new Set(['info', 'conflicts', 'conflict'])
 
 /** Where this file lives: the themes sit next to it, not in the profile. */
 const PLUGIN_ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -619,20 +629,56 @@ function jarSource(payload) {
 }
 
 /** Run one command and collect its output; never throws on a non-zero exit. */
-function runCommand(command, args, cwd) {
+function runCommand(command, args, cwd, options = {}) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    const timeoutMs = Number(options.timeoutMs) > 0 ? Math.floor(Number(options.timeoutMs)) : 0
+    const environment = options.env === undefined ? process.env : { ...process.env, ...options.env }
+    let settled = false
+    let timer
+    let child
+    try {
+      child = spawn(command, args, {
+        cwd,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: environment,
+        shell: options.shell === true,
+      })
+    } catch (error) {
+      logEvent('warn', 'spawn', `${command} could not start`, error?.message ?? 'spawn failed')
+      resolve({ code: -1, stdout: '', stderr: 'spawn-failed', timedOut: false })
+      return
+    }
     let stdout = ''
     let stderr = ''
+    let timedOut = false
+    /** Settle once: an `error` is always followed by `close`. */
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(result)
+    }
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true
+        // A network git command waiting on a prompt would otherwise pin the
+        // browser request forever; killing it turns that into a normal failure.
+        try {
+          child.kill('SIGKILL')
+        } catch (error) {
+          void error
+        }
+      }, timeoutMs)
+    }
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
     child.stdout.on('data', (chunk) => { stdout += chunk })
     child.stderr.on('data', (chunk) => { stderr += chunk })
     child.on('error', (error) => {
       logEvent('warn', 'spawn', `${command} could not start`, error?.message ?? 'spawn failed')
-      resolve({ code: -1, stdout: '', stderr: 'spawn-failed' })
+      finish({ code: -1, stdout: '', stderr: 'spawn-failed', timedOut })
     })
-    child.on('close', (code) => resolve({ code: code ?? -1, stdout, stderr }))
+    child.on('close', (code) => finish({ code: code ?? -1, stdout, stderr, timedOut }))
   })
 }
 
@@ -893,6 +939,893 @@ export async function patchWorkspace(payload) {
     target,
     text: text.length > MAX_PATCH_CHARS ? text.slice(0, MAX_PATCH_CHARS) : text,
     truncated: text.length > MAX_PATCH_CHARS,
+  }
+}
+
+// ── Git 分支面板 ────────────────────────────────────────────────────
+//
+// 工具栏的分支按钮在一个请求里拿到当前分支、上下游、未提交文件和分支列表；
+// 切换 / 提交 / 推送 / 更新 / 合并各是一个动作。所有参数都走 argv，不拼
+// shell；网络命令带超时，避免浏览器请求一直挂着。
+
+/** 网络类 git 命令的环境：路由没有终端，绝不能让 git 等着输入密码。 */
+const GIT_ENV = {
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_MERGE_AUTOEDIT: 'no',
+  // 完成合并 / rebase --continue 可能想打开编辑器写提交信息：路由没有终端，
+  // 让 git 直接采用默认信息，别把请求挂死。
+  GIT_EDITOR: 'true',
+}
+
+/** 一次请求最多返回多少个分支。 */
+const MAX_GIT_BRANCHES = 300
+/** 一次请求最多返回多少个未提交文件。 */
+const MAX_GIT_FILES = 500
+/** 提交信息长度上限。 */
+const MAX_GIT_MESSAGE = 4000
+/** push / pull 这类可能等远端的命令的超时（毫秒）。 */
+const GIT_NETWORK_TIMEOUT = 240000
+
+/**
+ * 解析 `git status --porcelain=v2 --branch` 的 `#` 头。
+ *
+ * 只读分支信息，文件条目由既有的 `parseStatus` 负责：v1 的 NUL 形式不会给
+ * 中文名加引号，而这里只看 `#` 行，不需要再解析一遍路径。
+ *
+ * @param text - porcelain v2 输出。
+ * @returns `{ branch, oid, upstream, ahead, behind, detached }`。
+ */
+export function parseBranchStatus(text) {
+  const info = { branch: '', oid: '', upstream: '', ahead: 0, behind: 0, detached: false }
+  for (const line of String(text ?? '').split('\n')) {
+    const match = /^# branch\.(oid|head|upstream|ab) (.*)$/.exec(line)
+    if (match === null) continue
+    const value = match[2]
+    if (match[1] === 'oid') {
+      info.oid = value
+      continue
+    }
+    if (match[1] === 'head') {
+      info.detached = value === '(detached)'
+      info.branch = info.detached ? '' : value
+      continue
+    }
+    if (match[1] === 'upstream') {
+      info.upstream = value
+      continue
+    }
+    const counts = /^\+(\d+) -(\d+)$/.exec(value)
+    if (counts !== null) {
+      info.ahead = Number(counts[1])
+      info.behind = Number(counts[2])
+    }
+  }
+  return info
+}
+
+/**
+ * 解析 `git for-each-ref` 的分支列表。
+ *
+ * 字段顺序与宿主的调用一致：完整 ref、短名、上游、短 sha、日期、HEAD 标记。
+ * `refs/remotes/origin/HEAD` 是符号引用，列出来只会在列表里多一行假分支。
+ *
+ * @param text - 制表符分隔的 for-each-ref 输出。
+ * @returns `{ name, kind, upstream, sha, date, current }` 条目。
+ */
+export function parseGitBranches(text) {
+  const rows = []
+  const seen = new Set()
+  for (const line of String(text ?? '').split('\n')) {
+    if (line.trim() === '') continue
+    const fields = line.split('\t')
+    if (fields.length < 2) continue
+    const [full, short, upstream, sha, date, head, track] = fields
+    if (full === '' || short === '') continue
+    if (full.endsWith('/HEAD')) continue
+    const kind = full.startsWith('refs/remotes/') ? 'remote' : 'local'
+    const key = `${kind}:${short}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    const ahead = /ahead (\d+)/.exec(track ?? '')
+    const behind = /behind (\d+)/.exec(track ?? '')
+    rows.push({
+      name: short,
+      kind,
+      upstream: upstream ?? '',
+      sha: sha ?? '',
+      date: date ?? '',
+      current: head === '*',
+      ahead: ahead === null ? 0 : Number(ahead[1]),
+      behind: behind === null ? 0 : Number(behind[1]),
+    })
+    if (rows.length >= MAX_GIT_BRANCHES) break
+  }
+  return rows
+}
+
+/** 最近若干提交的区间列表；失败时返回空数组而不是把整个请求弄坏。 */
+async function gitCommitRange(root, ...ranges) {
+  const log = await runCommand('git', [
+    'log', '--date=short', '--pretty=format:%h%x09%an%x09%ad%x09%s', '-n', '30', ...ranges,
+  ], root)
+  return log.code === 0 ? parseCommitLog(log.stdout) : []
+}
+
+/** 某条 ref 是否存在。 */
+async function gitHasRef(root, ref) {
+  const result = await runCommand('git', ['show-ref', '--verify', '--quiet', ref], root)
+  return result.code === 0
+}
+
+/** 当前工作区是否停在一次未完成的合并里。 */
+async function gitMerging(root) {
+  const result = await runCommand('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], root)
+  return result.code === 0
+}
+
+/** 当前工作区是否停在一次未完成的变基里。 */
+async function gitRebasing(root) {
+  for (const name of ['rebase-merge', 'rebase-apply']) {
+    const found = await runCommand('git', ['rev-parse', '--git-path', name], root)
+    if (found.code !== 0) continue
+    const target = found.stdout.trim()
+    if (target === '') continue
+    const absolute = isAbsolute(target) ? target : join(root, target)
+    if (existsSync(absolute)) return true
+  }
+  return false
+}
+
+/** 未合并（冲突）文件在 porcelain 里的两位状态码。 */
+const UNMERGED_STATUSES = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
+
+/** 一次冲突读取最多返回的字节数（四份文本合计）。 */
+const MAX_CONFLICT_BYTES = 1500 * 1000
+
+/**
+ * 解析工作区文件里的冲突标记。
+ *
+ * 返回按顺序排列的片段：普通文本与冲突块。冲突块保留本地/远程/基线三份
+ * 内容与它在工作文件里的行号，界面据此画「本地 | 结果 | 远程」三栏，并在
+ * 用户选择之后把这些片段重新拼成结果文件。
+ *
+ * @param text - 带 `<<<<<<<` / `=======` / `>>>>>>>` 标记的文件内容。
+ * @returns `{type:'text',lines}` 与 `{type:'conflict',id,...}` 的数组。
+ */
+export function parseConflictMarkers(text) {
+  const lines = String(text ?? '').split('\n')
+  const segments = []
+  let textLines = []
+  let id = 0
+  let index = 0
+  const flush = () => {
+    if (textLines.length === 0) return
+    segments.push({ type: 'text', lines: textLines })
+    textLines = []
+  }
+  while (index < lines.length) {
+    const line = lines[index]
+    if (!line.startsWith('<<<<<<<')) {
+      textLines.push(line)
+      index += 1
+      continue
+    }
+    const startLine = index + 1
+    let cursor = index + 1
+    const ours = []
+    while (cursor < lines.length && !lines[cursor].startsWith('=======') && !lines[cursor].startsWith('|||||||')) {
+      ours.push(lines[cursor])
+      cursor += 1
+    }
+    const base = []
+    if (cursor < lines.length && lines[cursor].startsWith('|||||||')) {
+      cursor += 1
+      while (cursor < lines.length && !lines[cursor].startsWith('=======')) {
+        base.push(lines[cursor])
+        cursor += 1
+      }
+    }
+    if (cursor >= lines.length || !lines[cursor].startsWith('=======')) {
+      // 标记不完整：按普通文本处理，绝不吞掉用户的内容。
+      textLines.push(line, ...ours)
+      index = cursor
+      continue
+    }
+    cursor += 1
+    const theirs = []
+    while (cursor < lines.length && !lines[cursor].startsWith('>>>>>>>')) {
+      theirs.push(lines[cursor])
+      cursor += 1
+    }
+    if (cursor >= lines.length) {
+      textLines.push(line, ...ours)
+      index = cursor
+      break
+    }
+    flush()
+    id += 1
+    segments.push({
+      type: 'conflict',
+      id,
+      startLine,
+      endLine: cursor + 1,
+      oursLines: ours,
+      theirsLines: theirs,
+      baseLines: base,
+    })
+    index = cursor + 1
+  }
+  flush()
+  return segments
+}
+
+/** 在整份文件的各行里按顺序找一段文本，返回 1 基行号范围。 */
+function findLineRange(lines, block, from) {
+  if (block.length === 0) return undefined
+  for (let start = Math.max(0, from); start + block.length <= lines.length; start += 1) {
+    let same = true
+    for (let offset = 0; offset < block.length; offset += 1) {
+      if (lines[start + offset] !== block[offset]) {
+        same = false
+        break
+      }
+    }
+    if (same) return { start: start + 1, end: start + block.length }
+  }
+  return undefined
+}
+
+/** 还有多少个文件处于未合并状态。 */
+async function gitUnmergedCount(root) {
+  const result = await runCommand('git', ['ls-files', '-u', '-z'], root)
+  if (result.code !== 0) return 0
+  const paths = new Set()
+  for (const field of result.stdout.split('\0')) {
+    const tab = field.indexOf('\t')
+    if (tab >= 0) paths.add(field.slice(tab + 1))
+  }
+  return paths.size
+}
+
+/** 把一次失败的 git 调用变成带命令输出与步骤的错误。 */
+function gitFailure(step, result, details = {}) {
+  const output = `${result.stdout}${result.stderr}`.trim()
+  const first = output.split('\n').find((line) => line.trim() !== '') ?? ''
+  return new RouteError(500, 'git-failed', `${step} failed${first === '' ? '' : `: ${first}`}`, '', {
+    step,
+    exitCode: result.code,
+    timedOut: result.timedOut === true,
+    output: output.slice(0, 8000),
+    ...details,
+  })
+}
+
+/** 整个仓库的分支、上下游与未提交状态。 */
+async function gitInfo(root) {
+  const top = await runCommand('git', ['rev-parse', '--show-toplevel'], root)
+  if (top.code !== 0) return { repo: false }
+  const branchStatus = await runCommand('git', ['status', '--porcelain=v2', '--branch'], root)
+  if (branchStatus.code !== 0) {
+    throw new RouteError(500, 'git-status-failed', branchStatus.stderr.trim() || 'git status failed')
+  }
+  const status = parseBranchStatus(branchStatus.stdout)
+  const files = await runCommand('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], root)
+  const changed = files.code === 0 ? parseStatus(files.stdout) : []
+  const refs = await runCommand('git', [
+    'for-each-ref', '--sort=-committerdate',
+    '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(objectname:short)%09%(committerdate:short)%09%(HEAD)%09%(upstream:track)',
+    'refs/heads', 'refs/remotes',
+  ], root)
+  const branches = refs.code === 0 ? parseGitBranches(refs.stdout) : []
+  const last = await runCommand('git', [
+    'log', '-1', '--date=short', '--pretty=format:%h%x09%an%x09%ad%x09%s',
+  ], root)
+  const lastCommit = last.code === 0 ? (parseCommitLog(last.stdout)[0] ?? null) : null
+  const incoming = status.upstream !== '' && status.behind > 0
+    ? await gitCommitRange(root, `HEAD..${status.upstream}`)
+    : []
+  // 有上游：只列领先的那几个提交。没有上游（准备发布）：列所有还没进任何
+  // 远端的提交，否则「发布分支」对话框会误报「还没有提交可发布」。
+  const outgoing = status.upstream !== ''
+    ? (status.ahead > 0 ? await gitCommitRange(root, `${status.upstream}..HEAD`) : [])
+    : (status.branch !== '' ? await gitCommitRange(root, 'HEAD', '--not', '--remotes') : [])
+  return {
+    repo: true,
+    root: platform.toPosix(top.stdout.trim()),
+    branch: status.branch,
+    detached: status.detached,
+    upstream: status.upstream,
+    ahead: status.ahead,
+    behind: status.behind,
+    dirty: changed.length,
+    files: changed.slice(0, MAX_GIT_FILES),
+    total: changed.length,
+    conflicts: changed.filter((entry) => UNMERGED_STATUSES.has(entry.status)),
+    conflictCount: changed.filter((entry) => UNMERGED_STATUSES.has(entry.status)).length,
+    branches,
+    lastCommit,
+    merging: await gitMerging(root),
+    rebasing: await gitRebasing(root),
+    incoming,
+    outgoing,
+  }
+}
+
+/** 校验一个分支名：空、含空格或 `..` 之类的非法名都由 git 自己拒绝。 */
+async function gitBranchName(root, value) {
+  const name = typeof value === 'string' ? value.trim() : ''
+  if (name === '' || name.length > 200) {
+    throw new RouteError(400, 'git-invalid-branch-name', 'a valid branch name is required')
+  }
+  const checked = await runCommand('git', ['check-ref-format', '--branch', name], root)
+  if (checked.code !== 0) {
+    throw new RouteError(400, 'git-invalid-branch-name', 'the branch name is not valid', '', { name })
+  }
+  return name
+}
+
+/**
+ * 直接更新一个非当前分支：fetch 上游后只做快进。
+ *
+ * 分支正在别的工作树里时拒绝更新引用，避免那个工作树的 HEAD 与实际文件脱节；
+ * 分叉（本地也有提交）时不做隐式合并，交给用户签出后用「更新项目」处理。
+ */
+async function gitUpdateBranch(root, payload) {
+  const branch = await gitBranchName(root, payload?.branch)
+  if (!(await gitHasRef(root, `refs/heads/${branch}`))) {
+    throw new RouteError(404, 'git-unknown-branch', 'no such local branch', '', { branch })
+  }
+  const info = await gitInfo(root)
+  if (info.branch === branch) {
+    throw new RouteError(400, 'git-current-branch-update', 'use update project for the current branch', '', { branch })
+  }
+  if (await gitMerging(root) || await gitRebasing(root)) {
+    throw new RouteError(400, 'git-update-in-progress', 'finish the current merge or rebase first', '', { branch })
+  }
+  const upstreamResult = await runCommand('git', ['rev-parse', '--abbrev-ref', `${branch}@{upstream}`], root)
+  const upstream = upstreamResult.code === 0 ? upstreamResult.stdout.trim() : ''
+  if (upstream === '') {
+    throw new RouteError(400, 'git-no-upstream', 'the selected branch has no upstream branch', '', { branch })
+  }
+  const worktrees = await runCommand('git', ['worktree', 'list', '--porcelain'], root)
+  if (worktrees.code === 0) {
+    let worktreePath = ''
+    for (const rawLine of worktrees.stdout.split('\n')) {
+      const line = rawLine.replace(/\r$/, '')
+      if (line.startsWith('worktree ')) worktreePath = line.slice('worktree '.length)
+      if (line === `branch refs/heads/${branch}` && worktreePath !== '') {
+        throw new RouteError(400, 'git-branch-checked-out', 'the branch is checked out in another worktree', '', { branch, path: worktreePath })
+      }
+    }
+  }
+  const remote = upstream.includes('/') ? upstream.slice(0, upstream.indexOf('/')) : ''
+  if (remote !== '' && remote !== '.') {
+    const fetched = await runCommand('git', ['fetch', remote], root, { timeoutMs: GIT_NETWORK_TIMEOUT, env: GIT_ENV })
+    if (fetched.code !== 0) throw gitFailure('fetch', fetched, { branch, remote })
+  }
+  const count = await runCommand('git', ['rev-list', '--left-right', '--count', `refs/heads/${branch}...${upstream}`], root)
+  if (count.code !== 0) throw gitFailure('update-branch', count, { branch, upstream })
+  const [aheadText, behindText] = count.stdout.trim().split(/\s+/)
+  const ahead = Number(aheadText) || 0
+  const behind = Number(behindText) || 0
+  if (behind === 0) {
+    return { updated: false, branch, upstream, ahead, behind, info: await gitInfo(root) }
+  }
+  const branchShaResult = await runCommand('git', ['rev-parse', `refs/heads/${branch}`], root)
+  const upstreamShaResult = await runCommand('git', ['rev-parse', upstream], root)
+  if (branchShaResult.code !== 0 || upstreamShaResult.code !== 0) {
+    throw gitFailure('update-branch', branchShaResult.code !== 0 ? branchShaResult : upstreamShaResult, { branch, upstream })
+  }
+  const branchSha = branchShaResult.stdout.trim()
+  const upstreamSha = upstreamShaResult.stdout.trim()
+  const fromResult = await runCommand('git', ['rev-parse', '--short', branchSha], root)
+  let target = upstream
+  let merged = false
+  if (ahead > 0) {
+    // 本地也有提交：在临时合并结果里做一次真正的三方合并。只写树和提交对象，
+    // 不切分支、不动工作区；有冲突则拒绝，交给用户签出后解决。
+    const treeResult = await runCommand('git', ['merge-tree', '--write-tree', '--name-only', `refs/heads/${branch}`, upstream], root)
+    if (treeResult.code === 1) {
+      const files = treeResult.stdout.split('\n').slice(1).map((line) => line.trim()).filter((line) => line !== '')
+      throw new RouteError(409, 'git-branch-update-conflicts', 'updating the branch produced conflicts', '', { branch, upstream, files })
+    }
+    if (treeResult.code !== 0) throw gitFailure('update-branch', treeResult, { branch, upstream })
+    const tree = treeResult.stdout.split('\n').map((line) => line.trim()).find((line) => /^[0-9a-f]{40,64}$/.test(line))
+    if (tree === undefined) throw new RouteError(500, 'git-branch-update-failed', 'merge-tree did not return a tree')
+    const committed = await runCommand('git', [
+      'commit-tree', tree, '-p', branchSha, '-p', upstreamSha,
+      '-m', `Merge remote-tracking branch '${upstream}' into ${branch}`,
+    ], root, { env: GIT_ENV })
+    if (committed.code !== 0) throw gitFailure('update-branch', committed, { branch, upstream })
+    target = committed.stdout.trim()
+    merged = true
+  }
+  const updated = await runCommand('git', ['update-ref', `refs/heads/${branch}`, target, branchSha], root)
+  if (updated.code !== 0) throw gitFailure('update-branch', updated, { branch, upstream })
+  const toResult = await runCommand('git', ['rev-parse', '--short', target], root)
+  return {
+    updated: true,
+    merged,
+    branch,
+    upstream,
+    from: fromResult.stdout.trim(),
+    to: toResult.stdout.trim(),
+    ahead: 0,
+    behind: 0,
+    info: await gitInfo(root),
+  }
+}
+
+/** 提交时选中的相对路径；拒绝绝对路径与 `..`。 */
+function gitPathsOf(payload) {
+  const asked = Array.isArray(payload?.paths) ? payload.paths.slice(0, MAX_GIT_FILES) : []
+  const paths = []
+  for (const item of asked) {
+    const rel = safeRelativePath(item)
+    if (rel !== '' && !paths.includes(rel)) paths.push(rel)
+  }
+  return paths
+}
+
+/** 提交选中的文件。 */
+async function gitCommit(root, payload) {
+  const message = typeof payload?.message === 'string' ? payload.message.trim().slice(0, MAX_GIT_MESSAGE) : ''
+  if (message === '') throw new RouteError(400, 'git-empty-message', 'a commit message is required')
+  const paths = gitPathsOf(payload)
+  if (paths.length === 0) throw new RouteError(400, 'git-no-paths', 'select at least one file')
+  if (await gitMerging(root) || await gitRebasing(root)) {
+    const marked = await gitConflictMarkerPaths(root, paths)
+    if (marked.length > 0) {
+      throw new RouteError(400, 'git-conflict-markers', 'conflict markers are still present', '', { paths: marked })
+    }
+  }
+  const added = await runCommand('git', ['add', '-A', '--', ...paths], root)
+  if (added.code !== 0) throw gitFailure('add', added)
+  const args = ['commit', '-m', message]
+  if (payload?.amend === true) args.push('--amend')
+  args.push('--', ...paths)
+  const result = await runCommand('git', args, root, { env: GIT_ENV })
+  if (result.code !== 0) throw gitFailure('commit', result, { paths })
+  const sha = await runCommand('git', ['rev-parse', '--short', 'HEAD'], root)
+  const subject = await runCommand('git', ['log', '-1', '--pretty=format:%s'], root)
+  return {
+    sha: sha.stdout.trim(),
+    subject: subject.stdout.trim(),
+    files: paths.length,
+    info: await gitInfo(root),
+  }
+}
+
+/** 推送当前分支；没有上游时按「发布分支」处理。 */
+async function gitPush(root, payload) {
+  const info = await gitInfo(root)
+  if (info.detached === true) {
+    throw new RouteError(400, 'git-detached-head', 'a detached HEAD has no branch to push', '', { branch: '' })
+  }
+  // 分支菜单可以直接推送一个本地分支；不要求先切过去。
+  const asked = typeof payload?.branch === 'string' && payload.branch.trim() !== '' ? payload.branch.trim() : ''
+  if (asked !== '' && asked !== info.branch) {
+    const target = await gitBranchName(root, asked)
+    if (!(await gitHasRef(root, `refs/heads/${target}`))) {
+      throw new RouteError(404, 'git-unknown-branch', 'no such local branch', '', { branch: target })
+    }
+    const upstreamResult = await runCommand('git', ['rev-parse', '--abbrev-ref', `${target}@{upstream}`], root)
+    const upstream = upstreamResult.code === 0 ? upstreamResult.stdout.trim() : ''
+    if (upstream === '' && payload?.setUpstream !== true) {
+      throw new RouteError(400, 'git-no-upstream', 'the selected branch has no upstream branch', '', { branch: target, ahead: 0 })
+    }
+    let remote = upstream === '' ? '' : upstream.split('/')[0]
+    if (remote === '') {
+      const remotes = await runCommand('git', ['remote'], root)
+      const names = remotes.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+      if (names.length === 0) throw new RouteError(400, 'git-no-remote', 'the repository has no remote')
+      remote = names.includes('origin') ? 'origin' : names[0]
+    }
+    const args = upstream === ''
+      ? ['push', '-u', remote, target]
+      : ['push', remote, target]
+    const result = await runCommand('git', args, root, { timeoutMs: GIT_NETWORK_TIMEOUT, env: GIT_ENV })
+    if (result.code !== 0) throw gitFailure('push', result, { branch: target, remote, publishing: upstream === '' })
+    return {
+      published: upstream === '',
+      branch: target,
+      remote,
+      output: `${result.stdout}${result.stderr}`.trim(),
+      info: await gitInfo(root),
+    }
+  }
+  if (info.upstream === '') {
+    if (payload?.setUpstream !== true) {
+      throw new RouteError(400, 'git-no-upstream', 'the current branch has no upstream branch', '', {
+        branch: info.branch,
+        ahead: info.ahead,
+      })
+    }
+    const remotes = await runCommand('git', ['remote'], root)
+    const names = remotes.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+    if (names.length === 0) throw new RouteError(400, 'git-no-remote', 'the repository has no remote')
+    const remote = names.includes('origin') ? 'origin' : names[0]
+    const result = await runCommand('git', ['push', '-u', remote, info.branch], root, {
+      timeoutMs: GIT_NETWORK_TIMEOUT,
+      env: GIT_ENV,
+    })
+    if (result.code !== 0) throw gitFailure('push', result, { branch: info.branch, remote, publishing: true })
+    return {
+      published: true,
+      branch: info.branch,
+      remote,
+      output: `${result.stdout}${result.stderr}`.trim(),
+      info: await gitInfo(root),
+    }
+  }
+  const result = await runCommand('git', ['push'], root, { timeoutMs: GIT_NETWORK_TIMEOUT, env: GIT_ENV })
+  if (result.code !== 0) throw gitFailure('push', result, { branch: info.branch, upstream: info.upstream })
+  return {
+    published: false,
+    branch: info.branch,
+    remote: '',
+    output: `${result.stdout}${result.stderr}`.trim(),
+    info: await gitInfo(root),
+  }
+}
+
+/** 先获取远端再合并：更新对话框打开时用它把 ahead/behind 读准。 */
+async function gitFetch(root) {
+  const result = await runCommand('git', ['fetch', '--prune'], root, {
+    timeoutMs: GIT_NETWORK_TIMEOUT,
+    env: GIT_ENV,
+  })
+  if (result.code !== 0) throw gitFailure('fetch', result)
+  return {
+    output: `${result.stdout}${result.stderr}`.trim(),
+    info: await gitInfo(root),
+  }
+}
+
+/** 更新当前分支（默认合并，可要求变基）。 */
+async function gitPull(root, payload) {
+  const info = await gitInfo(root)
+  if (info.detached === true) {
+    throw new RouteError(400, 'git-detached-head', 'a detached HEAD cannot be updated', '', { branch: '' })
+  }
+  if (info.upstream === '') {
+    throw new RouteError(400, 'git-no-upstream', 'the current branch has no upstream branch', '', {
+      branch: info.branch,
+    })
+  }
+  const strategy = payload?.strategy === 'rebase' ? 'rebase' : 'merge'
+  const args = strategy === 'rebase' ? ['pull', '--rebase'] : ['pull', '--no-rebase']
+  const result = await runCommand('git', args, root, { timeoutMs: GIT_NETWORK_TIMEOUT, env: GIT_ENV })
+  if (result.code !== 0) {
+    throw gitFailure('pull', result, {
+      branch: info.branch,
+      strategy,
+      merging: await gitMerging(root),
+      rebasing: await gitRebasing(root),
+    })
+  }
+  return {
+    strategy,
+    branch: info.branch,
+    behind: info.behind,
+    output: `${result.stdout}${result.stderr}`.trim(),
+    info: await gitInfo(root),
+  }
+}
+
+/** 切到另一个分支；远端分支会自动建一个跟踪它的本地分支。 */
+async function gitSwitch(root, payload) {
+  const name = await gitBranchName(root, payload?.name)
+  if (await gitHasRef(root, `refs/heads/${name}`)) {
+    const info = await gitInfo(root)
+    if (info.branch === name) return { branch: name, info }
+    const result = await runCommand('git', ['checkout', name], root, { env: GIT_ENV })
+    if (result.code !== 0) throw gitFailure('switch', result, { name })
+    return { branch: name, info: await gitInfo(root) }
+  }
+  if (!(await gitHasRef(root, `refs/remotes/${name}`))) {
+    throw new RouteError(400, 'git-unknown-branch', 'the branch does not exist', '', { name })
+  }
+  const short = name.split('/').slice(1).join('/')
+  if (short === '') throw new RouteError(400, 'git-unknown-branch', 'the branch does not exist', '', { name })
+  if (await gitHasRef(root, `refs/heads/${short}`)) {
+    const result = await runCommand('git', ['checkout', short], root, { env: GIT_ENV })
+    if (result.code !== 0) throw gitFailure('switch', result, { name })
+    return { branch: short, info: await gitInfo(root) }
+  }
+  const result = await runCommand('git', ['checkout', '-b', short, '--track', name], root, { env: GIT_ENV })
+  if (result.code !== 0) throw gitFailure('switch', result, { name })
+  return { branch: short, info: await gitInfo(root) }
+}
+
+/** 新建分支，可选是否切过去。 */
+async function gitCreateBranch(root, payload) {
+  const name = await gitBranchName(root, payload?.name)
+  if (await gitHasRef(root, `refs/heads/${name}`)) {
+    throw new RouteError(400, 'git-branch-exists', 'the branch already exists', '', { name })
+  }
+  const checkout = payload?.checkout !== false
+  const result = checkout
+    ? await runCommand('git', ['checkout', '-b', name], root, { env: GIT_ENV })
+    : await runCommand('git', ['branch', name], root, { env: GIT_ENV })
+  if (result.code !== 0) throw gitFailure('create-branch', result, { name })
+  return { branch: name, checkout, info: await gitInfo(root) }
+}
+
+/** 把一个本地或远端分支合进当前分支。 */
+async function gitMerge(root, payload) {
+  const name = await gitBranchName(root, payload?.name)
+  const info = await gitInfo(root)
+  if (info.detached === true) {
+    throw new RouteError(400, 'git-detached-head', 'a detached HEAD cannot be merged into', '', { name })
+  }
+  if (name === info.branch) {
+    throw new RouteError(400, 'git-same-branch', 'cannot merge a branch into itself', '', { name })
+  }
+  const exists = (await gitHasRef(root, `refs/heads/${name}`))
+    || (await gitHasRef(root, `refs/remotes/${name}`))
+  if (!exists) throw new RouteError(400, 'git-unknown-branch', 'the branch does not exist', '', { name })
+  const result = await runCommand('git', ['merge', '--no-edit', name], root, { timeoutMs: 120000, env: GIT_ENV })
+  if (result.code !== 0) {
+    throw gitFailure('merge', result, { name, merging: await gitMerging(root), rebasing: await gitRebasing(root) })
+  }
+  return { merged: name, info: await gitInfo(root) }
+}
+
+/** 中止进行中的合并或变基。 */
+async function gitAbortMerge(root) {
+  if (await gitMerging(root)) {
+    const result = await runCommand('git', ['merge', '--abort'], root, { env: GIT_ENV })
+    if (result.code !== 0) throw gitFailure('abort-merge', result)
+    return { aborted: 'merge', info: await gitInfo(root) }
+  }
+  if (await gitRebasing(root)) {
+    const result = await runCommand('git', ['rebase', '--abort'], root, { env: GIT_ENV })
+    if (result.code !== 0) throw gitFailure('abort-merge', result)
+    return { aborted: 'rebase', info: await gitInfo(root) }
+  }
+  throw new RouteError(400, 'git-no-merge', 'no merge or rebase is in progress')
+}
+
+/** 未合并文件列表（「解决冲突」对话框读它）。 */
+async function gitConflicts(root) {
+  const result = await runCommand('git', ['status', '--porcelain=v1', '-z', '--untracked-files=no'], root)
+  if (result.code !== 0) {
+    throw new RouteError(500, 'git-status-failed', result.stderr.trim() || 'git status failed')
+  }
+  const files = parseStatus(result.stdout).filter((entry) => UNMERGED_STATUSES.has(entry.status))
+  return {
+    files,
+    total: files.length,
+    merging: await gitMerging(root),
+    rebasing: await gitRebasing(root),
+  }
+}
+
+/**
+ * 一个冲突文件的三份内容与冲突块。
+ *
+ * 三份文本取自索引的 stage 1/2/3（基线 / 本地 / 远程），工作文件里的冲突
+ * 标记单独解析；这样即使文件里留着上一次的标记，也能给界面准确的三栏。
+ * 二进制或过大的文件返回标记而不返回正文，界面改为整文件选边。
+ */
+async function gitConflict(root, payload) {
+  const rel = safeRelativePath(payload?.path)
+  if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
+  const unmerged = await runCommand('git', ['ls-files', '-u', '--', rel], root)
+  if (unmerged.code !== 0 || unmerged.stdout.trim() === '') {
+    return { resolved: true, path: rel }
+  }
+  const stage = async (number) => {
+    const result = await runCommand('git', ['show', `:${number}:${rel}`], root)
+    return result.code === 0 ? result.stdout : null
+  }
+  const base = await stage(1)
+  const ours = await stage(2)
+  const theirs = await stage(3)
+  let result = ''
+  try {
+    result = readFileSync(join(root, rel), 'utf8')
+  } catch {
+    result = ''
+  }
+  const parts = [base, ours, theirs, result].filter((value) => typeof value === 'string')
+  const bytes = parts.reduce((sum, value) => sum + value.length, 0)
+  const binary = parts.some((value) => value.includes('\u0000'))
+  const tooLarge = bytes > MAX_CONFLICT_BYTES
+  if (binary || tooLarge) {
+    return {
+      resolved: false,
+      path: rel,
+      binary,
+      tooLarge,
+      ours,
+      base,
+      theirs,
+      result: '',
+      segments: [],
+    }
+  }
+  const segments = parseConflictMarkers(result)
+  const oursAll = ours === null ? [] : ours.split('\n')
+  const theirsAll = theirs === null ? [] : theirs.split('\n')
+  let oursCursor = 0
+  let theirsCursor = 0
+  for (const segment of segments) {
+    if (segment.type !== 'conflict') continue
+    const oursRange = findLineRange(oursAll, segment.oursLines, oursCursor)
+    if (oursRange !== undefined) {
+      segment.oursRange = oursRange
+      oursCursor = oursRange.end
+    }
+    const theirsRange = findLineRange(theirsAll, segment.theirsLines, theirsCursor)
+    if (theirsRange !== undefined) {
+      segment.theirsRange = theirsRange
+      theirsCursor = theirsRange.end
+    }
+  }
+  return {
+    resolved: false,
+    path: rel,
+    binary: false,
+    tooLarge: false,
+    ours,
+    base,
+    theirs,
+    result,
+    segments,
+  }
+}
+
+/** 写回解决后的内容，并把文件标记为已解决。 */
+async function gitResolve(root, payload) {
+  const rel = safeRelativePath(payload?.path)
+  if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
+  if (typeof payload?.text !== 'string') {
+    throw new RouteError(400, 'invalid-arguments', 'resolved text is required')
+  }
+  if (payload.text.length > MAX_CONFLICT_BYTES) {
+    throw new RouteError(400, 'git-file-too-large', 'the resolved file is too large')
+  }
+  try {
+    writeFileSync(join(root, rel), payload.text)
+  } catch {
+    throw new RouteError(400, 'write-failed', 'cannot write the resolved file')
+  }
+  const added = await runCommand('git', ['add', '--', rel], root, { env: GIT_ENV })
+  if (added.code !== 0) throw gitFailure('add', added, { path: rel })
+  return {
+    path: rel,
+    remaining: await gitUnmergedCount(root),
+    info: await gitInfo(root),
+  }
+}
+
+/** 二进制或整文件级的解决：直接用本地或远程那一版。 */
+async function gitResolveSide(root, payload) {
+  const rel = safeRelativePath(payload?.path)
+  if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
+  const side = payload?.side === 'theirs' ? 'theirs' : payload?.side === 'ours' ? 'ours' : ''
+  if (side === '') throw new RouteError(400, 'invalid-arguments', 'side must be ours or theirs')
+  const checkout = await runCommand('git', ['checkout', `--${side}`, '--', rel], root, { env: GIT_ENV })
+  if (checkout.code !== 0) throw gitFailure('checkout', checkout, { path: rel, side })
+  const added = await runCommand('git', ['add', '--', rel], root, { env: GIT_ENV })
+  if (added.code !== 0) throw gitFailure('add', added, { path: rel, side })
+  return {
+    path: rel,
+    side,
+    remaining: await gitUnmergedCount(root),
+    info: await gitInfo(root),
+  }
+}
+
+/**
+ * 当前合并/变基里改动的文件，是否还留着 `<<<<<<<` / `>>>>>>>` 冲突标记。
+ *
+ * `git ls-files -u` 只能发现「未 add」的冲突；用户一旦 `git add` 了带标记的
+ * 文件，索引就会把它当作已解决，`git commit` 也会照单全收。这里额外扫一遍
+ * 改动的文本文件，避免把冲突标记提交进历史。
+ */
+async function gitConflictMarkerPaths(root, paths) {
+  const marked = []
+  for (const rel of paths.slice(0, MAX_GIT_FILES)) {
+    if (rel === '' || rel.includes('\0')) continue
+    const absolute = join(root, rel)
+    try {
+      if (statSync(absolute).size > 2 * 1024 * 1024) continue
+      const text = readFileSync(absolute, 'utf8')
+      if (/^<<<<<<< /m.test(text) && /^>>>>>>> /m.test(text)) marked.push(rel)
+    } catch (error) {
+      void error
+    }
+  }
+  return marked
+}
+
+/** 合并/变基期间改动过的路径（暂存与未暂存都算）。 */
+async function gitMergeTouchedPaths(root) {
+  const paths = new Set()
+  for (const args of [['diff', '--cached', '--name-only', '-z'], ['diff', '--name-only', '-z']]) {
+    const result = await runCommand('git', args, root)
+    if (result.code !== 0) continue
+    for (const field of result.stdout.split('\0')) {
+      if (field !== '') paths.add(field)
+    }
+  }
+  return [...paths]
+}
+
+/** 所有冲突解决后完成合并，或让变基继续。 */
+async function gitCompleteMerge(root) {
+  const remaining = await gitUnmergedCount(root)
+  if (remaining > 0) {
+    throw new RouteError(400, 'git-unresolved', 'there are still unresolved conflicts', '', { remaining })
+  }
+  if (await gitMerging(root) || await gitRebasing(root)) {
+    const marked = await gitConflictMarkerPaths(root, await gitMergeTouchedPaths(root))
+    if (marked.length > 0) {
+      throw new RouteError(400, 'git-conflict-markers', 'conflict markers are still present', '', { paths: marked })
+    }
+  }
+  if (await gitMerging(root)) {
+    const commit = await runCommand('git', ['commit', '--no-edit'], root, { env: GIT_ENV })
+    if (commit.code !== 0) throw gitFailure('commit', commit)
+    return { completed: 'merge', info: await gitInfo(root) }
+  }
+  if (await gitRebasing(root)) {
+    const rebase = await runCommand('git', ['rebase', '--continue'], root, { env: GIT_ENV })
+    if (rebase.code !== 0) throw gitFailure('rebase', rebase)
+    return { completed: 'rebase', info: await gitInfo(root) }
+  }
+  throw new RouteError(400, 'git-nothing-to-finish', 'no merge or rebase is in progress')
+}
+
+/**
+ * One git action.
+ *
+ * `info` answers without touching anything; every other action rewrites refs or
+ * the working tree and is therefore refused for a read-only Session by the
+ * route guard before it gets here.
+ */
+export async function gitCommand(payload) {
+  const { root } = scopeOf(payload)
+  const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'info'
+  if (action === 'info') return gitInfo(root)
+  const repo = await runCommand('git', ['rev-parse', '--show-toplevel'], root)
+  if (repo.code !== 0) {
+    throw new RouteError(400, 'not-a-repository', 'the workspace is not a git repository')
+  }
+  switch (action) {
+    case 'fetch':
+      return gitFetch(root)
+    case 'conflicts':
+      return gitConflicts(root)
+    case 'conflict':
+      return gitConflict(root, payload)
+    case 'resolve':
+      return gitResolve(root, payload)
+    case 'resolve-side':
+      return gitResolveSide(root, payload)
+    case 'complete-merge':
+      return gitCompleteMerge(root)
+    case 'pull':
+      return gitPull(root, payload)
+    case 'push':
+      return gitPush(root, payload)
+    case 'commit':
+      return gitCommit(root, payload)
+    case 'create-branch':
+      return gitCreateBranch(root, payload)
+    case 'switch':
+      return gitSwitch(root, payload)
+    case 'update-branch':
+      return gitUpdateBranch(root, payload)
+    case 'merge':
+      return gitMerge(root, payload)
+    case 'abort-merge':
+      return gitAbortMerge(root)
+    default:
+      throw new RouteError(400, 'invalid-action', 'unknown git action')
   }
 }
 
@@ -2247,6 +3180,21 @@ export function accessRefusal(ctx, request) {
  * `workspaceRoot`; every file route states it, and a stated root must be the
  * live Session's own root. The mode decides the few host-changing routes.
  */
+/**
+ * 这个请求会不会改写仓库或宿主。
+ *
+ * 语言服务安装会写插件目录；git 路由里只有 `info` 是只读的，其余动作都会
+ * 动工作树或 refs，只读会话必须被拒绝。
+ */
+export function routeChangesWorkspace(route, payload) {
+  if (WRITE_ROUTES.has(route)) return true
+  if (route === ROUTE_GIT) {
+    const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'info'
+    return !GIT_READ_ACTIONS.has(action)
+  }
+  return false
+}
+
 export function scopeRefusal(ctx, payload, route) {
   const scope = sessionScopeOf(ctx, payload?.sessionId)
   if (scope === undefined) {
@@ -2256,7 +3204,7 @@ export function scopeRefusal(ctx, payload, route) {
   if (requested.trim() !== '' && !scope.roots.some((root) => sameWorkspaceRoot(requested, root))) {
     return new RouteError(403, 'workspace-mismatch', 'workspaceRoot is not the workspace of this session')
   }
-  if (scope.mode === 'read-only' && WRITE_ROUTES.has(route)) {
+  if (scope.mode === 'read-only' && routeChangesWorkspace(route, payload)) {
     return new RouteError(403, 'read-only-session', 'a read-only session cannot change the host')
   }
   return undefined
@@ -2287,7 +3235,7 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_SYMBOLS && pathname !== ROUTE_PLUGIN_UPDATE) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_SYMBOLS && pathname !== ROUTE_PLUGIN_UPDATE && pathname !== ROUTE_GIT) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
@@ -2341,6 +3289,8 @@ function createHandler(ctx) {
                 ? await symbolsWorkspace(payload)
               : pathname === ROUTE_PLUGIN_UPDATE
                 ? await pluginUpdateCommand(ctx, payload)
+              : pathname === ROUTE_GIT
+                ? await gitCommand(payload)
             : await query(ctx, payload)
       writeJson(response, 200, { ok: true, value })
     } catch (error) {
@@ -2470,4 +3420,9 @@ export function apply(ctx) {
     path: ROUTE_PLUGIN_UPDATE,
     handler,
   }), 'dsh-ide-window: plugin update route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_GIT,
+    handler,
+  }), 'dsh-ide-window: git branch route')
 }

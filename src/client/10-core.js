@@ -1218,6 +1218,10 @@ function ideCreateStore(refs) {
     gestureRecording: '',
     /** Uncommitted files by workspace path: `path → porcelain code`. */
     vcs: {},
+    /** Git 分支信息（工具栏分支按钮与弹层共用），由 `refreshGit` 填充。 */
+    git: ideEmptyGit(),
+    /** 打开中的 Git 对话框：`{ kind, ... }` 或 null。 */
+    gitDialog: null,
     /** Java index progress: `{ status, done, total }`. */
     indexInfo: { status: 'idle', done: 0, total: 0 },
     /**
@@ -1508,6 +1512,7 @@ function ideCreateStore(refs) {
     if (state.sessionId !== null) void loadDir('', { force: true })
     if (state.sessionId !== null && state.rootPath !== '') watchDir('')
     if (state.rootPath !== '') void refreshVcs()
+    if (state.rootPath !== '') void refreshGit({ force: true })
     if (options.keepView === true) {
       for (const tab of state.tabs) {
         tabByAbsolute.set(ideAbs(state.rootPath, tab.path), tab.path)
@@ -1760,7 +1765,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : clearedNavigation()) })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null }) })
     restart({ restore: true })
   }
 
@@ -1768,7 +1773,7 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot, ...clearedNavigation() })
+    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null })
     restart({ restore: true })
   }
 
@@ -2020,12 +2025,47 @@ function ideCreateStore(refs) {
     }, 250)
   }
 
+  /**
+   * 重新读取分支信息（工具栏的分支按钮）。
+   *
+   * 默认 4 秒内不重复读：窗口聚焦、文件变更帧、手动刷新都会触发它，而一个
+   * 大仓库的 `git status` 不该被每个事件各跑一遍。写操作之后用
+   * `refreshGit({ force: true })` 立刻更新。
+   */
+  let gitReadAt = 0
+  async function refreshGit(options = {}) {
+    const root = state.rootPath
+    if (root === '') return
+    const now = Date.now()
+    if (options.force !== true && now - gitReadAt < 4000) return
+    gitReadAt = now
+    const found = await ideGitRequest(root, 'info')
+    if (disposed || state.rootPath !== root) return
+    if (found.ok !== true) {
+      patch({ git: { ...ideEmptyGit(), loaded: true, error: found.code } })
+      return
+    }
+    patch({ git: { ...ideEmptyGit(), ...found.value, loaded: true, error: '' } })
+  }
+
+  /**
+   * 写操作完成后刷新整个工作区。
+   *
+   * 切分支、合并、更新都会改磁盘上的文件：目录、打开的标签与 VCS 颜色都要
+   * 重读。`refreshAll` 会清掉横幅，所以调用方要在这之后再 `setNotice`。
+   */
+  function afterGitWrite() {
+    refreshAll()
+    void refreshGit({ force: true })
+  }
+
   function refreshAll() {
     patch({ liveNotice: '' })
     for (const path of state.expanded.slice()) void loadDir(path, { force: true })
     void loadDir('', { force: true })
     refreshTabs()
     void refreshVcs()
+    void refreshGit()
   }
 
   /** Open one workspace file in a tab, or focus its existing tab. */
@@ -2681,6 +2721,14 @@ function ideCreateStore(refs) {
     refreshTabs,
     reloadActive,
     refreshVcs,
+    /* Git 分支按钮的数据与对话框：写操作完成后由 afterGitWrite 统一刷新。 */
+    refreshGit,
+    afterGitWrite,
+    setGitInfo: (info) => {
+      if (info === null || typeof info !== 'object') return
+      patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
+    },
+    setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
     readLines,
     rememberScroll,
     setRevealApplied,

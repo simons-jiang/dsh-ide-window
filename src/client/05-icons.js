@@ -538,3 +538,49 @@ function IdeClockIcon({ size = 13 }) {
     h('path', { key: 'b', d: 'M7 4.2V7l2 1.3' }),
   ])
 }
+
+/** 分支：一条从下方节点弯到右上方节点的曲线，IDEA 的分支图标。 */
+function IdeBranchIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 4.2, cy: 11.8, r: 1.7 }),
+    h('circle', { key: 'b', cx: 11.8, cy: 4.2, r: 1.7 }),
+    h('path', { key: 'c', d: 'M4.2 10.1V6.6a2.4 2.4 0 0 1 2.4-2.4h3.5' }),
+  ])
+}
+
+/** 提交：一条线上的一个圆点。 */
+function IdeCommitIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 8, cy: 8, r: 2.4 }),
+    h('path', { key: 'b', d: 'M2.4 8h3.2M10.4 8h3.2' }),
+  ])
+}
+
+/** 推送：向上的箭头落到一条横线上。 */
+function IdePushIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M8 12.4V4.4' }),
+    h('path', { key: 'b', d: 'M4.8 7.6 8 4.4l3.2 3.2' }),
+    h('path', { key: 'c', d: 'M3.2 2.8h9.6' }),
+  ])
+}
+
+/** 更新：向下的箭头落进托盘。 */
+function IdePullIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M8 3.2v8' }),
+    h('path', { key: 'b', d: 'M4.8 8 8 11.2 11.2 8' }),
+    h('path', { key: 'c', d: 'M3.2 13.2h9.6' }),
+  ])
+}
+
+/** 合并：两条线汇到一个节点。 */
+function IdeMergeIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('circle', { key: 'a', cx: 4, cy: 4, r: 1.6 }),
+    h('circle', { key: 'b', cx: 4, cy: 12, r: 1.6 }),
+    h('circle', { key: 'c', cx: 12, cy: 8, r: 1.6 }),
+    h('path', { key: 'd', d: 'M5.6 4.6c2.4.6 4.2 1.8 4.9 4.1' }),
+    h('path', { key: 'e', d: 'M5.6 11.4c2.4-.6 4.2-1.8 4.9-4.1' }),
+  ])
+}

@@ -39,12 +39,12 @@
 ### 3.1 两半：宿主 + 客户端
 
 ```
-index.js               宿主（Node ESM）：注册 14 条 HTTP 路由，转发到 DSH 服务
+index.js               宿主（Node ESM）：注册 21 条 HTTP 路由，转发到 DSH 服务
 client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
-build.mjs              把 17 个片段 + locale 拼成 client.js
+build.mjs              把 25 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（中英各 615 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 807 个键，键集合必须一致）；插件管理器也从这里读标题/描述
 docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
@@ -63,6 +63,8 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `20-tree.js` | 文件树（展开、筛选、拖宽、`⌘P` 定位） |
 | `30-code.js` | 代码视图（行渲染、符号点击、跳转、右键菜单挂载） |
 | `40-panel.js` | 面板骨架（工具栏、横幅、布局、字号 CSS 变量） |
+| `41-merge.js` | **三方合并模型**：base→本地/远程的行级 hunk、重叠 change 归冲突组、按「接受/忽略」决策拼结果；纯函数，`test/merge.mjs` 覆盖 |
+| `42-git.js` | **Git 分支按钮**：工具栏分支徽标 + IDEA 式弹层（搜索 / 更新 / 提交 / 推送 / 新建 / 合并 / 中止合并，本地 / 远程分支，分支行 `›` 签出/合并/推送），提交/推送/更新/新建/合并五个对话框，以及冲突文件列表与「本地 | 结果 | 远程」三栏合并工具 |
 | `45-tracker.js` | 会话追踪（面板与当前会话/工作区绑定） |
 | `57-lsp-servers.js` | **语言服务目录**：设置里的「语言服务」区（9 个可用服务器 + 安装/卸载引导）、「没有语言服务」的安装引导弹窗 |
 | `59-gesture-settings.js` | 设置分区（快捷键 / 字号 / 语言服务）+ 标签页右键菜单组件 |
@@ -178,6 +180,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `/dsh-ide/plugin-update` | 插件自身的版本与自更新 | `{action:'status'}` 读**本插件 package.json** 的版本（`pluginOwnVersion()`，就是正在跑的代码）+ registry `latest`，返回 `{current, latest, updateAvailable}`；`{action:'update'}` 先比版本——**一致（或本地更新）直接回 `{upToDate:true}`**，不一致才交给 profile 的 `pluginManager.updateBundle('dsh-ide-window', latest)`（和「插件」页同一个入口：pnpm 安装、写 profile、热应用）；管理器没有该 bundle（`link:` 开发安装）回 409 `plugin-update-not-managed`，管理器拒绝（比如 `file:` 安装）回 502 `plugin-update-refused`。**不要用 npm 直接装**：插件装在 profile 的 pnpm 工作区里，npm 写出来的目录 DSH 加载器不认。该路由是应用级操作，**不走 `scopeRefusal`**（没有会话也能查/更新） |
 | `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
 | `/dsh-ide/symbols` | 一个源码文件的大纲（类/方法/字段/初始化块等的行范围） | `{workspaceRoot, file}` → `{ok, symbols}`。按扩展名选服务器（`SYMBOL_PACKAGES`：`.java` → `dsh-lsp-java` ≥0.0.3、`.php` → `dsh-lsp-php` ≥0.0.2），用它的 `src/symbols.mjs` 的 `flatSymbolsOfSource` 解析（tree-sitter，纯函数，不另起进程）；目录查找先看 `~/.local/lib/dsh-lsp`、`~/.npm-global`，再问一次 `npm root -g`（PHP 的引导是 `npm install -g`）。按「路径 + mtime + 大小」缓存 60 条；服务器没装/太旧回 `{ok:false, reason:'unavailable'}`，客户端退回正则。调用链的「这条引用属于哪个方法」走这里——`findReferences` 只给位置，不给归属 |
+| `/dsh-ide/git` | 分支徽标、Git 写操作、分支直接更新与冲突解决 | `{action}` → `info` 返回 `{repo, branch, detached, upstream, ahead, behind, files, conflicts, conflictCount, branches, incoming, outgoing, merging, rebasing, lastCommit}`；`fetch`（更新对话框打开时先拉准）、`pull`（`strategy: merge/rebase`）、`push`（无上游时 `setUpstream: true` 走 `push -u`，优先 origin；可选 `branch` 推送指定本地分支，不需要先切过去）、`commit`（`message` / `paths` / `amend`，先 `add -A -- paths` 再 `commit -- paths`，只提交选中文件）、`create-branch`（`checkout` 可选）、`switch`（远端分支自动建跟踪分支）、`merge`、`abort-merge`（合并与变基都支持）。冲突解决：`conflicts` 列未合并文件、`conflict` 读 stage 1/2/3 + 冲突分块、`resolve` 写回并 add、`resolve-side` 整文件选边、`complete-merge`（merge 时 `git commit --no-edit`，rebase 时 `git rebase --continue`）、`update-branch`（非当前分支：fetch 上游后快进，分叉时生成无工作区合并提交；当前分支、冲突或已在其他工作树签出时拒绝）。参数全走 argv，不拼 shell；分支名过 `check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`、`GIT_MERGE_AUTOEDIT=no`、`GIT_EDITOR=true`。只读会话只放行 `info` / `conflicts` / `conflict`（`routeChangesWorkspace`） |
 | `/dsh-ide/lsp-detect` | 语言服务器装没装 | `{bins:[{id,bin}]}`（≤32 条，`bin` 只接受裸命令名）→ `{results:[{id,bin,found,path}]}`。**只走文件系统**：PATH + `~/go/bin`、`~/.local/bin`、`~/.npm-global/bin`、`/opt/homebrew/bin`、`/usr/local/bin`；POSIX 要求执行位，Windows 按 `PATHEXT` 补扩展名。**绝不 exec**——启动服务器会建索引，检测不能顺手拉起来；`findExecutable()` 是纯函数，`test/detect.mjs` 同时锁 macOS 与 Windows 两套规则 |
 
 ### 3.3.1 跨插件主题约定（和 dsh-git-window）
@@ -290,6 +293,33 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - 大文件保护：>60000 行或超字节上限时截断提示
 - **Markdown 文件预览**：`.md/.markdown/.mdx` 打开即渲染（`IdeFloatMarkdown` 复用），顶部只有「预览 / 源码」两个按钮（**文件名不在这里重复**，面包屑已经写着）；判定是纯函数 `ideIsMarkdownPath`（有用例）。**内容跟随窗口宽度**：`.iw-md-body` 不能写死 `max-width`（旧版 860px，宽窗口右侧留一大块空白，用户实测反馈），现在是 `width: 100%; max-width: none`，`.iw-md` 左右留 28px；表格本身就是 `width: 100%`，会一起铺满。
 - **mermaid 图**：```mermaid（或 info string 直接写 `flowchart TD` / `sequenceDiagram` 等）渲染成 SVG，不再把 `flowchart TD` 当源码显示。`ideIsMermaidFence` 认 `IDE_MERMAID_KINDS` 里的 diagram 关键字；`IdeFloatMermaid` 首次渲染时用 `import()` 从 jsDelivr 取 `mermaid@11`（约 1.6 MB，**不进插件包**，失败自动试 `fastly.jsdelivr.net`），取不到或语法错就退回代码块并显示 `floatMermaidFailed` 提示。配色按 `.iw-root[data-dsh-theme]` 查 `IDE_THEMES.mode` 决定 `dark`/`default`（**不要读 CSS 变量**：切主题时样式表是异步加载的，会读到旧底色把深色图画白）；换主题用 MutationObserver 监听属性变化重画。行内代码的底色取 `--dsw-alias-markdown-inline-code`，**10 套主题都把它定义成 `var(--dsw-alias-bg-layer-3)`**，所以工作区里不会出现「白底白字」
+
+### 4.1.4 Git 分支按钮（参照 IDEA）
+
+项目名右边就是当前分支（脏工作区带一个黄点，领先/落后显示 `↑N`/`↓N`），点开是 IDEA 式弹层——不用为了切分支、提交、推送离开工具栏。
+
+- **徽标**：分支名后面有一个 CSS 三角（打开时旋转 180°），明确告诉用户这里能展开菜单。
+- **弹层**：顶部搜索框（打开即聚焦，匹配操作名与分支名）；操作行「更新项目… / 提交… / 推送… / 新建分支… / 合并分支…」，更新项目与推送行在右侧用「↓N / ↑N」胶囊标出落后/领先数量，合并冲突中多一行红色「中止合并」；下面「本地 / 远程」两组分支（当前分支打勾，本地行右侧只显示上游，远端行不显示日期）。为了在一屏内展示完整列表，不再重复渲染「最近」分组（本地/远程已包含全部分支），行高 24px、分组与搜索区收紧，行盒用 `box-sizing: border-box` 且容器 `overflow-x: hidden`，不会出现没有内容的横向滚动条；分支很多时仍允许纵向滚动。↑↓ 选择、Enter 打开分支操作、Esc 或点外面关闭。
+- **分支行操作**：点击整行分支（右端 `›` 只是指示）打开操作子菜单，不再直接签出；菜单在主弹层**右侧**展开（不盖住分支名），右侧放不下才翻到左侧；子菜单列出「更新」「签出」「将 … 合并到 …」「推送」，与主弹层用同一套面板背景/边框/行高。每个本地分支名后直接显示 `↑N`/`↓N` 领先/落后数量，宿主 `info` 用 `%(upstream:track)` 解析，不额外跑 rev-list。签出复用 `switch`（远端分支建跟踪），合并复用 `merge` 并在冲突时直接打开冲突列表，推送可指定本地分支（宿主 `push` 支持 `branch`，不要求先切过去；远端行只能签出/合并）。「更新」对当前分支沿用「更新项目」对话框；对非当前分支调用宿主 `update-branch`：先 fetch 上游，落后且本地无提交时快进；本地也有提交时用 `git merge-tree --write-tree` + `commit-tree` 生成合并提交后原子更新引用，不切工作区；有冲突或正被其他工作树签出时拒绝并提示。
+- **数据**：`state.git` 由 `refreshGit()` 通过 `/dsh-ide/git` 的 `info` 填充；进入工作区、窗口聚焦、手动刷新、每次写操作后读取，默认 4 秒内不重复读。`info` **只读本地 refs、不自动 fetch**，所以「更新项目」对话框打开时先 fetch 再列传入提交（否则刚被别人推上来的提交不会出现）；没有上游的分支用 `git log HEAD --not --remotes` 列「将要发布」的提交（`--not` 之后的 rev 都会被排除，`HEAD` 必须写在它前面）。
+- **提交**：勾选文件（默认全选）、写信息、可「修改上一次提交」或「提交并推送」。宿主先 `git add -A -- <paths>` 再 `git commit -- <paths>`，只提交选中的文件，别的已暂存内容留在暂存区。
+- **推送**：列出领先提交；没有上游时是「发布分支」（`git push -u <remote> <branch>`，优先 origin），成功后写回上游。推送前不自动 fetch（和 IDEA 一致），远端有新提交时由 git 自己拒绝，原文显示在对话框里。
+- **更新项目**：先 fetch，展示传入提交与合并/变基单选，再 `git pull --no-rebase`（或 `--rebase`）。冲突时自动进入「Git 合并 问题」冲突列表（顶部横幅提示「合并产生冲突，请先解决」），双击冲突文件进入同一套三栏工具；之后再完成合并并进入推送提示。
+- **新建 / 合并**：新建从当前 HEAD 建（可选是否切过去）；合并列出除当前分支及其远端镜像之外的分支，冲突时进入 4.1.5 的冲突列表与三栏工具，不再只弹一行错误。
+- **安全**：参数全走 argv；分支名过 `git check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`（路由没有终端，不能让 git 等密码）。`routeChangesWorkspace()` 让只读会话只能读（`info` / `conflicts` / `conflict`），`commit` / `push` / `pull` / `merge` / `switch` / `create-branch` / `abort-merge` / `update-branch` / `resolve` / `resolve-side` / `complete-merge` 一律 403 `read-only-session`。
+- **不是仓库时整个按钮不出现**（`git.repo !== true`），不占工具栏位置；错误按 `error.code` 翻成当前语言，git 原文附在下面（`git / 可用的错误 / 步骤` 三张映射表都在 `42-git.js`）。
+
+### 4.1.5 合并冲突解决（参照 IDEA Merge Revisions）
+
+合并或更新产生冲突时先弹「Git 合并 问题」文件列表，双击文件进入三栏工具，全部解决后「完成合并」。
+
+- **文件列表**：标题「Git 合并 问题」，列出状态与路径；**读取完成前不显示「所有冲突已解决」，「完成合并」也保持禁用**；双击打开；「不合并」= `git merge --abort`（变基时 `rebase --abort`）；「智能合并」打开选中或第一个文件；「完成合并」在还有未解决文件时禁用。宿主 `complete-merge` / `commit` 还会检查待提交文件里是否残留 `<<<<<<<` / `>>>>>>>`，即使文件已经被 `git add` 也拒绝提交。合并进行中，弹层里也会出现「解决冲突…（N）」与「完成合并…」入口。
+- **三栏模型（IDEA Merge Revisions）**：中间结果**从 base revision 开始**，不是从空占位开始；左右栏每个相对 base 的 change 都能单独接受/忽略，两侧改到同一段的 change 归为冲突组（`41-merge.js` 计算，宿主返回的冲突块不再驱动结果）。中间栏是**可编辑的语法高亮编辑器**：`textarea` 透明文字叠在带语法色的 `pre` 上，行号独立一列，行内滚动同步；冲突 base 行红底，接受后的行按相对本地的 diff 染绿/蓝。左右栏的**未解决冲突块整块红底，靠结果一侧有红色竖条**；点过任意一侧后红底立即消失，恢复新增绿 / 修改蓝的 diff 色，同时在**被选中侧的版本块**与**结果栏对应的行**画同一圈红色线框（`ideMergeResult` 返回的 `origins`，按侧记录 start/end），再用一层 `pointer-events: none` 的 SVG **淡化虚线框**把来源块与结果行圈起来，并只用一条细弧线连接两个框（不画箭头和实心圆点）（滚动任一侧或结果栏时重新测量）；接受两侧时两侧块各自有框、各自连线。左右栏只画本侧文件，不插 base 的删除行占位，避免同一段代码在左右重复出现。三栏垂直滚动联动：滚结果栏会按可见行同步左右两栏，滚任一侧也会同步结果与另一侧；同步按行位置而不是像素比例。三栏都不自动换行，长行横向滚动；左右栏的行号/操作窄栏固定不动，只有代码列横向移动。
+- **操作**：本地栏 `× >>`、远程栏 `<< ×`，行号与按钮共用内侧 52px 窄栏（本地在最右、远程在最左），普通行只显示行号，没有整列空白；行号/按钮是独立的固定窄栏，不随代码横向滚动；代码列单独横向滚动，长行保持单行、不换行。点 `>>` / `<<` 后变成 `↺`，撤销后才重新出现。非冲突 change 也有同一组按钮；顶部「应用不冲突的更改」一次应用所有非冲突 change，「还原所有选择」清空决策和手动编辑。
+- **手动编辑**：中间栏可直接改；一旦手动编辑，左右栏按钮先锁定（避免决策覆盖手改），点「还原为自动结果」回到模型结果后再继续接受/忽略。`应用更改` 优先写入手动编辑后的文本。这是与 IDEA「边编辑边接受」的已知差异（IDEA 用编辑器 range 跟踪，当前实现是安全锁）。
+- **未逐侧处理时不能应用**：每个冲突块的本地方块和远程方块都必须点过接受（`>>`/`<<`）或忽略（`×`）；只处理一侧时，另一侧继续保持红底。此时「应用更改」仍可点击，会提示「当前合并中依然有冲突未解决」并自动跳到行号最小的未处理冲突。
+- **应用/完成**：所有冲突都至少点过一次（或手动编辑）后「应用更改」可用；宿主写回并 `git add`。二进制文件整文件「使用本地版本 / 使用远程版本」；四份文本合计超过 1.5 MB 时提示在终端解决。列表无未合并文件后「完成合并」：merge 执行 `git commit --no-edit`，rebase 执行 `git rebase --continue`。完成后面向用户的下一步提示框会明确「本地提交已完成，不需要再提交」，并给出「推送… / 发布分支」和「稍后处理」，不再只留一条容易被忽略的通知。
+- **宿主动作**：`conflicts`、`conflict`、`resolve`、`resolve-side`、`complete-merge`、`abort-merge`；前两个只读，其余 403 `read-only-session`。
 
 ### 4.2 语义导航（LSP：dsh-lsp-java）
 
@@ -685,7 +715,7 @@ dsh plugin --profile desktop add link:~/dev/dsh-ide-window
 ## 九、文件地图（找东西用）
 
 ```
-index.js                      宿主：14 条路由 + jar ZIP 解析 + git 状态/差异/blame/kinds + 诊断日志
+index.js                      宿主：21 条路由 + jar ZIP 解析 + git 状态/差异/blame/kinds/分支操作 + 诊断日志
 client.js                     构建产物（提交）
 build.mjs                     拼接 + 注入校验（禁止未声明的 ide* 辅助函数）
 cordis.patch.yml              profile 插入项
@@ -696,6 +726,7 @@ src/client/10-core.js         store / 偏好 / 标签页 / 视图持久化
 src/client/12-theme.js        配色主题：注册表 + <link> 切换 + 状态栏切换器
 themes/*.css                  10 套调色板（5 深 5 浅），只覆盖 alias token
 src/client/30-code.js         代码视图 + 跳转 + 右键菜单挂载
+src/client/42-git.js          Git 分支按钮 + 五个对话框（提交/推送/更新/新建/合并）
 src/client/59-gesture-settings.js  设置分区 + 标签页菜单组件
 src/client/72-screenshot.js   截图编辑器：宿主抓屏 + 选区/标注 Canvas + 导出 + 授权引导
 src/client/90-apply.js        全部注册 + 入口

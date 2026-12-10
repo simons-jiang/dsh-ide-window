@@ -104,6 +104,17 @@ check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app
 check(scopeRefusal(readOnly, { sessionId: 'session-1' }, '/dsh-ide/lsp-update')?.code === 'read-only-session', '只读会话不能安装语言服务', 'read-only-session')
 check(scopeRefusal(current, { sessionId: 'session-1' }, '/dsh-ide/lsp-update') === undefined, '可写会话可以安装语言服务', 'allowed')
 
+// git 路由：读状态人人可读，写操作跟会话权限走。
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'info' }, '/dsh-ide/git') === undefined, '只读会话可以读 git 分支状态', 'allowed')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflicts' }, '/dsh-ide/git') === undefined, '只读会话可以读冲突列表', 'allowed')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflict' }, '/dsh-ide/git') === undefined, '只读会话可以读单个冲突文件', 'allowed')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'resolve' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能写回冲突结果', 'read-only-session')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'complete-merge' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能完成合并', 'read-only-session')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能提交', 'read-only-session')
+check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'push' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能推送', 'read-only-session')
+check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git') === undefined, '可写会话可以提交', 'allowed')
+check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other', action: 'info' }, '/dsh-ide/git')?.code === 'workspace-mismatch', 'git 路由也核对工作区', 'workspace-mismatch')
+
 const failed = checks.filter((entry) => entry.ok !== true)
 for (const entry of checks) if (entry.ok === true) console.log(`  ✓ ${entry.label}`)
 for (const entry of failed) console.log(`  ✗ ${entry.label} — ${entry.detail}`)
