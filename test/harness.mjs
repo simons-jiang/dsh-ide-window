@@ -1743,6 +1743,13 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const typeLookup = grabSource('openLocalType', '30-code.js')
   const implementation = grabSource('openImplementation', '30-code.js')
   const matcher = new Function(`${grabSource('ideIsMethodDeclaration', '30-code.js')}\nreturn ideIsMethodDeclaration`)()
+  check(matcher('    private final AdminUserSubjectAccountClient adminUserSubjectAccountClient;', 'AdminUserSubjectAccountClient') === false,
+    '字段声明的类型不是方法声明（否则双击类型只说「当前位置就是定义」而不是进 jar）')
+  check(matcher('    private final Foo bar = new Foo();', 'Foo') === false,
+    '字段初始化器里的类型不是方法声明')
+  check(matcher('    public DataResponse<PageRespVo<X>> selectPage(Query q) {', 'selectPage') === true,
+    '普通方法声明仍然是声明')
+  check(matcher('        service.page(query);', 'page') === false, '调用不是声明')
   const receiverOf = new Function(`${sourceFunction('ideReceiverToken', '65-lsp.js')}\nreturn ideReceiverToken`)()
   const declaredTypeOf = new Function(`${sourceFunction('ideDeclaredType', '65-lsp.js')}\nreturn ideDeclaredType`)()
   const accessorProperty = new Function(`${sourceFunction('ideAccessorProperty', '65-lsp.js')}\nreturn ideAccessorProperty`)()

@@ -1320,6 +1320,12 @@ function ideIsMethodDeclaration(text, name) {
   if (/^(?:return|if|for|while|switch|throw|new|else|case|yield|assert)\b/.test(trimmed)) return false
   const at = text.indexOf(name)
   if (at < 0) return false
+  // 方法名后面必须紧跟 `(`（泛型/数组可以夹在中间）：字段声明的**类型**前面
+  // 也像「返回类型 + 名字」（`private final Client client;` 里 `private final`
+  // 就是那个「返回类型」），只看前面会把字段类型误判成方法声明，双击类型时
+  // 回答「当前位置就是定义」而不是进 jar（用户实测）。
+  const after = text.slice(at + name.length).replace(/^\s+/, '')
+  if (!after.startsWith('(')) return false
   // A declaration states a return type right before the name. A bare call
   // (`fillJobOperatorIfAbsent();`) has nothing but indentation there, and an
   // assignment or a receiver ends with `=`/`.` instead of a type token.
