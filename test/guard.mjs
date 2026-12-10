@@ -5,7 +5,10 @@
  * 访问，并按当前工作区权限读写」。这里不启动宿主，只喂假的 ctx 和假的会话，
  * 把判定逻辑钉死。
  */
-import { accessRefusal, insideRoot, sameWorkspaceRoot, scopeRefusal, sessionScopeOf } from '../index.js'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { accessRefusal, assertWorkspacePath, insideRoot, sameWorkspaceRoot, scopeRefusal, sessionScopeOf } from '../index.js'
 
 const checks = []
 const check = (ok, label, detail) => checks.push({ ok, label, detail })
@@ -114,6 +117,46 @@ check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app
 check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'push' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能推送', 'read-only-session')
 check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git') === undefined, '可写会话可以提交', 'allowed')
 check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other', action: 'info' }, '/dsh-ide/git')?.code === 'workspace-mismatch', 'git 路由也核对工作区', 'workspace-mismatch')
+
+// ── 真实路径：符号链接 / Windows 目录联接 ──────────────────────────
+const base = mkdtempSync(join(tmpdir(), 'dsh-guard-'))
+const workspace = join(base, 'ws')
+const outside = join(base, 'outside')
+mkdirSync(workspace)
+mkdirSync(outside)
+writeFileSync(join(workspace, 'ok.txt'), 'ok')
+writeFileSync(join(outside, 'secret.txt'), 'secret')
+let linked = true
+try {
+  symlinkSync(outside, join(workspace, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
+  symlinkSync(workspace, join(base, 'ws-link'), process.platform === 'win32' ? 'junction' : 'dir')
+} catch (error) {
+  void error
+  linked = false
+}
+
+if (linked) {
+  check(insideRoot(workspace, join(workspace, 'ok.txt')) === true, '真实文件在工作区内', 'ok.txt')
+  check(insideRoot(workspace, join(workspace, 'escape', 'secret.txt')) === false, '指向工作区外的链接不算根内', 'escape/secret.txt')
+  let denied
+  try {
+    assertWorkspacePath(workspace, 'escape/secret.txt')
+  } catch (error) {
+    denied = error
+  }
+  check(denied?.status === 403 && denied?.code === 'path-outside-workspace', '写在工作区里的链接也拒绝读取', String(denied?.code))
+  let plain = true
+  try {
+    assertWorkspacePath(workspace, 'ok.txt')
+  } catch (error) {
+    void error
+    plain = false
+  }
+  check(plain === true, '普通相对路径放行', 'ok.txt')
+  check(sameWorkspaceRoot(join(base, 'ws-link'), workspace) === true, '经链接进来也算同一个工作区', 'ws-link')
+  check(insideRoot(workspace, join(workspace, 'not-created-yet.txt')) === true, '还不存在的文件按已存在祖先判定', 'new file')
+}
+rmSync(base, { recursive: true, force: true })
 
 const failed = checks.filter((entry) => entry.ok !== true)
 for (const entry of checks) if (entry.ok === true) console.log(`  ✓ ${entry.label}`)

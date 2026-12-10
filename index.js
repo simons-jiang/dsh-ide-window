@@ -16,11 +16,11 @@
  * connection service answers whether the request may be served at all.
  */
 import { spawn } from 'node:child_process'
-import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
 import { platform } from './platform/index.js'
-import { delimiter, dirname, isAbsolute, join, parse, posix } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, parse, posix } from 'node:path'
 import { open as openFile, readFile, stat } from 'node:fs/promises'
 import { inflateRawSync } from 'node:zlib'
 
@@ -859,7 +859,11 @@ function scopeOf(payload) {
     throw new RouteError(400, 'invalid-arguments', 'workspaceRoot must be absolute')
   }
   const rel = safeRelativePath(payload?.path)
-  return { root: root.replace(/[\\/]+$/, ''), rel }
+  const rootPath = root.replace(/[\\/]+$/, '')
+  // 符号链接 / Windows junction 可以合法地写在路径里；真正读之前必须确认落到
+  // 工作区内，否则 `link -> /etc` 这种相对路径会绕过前缀检查。
+  assertWorkspacePath(rootPath, rel)
+  return { root: rootPath, rel }
 }
 
 /** Parse `git log --pretty=format:%h%x09%an%x09%ad%x09%s` output. */
@@ -1611,6 +1615,7 @@ async function gitConflicts(root) {
  */
 async function gitConflict(root, payload) {
   const rel = safeRelativePath(payload?.path)
+  assertWorkspacePath(root, rel)
   if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
   const unmerged = await runCommand('git', ['ls-files', '-u', '--', rel], root)
   if (unmerged.code !== 0 || unmerged.stdout.trim() === '') {
@@ -1680,6 +1685,7 @@ async function gitConflict(root, payload) {
 /** 写回解决后的内容，并把文件标记为已解决。 */
 async function gitResolve(root, payload) {
   const rel = safeRelativePath(payload?.path)
+  assertWorkspacePath(root, rel)
   if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
   if (typeof payload?.text !== 'string') {
     throw new RouteError(400, 'invalid-arguments', 'resolved text is required')
@@ -1731,6 +1737,7 @@ async function gitConflictMarkerPaths(root, paths) {
   for (const rel of paths.slice(0, MAX_GIT_FILES)) {
     if (rel === '' || rel.includes('\0')) continue
     const absolute = join(root, rel)
+    if (!insideRoot(root, absolute)) continue
     try {
       if (statSync(absolute).size > 2 * 1024 * 1024) continue
       const text = readFileSync(absolute, 'utf8')
@@ -1906,12 +1913,15 @@ export function grepFallback(payload) {
     ? new Set(payload.extensions.map((ext) => String(ext).replace(/^\./u, '').toLowerCase()))
     : null
   const relScope = safeRelativePath(payload?.path)
+  assertWorkspacePath(root, relScope)
   const start = relScope === '' ? root : `${root}/${relScope}`
   const matches = []
   const seen = new Set()
   let files = 0
   let truncated = false
   const scanFile = (absolute) => {
+    // 目录里的符号链接可能指向工作区外，逐个真实路径再确认一次。
+    if (!insideRoot(root, absolute)) return
     let text
     try {
       if (statSync(absolute).size > GREP_FALLBACK_MAX_BYTES) return
@@ -2941,6 +2951,7 @@ export async function symbolsWorkspace(payload) {
   }
   const packageName = symbolPackageOf(rel)
   if (rel === '' || packageName === '') return { ok: false, reason: 'unsupported' }
+  assertWorkspacePath(root, rel)
   const module = await symbolsModule(packageName)
   if (module === null) return { ok: false, reason: 'unavailable' }
   const absolute = join(root, platform.toNative(rel))
@@ -2992,6 +3003,12 @@ export async function kindsWorkspace(payload) {
       continue
     }
     if (rel === '') continue
+    try {
+      assertWorkspacePath(root, rel)
+    } catch (error) {
+      void error
+      continue
+    }
     wanted.push(rel)
   }
   const unique = [...new Set(wanted)].slice(0, MAX_KIND_PATHS)
@@ -3034,11 +3051,51 @@ export function doctorReport(ctx) {
 }
 
 /**
+ * 一条路径的真实落点：跟随符号链接与 Windows 目录联接（junction）。
+ *
+ * 目标还不存在时，从最近的已存在祖先解析，再把剩下的段接回去——这样
+ * 「要新建、但还没落盘」的路径也能得到真实父目录，不会因为 ENOENT 退回
+ * 未解析的字符串（那样符号链接就能从中间段穿出去）。
+ */
+export function realPathOf(value) {
+  if (typeof value !== 'string' || value.trim() === '') return ''
+  const native = platform.toNative(value.trim())
+  const missing = []
+  let current = native
+  for (let guard = 0; guard < 64; guard += 1) {
+    try {
+      const resolved = realpathSync.native(current)
+      const joined = missing.length === 0 ? resolved : join(resolved, ...missing.slice().reverse())
+      return stripVerbatim(platform.toPosix(joined))
+    } catch {
+      const parent = dirname(current)
+      if (parent === current) break
+      missing.push(basename(current))
+      current = parent
+    }
+  }
+  return stripVerbatim(platform.toPosix(native))
+}
+
+/**
+ * Windows 的 `realpathSync.native` 可能带回 `\\?\` 前缀；去掉它，
+ * 两边的拼写才一致（`\\?\UNC\srv\share` → `//srv/share`）。
+ */
+function stripVerbatim(value) {
+  if (typeof value !== 'string') return ''
+  if (value.startsWith('//?/UNC/')) return `//${value.slice(8)}`
+  if (value.startsWith('//?/')) return value.slice(4)
+  return value
+}
+
+/**
  * Whether two spellings name the same workspace root.
  *
  * The browser speaks POSIX; Windows paths are case-insensitive and may arrive
  * with a trailing separator (or a different case), so both sides are normalized
- * before comparing.
+ * before comparing. Both are then resolved through `realPathOf`, because a
+ * workspace reached through a symlink or a Windows junction is the same
+ * workspace as its real directory.
  */
 export function sameWorkspaceRoot(left, right) {
   const normalize = (value) => {
@@ -3046,17 +3103,24 @@ export function sameWorkspaceRoot(left, right) {
     const converted = platform.toPosix(value.trim())
     return converted === '' ? '' : posix.normalize(converted).replace(/\/+$/, '')
   }
-  const a = normalize(left)
-  const b = normalize(right)
+  const canonical = (value) => {
+    const normalized = normalize(value)
+    if (normalized === '') return ''
+    return realPathOf(normalized) || normalized
+  }
+  const a = canonical(left)
+  const b = canonical(right)
   if (a === '' || b === '') return false
   return platform.name === 'windows' ? a.toLowerCase() === b.toLowerCase() : a === b
 }
 
 /**
- * Whether `target` sits inside `root` (both absolute, same spelling world).
+ * Whether `target` sits inside `root`, after resolving both through
+ * `realPathOf` — a symlink (or Windows junction) inside the workspace that
+ * points outside is outside, however its text reads.
  *
- * Used for the two places a request names an absolute path instead of a
- * workspace-relative one: the LSP `filePath` and the screenshot `copyOf`.
+ * Used for every place a request names a path: the workspace-relative paths of
+ * the file routes, the LSP `filePath`, and the screenshot `copyOf`.
  */
 export function insideRoot(root, target) {
   if (typeof root !== 'string' || typeof target !== 'string') return false
@@ -3066,10 +3130,26 @@ export function insideRoot(root, target) {
     return converted === '' ? '' : posix.normalize(converted).replace(/\/+$/, '')
   }
   const compare = (value) => (platform.name === 'windows' ? value.toLowerCase() : value)
-  const left = compare(strip(root))
-  const right = compare(strip(target))
+  const left = compare(realPathOf(strip(root)) || strip(root))
+  const right = compare(realPathOf(strip(target)) || strip(target))
   if (left === '' || right === '') return false
   return right === left || right.startsWith(`${left}/`)
+}
+
+/**
+ * Refuse one workspace-relative path whose real target leaves the workspace.
+ *
+ * `safeRelativePath` only rejects `..` and absolute spellings; a symlink (or a
+ * Windows junction) named inside the workspace can still point anywhere, so the
+ * joined path is resolved before it is read, written, or handed to git.
+ */
+export function assertWorkspacePath(root, rel) {
+  if (typeof root !== 'string' || root.trim() === '') return
+  if (typeof rel !== 'string' || rel === '') return
+  const absolute = `${root.replace(/[\\/]+$/, '')}/${rel}`
+  if (!insideRoot(root, absolute)) {
+    throw new RouteError(403, 'path-outside-workspace', 'path resolves outside the workspace')
+  }
 }
 
 /**

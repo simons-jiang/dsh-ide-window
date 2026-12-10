@@ -411,7 +411,7 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 ./check-dsh-untouched.sh --rebase  # 官方升级后重设基线
 ```
 
-### 宿主路由的访问控制（0.5.13 起）
+### 宿主路由的访问控制（0.5.13 起，0.5.21 起按真实路径判定）
 
 `/dsh-ide/*` 这一组路由只服务**通过 DSH 认证的浏览器会话**，验证不了就拒绝，而不是放行：
 
@@ -419,9 +419,9 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 |---|---|---|
 | 鉴权 | 取不到 DSH 的 `connection` 服务、或该连接拒绝这个 Peer → 一律拒绝（不再像旧版那样在服务缺失时放行） | `unauthenticated`（401/403） |
 | 会话 | 每条请求必须带 `sessionId`，且该会话是**活的** | `unknown-session`（403） |
-| 工作区 | 宿主用 `ctx.sandboxPolicy` 解析该会话的工作区根（会话 `cwd`）与沙箱模式；请求里的 `workspaceRoot` 必须与它一致 | `workspace-mismatch`（403） |
+| 工作区 | 宿主用 `ctx.sandboxPolicy` 解析该会话的沙箱根、`cwd` 与 workspace 记录，三者去重后作为合法根；请求里的 `workspaceRoot` 必须与其中之一一致（两边都先 `realpath`，经符号链接 / Windows 目录联接进来也算同一个） | `workspace-mismatch`（403） |
 | 权限 | 只读会话不能安装语言服务（`/dsh-ide/lsp-update`） | `read-only-session`（403） |
-| 路径 | LSP 的 `filePath` 先折叠 `..` 再确认落在工作区内；截图的 `copyOf` 只接受本插件写进系统临时目录的文件 | `path-outside-workspace`（403） |
+| 路径 | 每条文件路径先折叠 `..`、再用 `realpath` 解析真实落点（跟随符号链接与 Windows 目录联接；目标还不存在时按最近的已存在祖先解析）后确认落在工作区内；LSP 的 `filePath`、截图的 `copyOf` 同理 | `path-outside-workspace`（403） |
 
 工作区之外的读写只有一处：`/dsh-ide/jar` 读 Maven 本地仓库里的 `*-sources.jar`（依赖源码，不是工作区数据）。扫描根来自插件设置（留空则按 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository` 检测），只读取其中的 `-sources.jar`，不落盘、不反编译、不写回。
 
