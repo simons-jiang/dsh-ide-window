@@ -1549,13 +1549,15 @@ html.iw-select-code .iw-code .iw-vision {
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 72%, #fff 20%);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 46%, var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14)));
   border-radius: 50%;
-  background: var(--dsw-alias-brand-primary, #5b9dff);
+  background:
+    radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 18%, transparent), transparent 70%),
+    var(--dsw-alias-bg-layer-2, #2c2c2e);
   box-shadow:
-    0 5px 12px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 30%, transparent),
-    0 0 14px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 30%, transparent);
-  color: #fff;
+    0 4px 12px rgba(0, 0, 0, 0.28),
+    0 0 14px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 22%, transparent);
+  color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 72%, var(--dsw-alias-label-primary, #e6e8ec));
   font: inherit;
   font-size: 19px;
   font-weight: 500;
@@ -1580,12 +1582,12 @@ html.iw-select-code .iw-code .iw-vision {
   filter: brightness(1.06);
 }
 .iw-float-dock-tile.empty {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 13%, var(--dsw-alias-bg-overlay, rgba(30, 32, 36, 0.98)));
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 34%, var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14)));
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 8%, var(--dsw-alias-bg-layer-2, #2c2c2e));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 22%, var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14)));
   box-shadow:
-    0 4px 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 10%, transparent),
-    0 0 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 12%, transparent);
-  color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 62%, var(--dsw-alias-label-secondary, #98a0ad));
+    0 4px 10px rgba(0, 0, 0, 0.22),
+    0 0 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 10%, transparent);
+  color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 48%, var(--dsw-alias-label-secondary, #98a0ad));
   font-size: 17px;
   cursor: default;
 }
@@ -1620,9 +1622,9 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-float-radial.open .iw-float-dock-key { opacity: .9; }
 .iw-float-ball-btn { position: relative; z-index: 71; transition: background .2s ease, color .2s ease, border-color .2s ease; }
 .iw-float-ball-btn.open {
-  background: #f4f4f5;
-  border-color: transparent;
-  color: #52565e;
+  background: var(--dsw-alias-bg-layer-3, #404040);
+  border-color: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14));
+  color: var(--dsw-alias-label-primary, #e6e8ec);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
 }
 .iw-float-ball-x { font-size: 25px; line-height: 1; font-weight: 400; }
@@ -4972,7 +4974,6 @@ ${IDE_FONT_CSS}
 .iw-gw-log-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .iw-gw-row {
   height: max(24px, calc(var(--iw-gw-line-height) + 4px));
-  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, #2c3038) 45%, transparent);
   color: var(--dsw-alias-label-primary, #e6e8ec);
   font-size: var(--iw-gw-font-size);
   cursor: default;

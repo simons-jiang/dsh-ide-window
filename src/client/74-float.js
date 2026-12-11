@@ -4047,7 +4047,8 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     key: 'card',
     ref: cardRef,
     className: extra === undefined ? 'iw-float' : `iw-float ${extra}`,
-    'data-dsh-theme': detached || state.theme === '' ? undefined : state.theme,
+    // 选中的工作区主题对悬浮卡同样生效；detached 只表示卡片挂在面板外，不是换回 DSH 调色板的理由。
+    'data-dsh-theme': state.theme === '' ? undefined : state.theme,
     style: {
       // A box without coordinates is pinned to the bottom-right corner.
       left: box === undefined ? `${point.left}px` : 'auto',
