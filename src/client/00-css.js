@@ -3219,6 +3219,8 @@ html.iw-select-code .iw-code .iw-vision {
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
 }
+/* A diff opened from a dialog must paint above that dialog's backdrop. */
+.iw-overlay-top { z-index: 95; }
 .iw-overlay .iw-pop {
   position: static;
   width: min(940px, 92vw);

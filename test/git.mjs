@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gitCommand, parseBranchStatus, parseConflictMarkers, parseGitBranches, parseGitHistory, routeChangesWorkspace } from '../index.js'
+import { diffWorkspace, gitCommand, parseBranchStatus, parseConflictMarkers, parseGitBranches, parseGitHistory, routeChangesWorkspace } from '../index.js'
 
 let failures = 0
 const ok = (name) => console.log(`  ✓ ${name}`)
@@ -350,6 +350,17 @@ try {
       workspaceRoot: markerRepo, action: 'commit', message: 'x', paths: ['f.txt'],
     }))
     equal(commitMarked?.code, 'git-conflict-markers', 'commit refuses conflict markers during a merge')
+
+    // 已提交的改动没有工作区 diff；卡片打开文件时要回退到最近一次触碰该文件的提交。
+    writeFileSync(join(markerRepo, 'history.txt'), 'one\ntwo\n')
+    run(['add', 'history.txt'])
+    run(['commit', '-qm', 'history baseline'])
+    writeFileSync(join(markerRepo, 'history.txt'), 'one\ntwo changed\nthree\n')
+    run(['commit', '-qam', 'history edit'])
+    const cleanDiff = await diffWorkspace({ workspaceRoot: markerRepo, path: 'history.txt' })
+    equal(cleanDiff.hunks.length, 0, 'a clean file has no working-tree hunks')
+    const historyDiff = await diffWorkspace({ workspaceRoot: markerRepo, path: 'history.txt', historyFallback: true })
+    equal(historyDiff.hunks[0]?.start, 2, 'historyFallback finds the last committed change line')
   } finally {
     rmSync(markerBase, { recursive: true, force: true })
   }

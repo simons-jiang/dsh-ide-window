@@ -108,13 +108,17 @@ function ideDiffUrl() {
  *
  * @returns `{ ok: true, untracked, hunks }` or `{ ok: false, error }`.
  */
-async function ideDiffQuery(root, path, signal) {
+async function ideDiffQuery(root, path, signal, options = {}) {
   let response
   try {
     response = await fetch(ideDiffUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
+      body: JSON.stringify(ideSessionBody({
+        workspaceRoot: root,
+        path,
+        ...(options.historyFallback === true ? { historyFallback: true } : {}),
+      })),
       signal,
     })
   } catch (error) {

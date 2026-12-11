@@ -4958,6 +4958,8 @@ html.iw-select-code .iw-code .iw-vision {
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
 }
+/* A diff opened from a dialog must paint above that dialog's backdrop. */
+.iw-overlay-top { z-index: 95; }
 .iw-overlay .iw-pop {
   position: static;
   width: min(940px, 92vw);
@@ -11696,6 +11698,37 @@ function IdePatchDiff({ popup, tr }) {
   // aligned line numbers already say where the change is.
   const rows = idePatchRows(popup.text).filter((row) => row.kind !== 'hunk')
   const lang = ideLangOf(popup.path)
+  const gridRef = useRef(null)
+  // Open on the first changed row instead of the top of the file. The whole
+  // diff is one vertical scroller, so both panes and their gutters stay locked.
+  // Query the rendered rows rather than the `rows` array: the overlay may grow
+  // after its first paint, and the first rendered change is the source of truth.
+  useEffect(() => {
+    const grid = gridRef.current
+    if (grid === null) return undefined
+    let frame = 0
+    let timer = 0
+    const apply = () => {
+      const target = grid.querySelector('.iw-diff-code-row.add, .iw-diff-code-row.del, .iw-diff-code-row.mod')
+      if (target === null) return
+      const top = target.getBoundingClientRect().top - grid.getBoundingClientRect().top + grid.scrollTop
+      grid.scrollTop = Math.max(0, top - Math.round(grid.clientHeight / 3))
+    }
+    const schedule = () => {
+      globalThis.cancelAnimationFrame(frame)
+      globalThis.clearTimeout(timer)
+      frame = globalThis.requestAnimationFrame(apply)
+      timer = globalThis.setTimeout(apply, 180)
+    }
+    const observer = typeof MutationObserver === 'function' ? new MutationObserver(schedule) : null
+    observer?.observe(grid, { childList: true, subtree: true })
+    schedule()
+    return () => {
+      globalThis.cancelAnimationFrame(frame)
+      globalThis.clearTimeout(timer)
+      observer?.disconnect()
+    }
+  }, [popup.path, popup.text])
   if (rows.length === 0) return h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
   const pane = (side) => {
     const gutter = []
@@ -11711,6 +11744,7 @@ function IdePatchDiff({ popup, tr }) {
       code.push(h('div', {
         key: index,
         className: `iw-diff-code-row${tone === '' ? '' : ` ${tone}`}`,
+        'data-iw-diff-row': index,
       }, cell === null || cell === undefined || cell.text === ''
         ? ' '
         : ideConflictRuns(ideTokenize(cell.text, lang))))
@@ -11720,7 +11754,7 @@ function IdePatchDiff({ popup, tr }) {
       h('div', { key: 'code', className: 'iw-diff-code-scroll' }, code),
     ])
   }
-  return h('div', { key: 'body', className: 'iw-diff-grid' },
+  return h('div', { key: 'body', className: 'iw-diff-grid', ref: gridRef },
     h('div', { key: 'panes', className: 'iw-diff-panes' }, [pane('old'), pane('new')]))
 }
 
@@ -11759,7 +11793,7 @@ function IdeTreePopup({ store, state, tr }) {
   if (popup.kind === 'diff') {
     return h('div', {
       key: 'backdrop',
-      className: 'iw-overlay',
+      className: 'iw-overlay iw-overlay-top',
       onPointerDown: close,
       onContextMenu: (event) => {
         event.preventDefault()
@@ -12854,9 +12888,13 @@ function IdeCodeView({ tab, tr, store, navigate }) {
 
   // ---- symbol navigation --------------------------------------------------
   const [popup, setPopup] = useState(undefined)
-  // Markdown files open rendered; the source stays one click away.
+  // Markdown files open rendered; the source stays one click away. A jump to a
+  // changed line has no rendered anchor, so it opens the source view once.
   const [mdSource, setMdSource] = useState(false)
-  useEffect(() => { setMdSource(false) }, [tab.path])
+  useEffect(() => {
+    setMdSource(false)
+    if (typeof tab.reveal === 'number' && tab.reveal > 0) setMdSource(true)
+  }, [tab.path, tab.reveal])
 
   const pick = useCallback((path, line) => {
     setPopup(undefined)
@@ -13618,7 +13656,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost, mdSource])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.
@@ -15756,6 +15794,9 @@ function IdeGitDialogCard({ title, subtitle, tr, onClose, busy, children, footer
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || busy === true) return
+      // A diff opened from this dialog owns Escape; keep the dialog and its
+      // unsaved message underneath until that overlay closes.
+      if (typeof document !== 'undefined' && document.querySelector('.iw-overlay-top') !== null) return
       event.preventDefault()
       event.stopPropagation()
       onClose()
@@ -15922,7 +15963,15 @@ function IdeGitCommitDialog({ store, state, tr, onClose }) {
     h('div', { key: 'files', className: 'iw-git-filelist' }, files.map((file) => h('label', {
       key: file.path,
       className: 'iw-git-filerow',
-      title: file.path,
+      title: `${file.path} · ${tr('treeDiff')}`,
+      // The checkbox toggles selection; clicking anywhere else opens the diff.
+      // Keep the dialog mounted behind the overlay so the message/selection
+      // survive while the user inspects the patch.
+      onClick: (event) => {
+        if (event.target?.tagName === 'INPUT') return
+        event.preventDefault()
+        if (root !== '') ideShowPatch(store, tr, root, file.path, 'HEAD', '')
+      },
     }, [
       h('input', {
         key: 'c',
@@ -22416,13 +22465,17 @@ function ideDiffUrl() {
  *
  * @returns `{ ok: true, untracked, hunks }` or `{ ok: false, error }`.
  */
-async function ideDiffQuery(root, path, signal) {
+async function ideDiffQuery(root, path, signal, options = {}) {
   let response
   try {
     response = await fetch(ideDiffUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(ideSessionBody({ workspaceRoot: root, path })),
+      body: JSON.stringify(ideSessionBody({
+        workspaceRoot: root,
+        path,
+        ...(options.historyFallback === true ? { historyFallback: true } : {}),
+      })),
       signal,
     })
   } catch (error) {
@@ -30840,7 +30893,12 @@ function apply(ctx) {
     // 「已编辑」卡片只带路径；打开后要求 git 给出这块改动从哪一行开始，
     // 落到被编辑的代码上，而不是永远停在文件开头（用户实测）。
     const revealFirstChange = async (path) => {
-      const answer = await ideDiffQuery(store.getState().rootPath, path).catch(() => undefined)
+      const answer = await ideDiffQuery(
+        store.getState().rootPath,
+        path,
+        undefined,
+        { historyFallback: true },
+      ).catch(() => undefined)
       if (answer === undefined || answer.ok !== true) return
       const line = ideFirstChangedLine(answer.hunks)
       if (line <= 0) return

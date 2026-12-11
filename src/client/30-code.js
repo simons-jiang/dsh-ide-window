@@ -1047,9 +1047,13 @@ function IdeCodeView({ tab, tr, store, navigate }) {
 
   // ---- symbol navigation --------------------------------------------------
   const [popup, setPopup] = useState(undefined)
-  // Markdown files open rendered; the source stays one click away.
+  // Markdown files open rendered; the source stays one click away. A jump to a
+  // changed line has no rendered anchor, so it opens the source view once.
   const [mdSource, setMdSource] = useState(false)
-  useEffect(() => { setMdSource(false) }, [tab.path])
+  useEffect(() => {
+    setMdSource(false)
+    if (typeof tab.reveal === 'number' && tab.reveal > 0) setMdSource(true)
+  }, [tab.path, tab.reveal])
 
   const pick = useCallback((path, line) => {
     setPopup(undefined)
@@ -1811,7 +1815,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return
     }
     element.scrollTop = store.getState().scroll[tab.path] ?? 0
-  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost])
+  }, [tab.path, reveal, tab.revealApplied, tab.status, store, scrollHost, mdSource])
 
   // Persist the offset while reading, throttled so a scroll does not re-render
   // the whole panel on every frame.

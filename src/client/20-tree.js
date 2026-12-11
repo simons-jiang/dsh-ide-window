@@ -737,6 +737,37 @@ function IdePatchDiff({ popup, tr }) {
   // aligned line numbers already say where the change is.
   const rows = idePatchRows(popup.text).filter((row) => row.kind !== 'hunk')
   const lang = ideLangOf(popup.path)
+  const gridRef = useRef(null)
+  // Open on the first changed row instead of the top of the file. The whole
+  // diff is one vertical scroller, so both panes and their gutters stay locked.
+  // Query the rendered rows rather than the `rows` array: the overlay may grow
+  // after its first paint, and the first rendered change is the source of truth.
+  useEffect(() => {
+    const grid = gridRef.current
+    if (grid === null) return undefined
+    let frame = 0
+    let timer = 0
+    const apply = () => {
+      const target = grid.querySelector('.iw-diff-code-row.add, .iw-diff-code-row.del, .iw-diff-code-row.mod')
+      if (target === null) return
+      const top = target.getBoundingClientRect().top - grid.getBoundingClientRect().top + grid.scrollTop
+      grid.scrollTop = Math.max(0, top - Math.round(grid.clientHeight / 3))
+    }
+    const schedule = () => {
+      globalThis.cancelAnimationFrame(frame)
+      globalThis.clearTimeout(timer)
+      frame = globalThis.requestAnimationFrame(apply)
+      timer = globalThis.setTimeout(apply, 180)
+    }
+    const observer = typeof MutationObserver === 'function' ? new MutationObserver(schedule) : null
+    observer?.observe(grid, { childList: true, subtree: true })
+    schedule()
+    return () => {
+      globalThis.cancelAnimationFrame(frame)
+      globalThis.clearTimeout(timer)
+      observer?.disconnect()
+    }
+  }, [popup.path, popup.text])
   if (rows.length === 0) return h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
   const pane = (side) => {
     const gutter = []
@@ -752,6 +783,7 @@ function IdePatchDiff({ popup, tr }) {
       code.push(h('div', {
         key: index,
         className: `iw-diff-code-row${tone === '' ? '' : ` ${tone}`}`,
+        'data-iw-diff-row': index,
       }, cell === null || cell === undefined || cell.text === ''
         ? ' '
         : ideConflictRuns(ideTokenize(cell.text, lang))))
@@ -761,7 +793,7 @@ function IdePatchDiff({ popup, tr }) {
       h('div', { key: 'code', className: 'iw-diff-code-scroll' }, code),
     ])
   }
-  return h('div', { key: 'body', className: 'iw-diff-grid' },
+  return h('div', { key: 'body', className: 'iw-diff-grid', ref: gridRef },
     h('div', { key: 'panes', className: 'iw-diff-panes' }, [pane('old'), pane('new')]))
 }
 
@@ -800,7 +832,7 @@ function IdeTreePopup({ store, state, tr }) {
   if (popup.kind === 'diff') {
     return h('div', {
       key: 'backdrop',
-      className: 'iw-overlay',
+      className: 'iw-overlay iw-overlay-top',
       onPointerDown: close,
       onContextMenu: (event) => {
         event.preventDefault()

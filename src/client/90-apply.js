@@ -980,7 +980,12 @@ function apply(ctx) {
     // 「已编辑」卡片只带路径；打开后要求 git 给出这块改动从哪一行开始，
     // 落到被编辑的代码上，而不是永远停在文件开头（用户实测）。
     const revealFirstChange = async (path) => {
-      const answer = await ideDiffQuery(store.getState().rootPath, path).catch(() => undefined)
+      const answer = await ideDiffQuery(
+        store.getState().rootPath,
+        path,
+        undefined,
+        { historyFallback: true },
+      ).catch(() => undefined)
       if (answer === undefined || answer.ok !== true) return
       const line = ideFirstChangedLine(answer.hunks)
       if (line <= 0) return

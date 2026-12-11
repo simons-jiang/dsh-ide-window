@@ -731,6 +731,9 @@ function IdeGitDialogCard({ title, subtitle, tr, onClose, busy, children, footer
   useEffect(() => {
     const onKey = (event) => {
       if (event.key !== 'Escape' || busy === true) return
+      // A diff opened from this dialog owns Escape; keep the dialog and its
+      // unsaved message underneath until that overlay closes.
+      if (typeof document !== 'undefined' && document.querySelector('.iw-overlay-top') !== null) return
       event.preventDefault()
       event.stopPropagation()
       onClose()
@@ -897,7 +900,15 @@ function IdeGitCommitDialog({ store, state, tr, onClose }) {
     h('div', { key: 'files', className: 'iw-git-filelist' }, files.map((file) => h('label', {
       key: file.path,
       className: 'iw-git-filerow',
-      title: file.path,
+      title: `${file.path} · ${tr('treeDiff')}`,
+      // The checkbox toggles selection; clicking anywhere else opens the diff.
+      // Keep the dialog mounted behind the overlay so the message/selection
+      // survive while the user inspects the patch.
+      onClick: (event) => {
+        if (event.target?.tagName === 'INPUT') return
+        event.preventDefault()
+        if (root !== '') ideShowPatch(store, tr, root, file.path, 'HEAD', '')
+      },
     }, [
       h('input', {
         key: 'c',

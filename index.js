@@ -795,16 +795,10 @@ export async function statusWorkspace(payload) {
   return { files: files.slice(0, 200), total: files.length }
 }
 
-async function diffWorkspace(payload) {
-  const root = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
-  const rel = safeRelativePath(payload?.path)
-  if (root === '' || rel === '') throw new RouteError(400, 'invalid-arguments', 'workspaceRoot and path are required')
-  const tracked = await runCommand('git', ['ls-files', '--error-unmatch', '--', rel], root)
-  if (tracked.code !== 0) return { untracked: true, hunks: [] }
-  const diff = await runCommand('git', ['diff', 'HEAD', '-U0', '--no-color', '--no-ext-diff', '--', rel], root)
-  if (diff.code !== 0) return { untracked: false, hunks: [], failed: true }
+/** Parse the hunk ranges of a unified diff; the VCS gutter and reveal share it. */
+function parseUnifiedHunks(text) {
   const hunks = []
-  for (const line of diff.stdout.split('\n')) {
+  for (const line of String(text ?? '').split('\n')) {
     const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line)
     if (match === null) continue
     const oldCount = match[2] === undefined ? 1 : Number(match[2])
@@ -818,6 +812,32 @@ async function diffWorkspace(payload) {
       hunks.push({ start: newStart, end: newStart + newCount - 1, kind: oldCount === 0 ? 'added' : 'modified' })
     }
     if (hunks.length >= MAX_DIFF_HUNKS) break
+  }
+  return hunks
+}
+
+export async function diffWorkspace(payload) {
+  const root = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
+  const rel = safeRelativePath(payload?.path)
+  if (root === '' || rel === '') throw new RouteError(400, 'invalid-arguments', 'workspaceRoot and path are required')
+  const tracked = await runCommand('git', ['ls-files', '--error-unmatch', '--', rel], root)
+  if (tracked.code !== 0) return { untracked: true, hunks: [] }
+  const diff = await runCommand('git', ['diff', 'HEAD', '-U0', '--no-color', '--no-ext-diff', '--', rel], root)
+  if (diff.code !== 0) return { untracked: false, hunks: [], failed: true }
+  const hunks = parseUnifiedHunks(diff.stdout)
+  // A turn's review outlives the working-tree change: once the user commits,
+  // the card still links to the file but `git diff HEAD` is empty. Ask the last
+  // commit that touched this path only for this explicit fallback, so the VCS
+  // gutter never paints a clean file with stale hunks.
+  if (hunks.length === 0 && payload?.historyFallback === true) {
+    const last = await runCommand('git', ['log', '-1', '--format=%H', '--', rel], root)
+    const sha = last.code === 0 ? last.stdout.trim().split('\n')[0] : ''
+    if (sha !== '') {
+      const shown = await runCommand('git', [
+        'show', '--format=', '--unified=0', '--no-color', '--no-ext-diff', sha, '--', rel,
+      ], root)
+      if (shown.code === 0) hunks.push(...parseUnifiedHunks(shown.stdout))
+    }
   }
   return { untracked: false, hunks }
 }
