@@ -148,6 +148,7 @@ function IdeGitWindow({ store, state, tr }) {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [collapsed, setCollapsed] = useState({ local: false, remote: true })
+  const [contextMenu, setContextMenu] = useState(null)
 
   useEffect(() => {
     if (root === '') return undefined
@@ -170,6 +171,24 @@ function IdeGitWindow({ store, state, tr }) {
     })
     return () => { cancelled = true }
   }, [root, branch, rev, tr])
+
+  useEffect(() => {
+    if (contextMenu === null) return undefined
+    const onPointer = (event) => {
+      // A press outside the menu dismisses it; the menu's own press is ignored.
+      if (event.target?.closest?.('.iw-gw-menu') !== null) return
+      setContextMenu(null)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setContextMenu(null)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [contextMenu])
 
   useEffect(() => {
     if (selected === null || selected.kind !== 'commit' || root === '') {
@@ -205,6 +224,65 @@ function IdeGitWindow({ store, state, tr }) {
     ? (git.files ?? []).map((file) => ({ path: file.path, status: file.status?.[0] ?? 'M' }))
     : (detail?.files ?? [])
   const dialog = (kind) => { if (git.repo === true) store.setGitDialog({ kind }) }
+
+  // The header no longer carries Git write actions; they live in the window's
+  // context menu so the title, filter and close button keep the full width.
+  const menuItems = [
+    {
+      key: 'update',
+      icon: IdePullIcon,
+      label: tr('gitWindowUpdate'),
+      disabled: git.repo !== true || git.upstream === '' || git.detached === true,
+      run: () => dialog('update'),
+    },
+    {
+      key: 'commit',
+      icon: IdeCommitIcon,
+      label: tr('gitWindowCommit'),
+      disabled: git.repo !== true || git.dirty === 0,
+      run: () => dialog('commit'),
+    },
+    {
+      key: 'push',
+      icon: IdePushIcon,
+      label: tr('gitWindowPush'),
+      disabled: git.repo !== true || git.detached === true || (git.upstream !== '' && git.ahead === 0),
+      run: () => dialog('push'),
+    },
+    {
+      key: 'merge',
+      icon: IdeMergeIcon,
+      label: tr('gitWindowMerge'),
+      disabled: git.repo !== true || git.detached === true,
+      run: () => dialog('merge'),
+    },
+  ]
+  if (git.conflictCount > 0) {
+    menuItems.push({
+      key: 'conflicts',
+      icon: IdeNoticeIcon,
+      label: tr('gitConflictFiles', { count: git.conflictCount }),
+      disabled: false,
+      danger: true,
+      run: () => dialog('conflicts'),
+    })
+  } else if (git.merging === true || git.rebasing === true) {
+    menuItems.push({
+      key: 'finish',
+      icon: IdeCheckIcon,
+      label: tr('gitFinishMerge'),
+      disabled: false,
+      run: () => dialog('conflicts'),
+    })
+  }
+
+  const openContextMenu = (event) => {
+    // Let the filter input keep the browser's text menu.
+    if (event.target?.closest?.('input, textarea') !== null) return
+    event.preventDefault()
+    event.stopPropagation()
+    setContextMenu({ x: event.clientX, y: event.clientY })
+  }
 
   const loadMore = async () => {
     if (loading) return
@@ -260,10 +338,40 @@ function IdeGitWindow({ store, state, tr }) {
     typeof file.deletions === 'number' && file.deletions > 0 ? h('span', { key: 'd', className: 'iw-gw-del' }, `-${file.deletions}`) : null,
   ])
 
-  return h('div', {
+  const menuPlacement = useMenuPlacement(contextMenu?.x ?? 0, contextMenu?.y ?? 0, 190)
+  const menu = contextMenu === null ? null : h('div', {
+    key: 'menu',
+    ref: menuPlacement.ref,
+    className: 'iw-menu iw-gw-menu',
+    role: 'menu',
+    'aria-label': tr('gitWindowActions'),
+    style: menuPlacement.style,
+    onPointerDown: (event) => event.stopPropagation(),
+    onContextMenu: (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+    },
+  }, menuItems.map((item) => h('button', {
+    key: item.key,
+    type: 'button',
+    role: 'menuitem',
+    className: `iw-menu-item${item.danger === true ? ' danger' : ''}`,
+    disabled: item.disabled,
+    onClick: () => {
+      setContextMenu(null)
+      item.run()
+    },
+  }, [
+    h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),
+    h('span', { key: 'lb', className: 'iw-menu-label' }, item.label),
+  ])))
+
+  const windowNode = h('div', {
+    key: 'window',
     className: 'iw-gw',
     style: { height: `${state.gitWindowHeight}px` },
     'aria-label': tr('gitWindowTitle'),
+    onContextMenu: openContextMenu,
   }, [
     h('div', { key: 'resize', className: 'iw-gw-resizer', onMouseDown: beginResize, title: tr('gitWindowResize') }),
     h('div', { key: 'head', className: 'iw-gw-head' }, [
@@ -280,17 +388,6 @@ function IdeGitWindow({ store, state, tr }) {
             onClick: () => store.setGitWindowBranch(''),
           }, `${branch} ×`)
           : null,
-      ]),
-      h('div', { key: 'actions', className: 'iw-gw-actions' }, [
-        h('button', { key: 'update', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.upstream === '' || git.detached === true, onClick: () => dialog('update') }, tr('gitWindowUpdate')),
-        h('button', { key: 'commit', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.dirty === 0, onClick: () => dialog('commit') }, tr('gitWindowCommit')),
-        h('button', { key: 'push', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.detached === true || (git.upstream !== '' && git.ahead === 0), onClick: () => dialog('push') }, tr('gitWindowPush')),
-        h('button', { key: 'merge', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.detached === true, onClick: () => dialog('merge') }, tr('gitWindowMerge')),
-        git.conflictCount > 0
-          ? h('button', { key: 'conflicts', type: 'button', className: 'iw-gw-action danger', onClick: () => dialog('conflicts') }, tr('gitConflictFiles', { count: git.conflictCount }))
-          : (git.merging === true || git.rebasing === true
-            ? h('button', { key: 'finish', type: 'button', className: 'iw-gw-action', onClick: () => dialog('conflicts') }, tr('gitFinishMerge'))
-            : null),
       ]),
       h('div', { key: 'spacer', className: 'iw-gw-spacer' }),
       h('input', {
@@ -422,6 +519,7 @@ function IdeGitWindow({ store, state, tr }) {
       ]),
     ]),
   ])
+  return h(React.Fragment, null, [windowNode, menu])
 }
 
 /** 工具栏和快捷键共用的 Git 窗口开关。 */

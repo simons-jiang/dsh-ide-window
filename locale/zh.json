@@ -858,5 +858,6 @@
   "bottomWindows": "底部窗口列表",
   "bottomWindowsEmpty": "暂无窗口",
   "bottomWindowsClose": "关闭窗口列表",
-  "gitWindowOpenAction": "打开 Git 窗口"
+  "gitWindowOpenAction": "打开 Git 窗口",
+  "gitWindowActions": "Git 操作"
 }

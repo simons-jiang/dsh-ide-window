@@ -858,5 +858,6 @@
   "bottomWindows": "Bottom window list",
   "bottomWindowsEmpty": "No window yet",
   "bottomWindowsClose": "Close window list",
-  "gitWindowOpenAction": "Open Git window"
+  "gitWindowOpenAction": "Open Git window",
+  "gitWindowActions": "Git actions"
 }
