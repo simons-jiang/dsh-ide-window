@@ -73,12 +73,23 @@ const IDE_SHORTCUTS = [
     labelKey: 'shortcutGitWindow',
     aliases: ['git', 'git window', 'history', 'log', 'Git 窗口', '提交历史', '版本'],
     defaults: {
-      // Shift+1 is the first slot of the floating window fan; later bottom
-      // windows reserve Shift+2, Shift+3 and so on.
+      // Shift+1 is the first slot of the floating window fan; Shift+2 is the
+      // terminal in the second slot, and later windows continue the scheme.
       desktop: { code: 'Digit1', modifiers: ['shift'] },
       web: { code: 'Digit1', modifiers: ['shift'] },
     },
     action: 'git-window',
+  },
+  {
+    id: 'dsh-ide-window.terminal',
+    kind: 'key',
+    labelKey: 'shortcutTerminal',
+    aliases: ['terminal', 'shell', 'terminal window', '终端', '命令行'],
+    defaults: {
+      desktop: { code: 'Digit2', modifiers: ['shift'] },
+      web: { code: 'Digit2', modifiers: ['shift'] },
+    },
+    action: 'float-terminal',
   },
   {
     id: 'dsh-ide-window.float-toggle',

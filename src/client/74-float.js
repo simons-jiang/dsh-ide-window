@@ -2634,8 +2634,16 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
   const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
     .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  // 第二颗圆钮是终端，键帽和 Git 钮一样实时跟随设置。
+  const terminalCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.terminal')
+  const terminalBinding = state.shortcutBindings?.['dsh-ide-window.terminal']
+    ?? ideShortcutDefault(terminalCommand, ideRuntimeContext.runtime)
+  const terminalBindingLabel = ideBindingKeys(terminalBinding, ideRuntimeContext.platform)
+    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
-  const [face, setFace] = useState('chat')
+  // 放在 store 里，悬停弧线的终端钮和 Shift+2 才能打开同一面。
+  const face = state.floatFace === 'terminal' ? 'terminal' : 'chat'
+  const setFace = (next) => store.setFloatFace(next)
   // Which workspace the session menu has expanded: `undefined` means 「open the
   // card's own workspace」 (computed when the menu renders), `null` means every
   // group is collapsed.
@@ -3122,6 +3130,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [menu])
 
   const permission = projectedPreset !== '' ? projectedPreset : (preset !== '' ? preset : ideFloatPermissionOf(entries))
+  // 终端会拿到真实 shell，只有完全权限会话才允许打开；快捷键在卡片外，靠
+  // 这个镜像值判断。
+  const canOpenTerminal = permission === 'danger-full-access'
+  useEffect(() => {
+    store.setFloatPermission(permission)
+  }, [permission, store])
 
   /**
    * The three popups hang off their own trigger (the title, the permission chip,
@@ -4074,23 +4088,21 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       type: 'button',
       className: `iw-float-ball-btn${dockHover ? ' open' : ''}`,
       onClick: () => {
-        if (dockHover) {
-          setDockHover(false)
-          return
-        }
+        // 悬停只负责展开弧线；点球始终是打开对话卡片，不把「关闭弧线」
+        // 做成第二个含义，否则悬停后点不到对话。
+        if (dockHover) setDockHover(false)
+        store.setFloatFace('chat')
         store.setFloatCollapsed(false)
       },
-      title: dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
-      'aria-label': dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
       'aria-haspopup': 'menu',
       'aria-expanded': dockHover,
-    }, dockHover
-      ? h('span', { key: 'close', className: 'iw-float-ball-x', 'aria-hidden': 'true' }, '\u00d7')
-      : [
-        // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
-        tr('floatBallLabel'),
-        waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
-      ])
+    }, [
+      // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
+      tr('floatBallLabel'),
+      waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
+    ])
     // 悬停时四颗彩色圆点从球心沿左上弧线弹开。上方那颗接 Git 窗口；
     // 其余三颗是空位，等有第二个底部窗口再用。圆点始终挂载，靠 open 类
     // 和错开的 spring transition 做「弹出 / 收回」，不会突然闪现。
@@ -4142,7 +4154,31 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         gitOpen ? h('span', { key: 'on', className: 'iw-float-dock-on', 'aria-hidden': 'true' }) : null,
         gitBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, gitBindingLabel),
       ]),
-      emptyTile('upper-left', 'upper-left', -32, -32, 1),
+      h('button', {
+        key: 'terminal',
+        type: 'button',
+        tabIndex: dockHover && canOpenTerminal ? 0 : -1,
+        disabled: !canOpenTerminal,
+        className: `iw-float-dock-tile terminal${canOpenTerminal ? '' : ' disabled'}`,
+        style: {
+          '--iw-dock-x': '-32px',
+          '--iw-dock-y': '-32px',
+          '--iw-dock-i': '1',
+        },
+        onClick: () => {
+          if (!canOpenTerminal) return
+          setDockHover(false)
+          store.setFloatClosed(false)
+          store.setFloatFace('terminal')
+          store.setFloatOpen(true)
+          store.setFloatCollapsed(false)
+        },
+        title: canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+        'aria-label': canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+      }, [
+        h(IdeTerminalIcon, { key: 'ic', size: 15 }),
+        terminalBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, terminalBindingLabel),
+      ]),
       emptyTile('left', 'left', -45, 0, 2),
       emptyTile('lower-left', 'lower-left', -32, 30, 3),
     ])
@@ -4190,8 +4226,14 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             key: 'terminal',
             type: 'button',
             className: `iw-float-icon${face === 'terminal' ? ' on' : ''}`,
-            title: face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
-            'aria-label': face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
+            // 已经在终端面时仍可返回对话；从对话切到终端才受权限限制。
+            disabled: !canOpenTerminal && face !== 'terminal',
+            title: !canOpenTerminal && face !== 'terminal'
+              ? tr('floatTerminalNeedsFull')
+              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
+            'aria-label': !canOpenTerminal && face !== 'terminal'
+              ? tr('floatTerminalNeedsFull')
+              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
             'aria-pressed': face === 'terminal' ? 'true' : 'false',
             onClick: () => {
               setMenu('')

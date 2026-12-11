@@ -71,6 +71,7 @@ window.__ModuleLoader__.load({
     "floatQuestionWaiting": "Waiting for your answer in the conversation",
     "floatToggleDisabled": "The assistant card is turned off in settings",
     "shortcutFloatToggle": "Toggle the assistant card",
+    "shortcutTerminal": "Toggle the terminal",
     "title": "Code Workspace",
     "subtitle": "Workspace",
     "files": "Files",
@@ -471,6 +472,7 @@ window.__ModuleLoader__.load({
     "floatSessionEmpty": "No other sessions yet",
     "floatUntitled": "Untitled",
     "floatTerminal": "Terminal",
+    "floatTerminalNeedsFull": "This session needs full access before using the terminal",
     "floatBackToChat": "Back to chat",
     "floatTerminalNoSession": "Pick a session first",
     "floatTerminalConnected": "Connected",
@@ -930,6 +932,7 @@ window.__ModuleLoader__.load({
     "floatQuestionWaiting": "等待你在对话里回答",
     "floatToggleDisabled": "悬浮框已在设置里关闭",
     "shortcutFloatToggle": "显示 / 收起悬浮框",
+    "shortcutTerminal": "打开 / 收起终端",
     "title": "代码工作区",
     "subtitle": "工作区",
     "files": "文件",
@@ -1330,6 +1333,7 @@ window.__ModuleLoader__.load({
     "floatSessionEmpty": "还没有其他会话",
     "floatUntitled": "未命名",
     "floatTerminal": "终端",
+    "floatTerminalNeedsFull": "当前会话需要有完全权限，才可以操作终端",
     "floatBackToChat": "返回对话",
     "floatTerminalNoSession": "先选择一个会话",
     "floatTerminalConnected": "已连接",
@@ -2768,15 +2772,58 @@ html.iw-select-code .iw-code .iw-vision {
   text-align: center;
 }
 .iw-empty .iw-empty-title { color: var(--dsw-alias-label-primary, #e6e8ec); font-size: 15px; font-weight: 600; }
-.iw-banner {
+/* Transient messages: one toast, top-centre, auto-dismissed by the store. */
+.iw-toast-layer {
+  position: absolute;
+  top: 50px;
+  left: 0;
+  right: 0;
+  z-index: 80;
   display: flex;
-  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.iw-toast {
+  --iw-toast-color: var(--dsw-alias-state-business-primary, #61aefe);
+  display: flex;
+  align-items: flex-start;
   gap: 8px;
-  padding: 7px 10px;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 9px 13px;
+  border: 1px solid color-mix(in srgb, var(--iw-toast-color) 38%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--iw-toast-color) 12%, var(--dsw-alias-bg-layer-1, #212429));
+  box-shadow: var(--dsw-elevation-prominent, 0 10px 28px rgba(0, 0, 0, 0.32));
+  color: var(--dsw-alias-label-primary, #e6e8ec);
   font-size: 13px;
-  color: var(--dsw-alias-state-warn-primary, #d8a24a);
-  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary, #d8a24a) 10%, transparent);
-  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  line-height: 1.45;
+  pointer-events: auto;
+  cursor: pointer;
+  animation: iw-toast-in .18s ease-out;
+}
+.iw-toast--success { --iw-toast-color: var(--dsw-alias-state-success-primary, #5fb85f); }
+.iw-toast--warning { --iw-toast-color: var(--dsw-alias-state-warning-primary, #d8a24a); }
+.iw-toast--error { --iw-toast-color: var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-toast-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--iw-toast-color) 22%, transparent);
+  color: var(--iw-toast-color);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.iw-toast-text { min-width: 0; word-break: break-word; }
+@keyframes iw-toast-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .iw-sr {
   position: absolute;
@@ -3331,6 +3378,16 @@ html.iw-select-code .iw-code .iw-vision {
   cursor: default;
 }
 .iw-float-radial.open .iw-float-dock-tile.empty { opacity: .68; }
+.iw-float-radial.open .iw-float-dock-tile:disabled {
+  opacity: .36;
+  cursor: not-allowed;
+  filter: grayscale(.5);
+  box-shadow: none;
+}
+.iw-float-radial.open .iw-float-dock-tile:disabled:hover {
+  transform: translate(var(--iw-dock-x, 0), var(--iw-dock-y, 0)) scale(1);
+  filter: grayscale(.5);
+}
 .iw-float-dock-on {
   position: absolute;
   right: 1px;
@@ -7493,12 +7550,23 @@ const IDE_SHORTCUTS = [
     labelKey: 'shortcutGitWindow',
     aliases: ['git', 'git window', 'history', 'log', 'Git 窗口', '提交历史', '版本'],
     defaults: {
-      // Shift+1 is the first slot of the floating window fan; later bottom
-      // windows reserve Shift+2, Shift+3 and so on.
+      // Shift+1 is the first slot of the floating window fan; Shift+2 is the
+      // terminal in the second slot, and later windows continue the scheme.
       desktop: { code: 'Digit1', modifiers: ['shift'] },
       web: { code: 'Digit1', modifiers: ['shift'] },
     },
     action: 'git-window',
+  },
+  {
+    id: 'dsh-ide-window.terminal',
+    kind: 'key',
+    labelKey: 'shortcutTerminal',
+    aliases: ['terminal', 'shell', 'terminal window', '终端', '命令行'],
+    defaults: {
+      desktop: { code: 'Digit2', modifiers: ['shift'] },
+      web: { code: 'Digit2', modifiers: ['shift'] },
+    },
+    action: 'float-terminal',
   },
   {
     id: 'dsh-ide-window.float-toggle',
@@ -8937,6 +9005,11 @@ function ideCreateStore(refs) {
     floatOpen: prefs.floatDetached === true,
     // 每次打开 DSH 都从「收起来」开始：卡片在，但只占一个小球。
     floatCollapsed: true,
+    // 悬浮卡当前那一面：对话 / 终端。Shift+2 会直接把它带到终端面。
+    floatFace: 'chat',
+    // 当前会话的权限预设（`danger-full-access` 才允许打开终端）；由悬浮卡
+    // 从 DSH 的 permissions 投影同步过来，快捷键在卡片外也能读到。
+    floatPermission: '',
     // Where the user dragged the card (null = the bottom-right corner).
     floatX: null,
     floatY: null,
@@ -9091,6 +9164,10 @@ function ideCreateStore(refs) {
     search: { status: 'idle', query: '', matches: [], truncated: false, error: '' },
     watching: true,
     liveNotice: '',
+    /** Toast tone: info / success / warning / error; drives the message colour. */
+    noticeTone: 'info',
+    /** Monotonic key so a second notice restarts the enter animation. */
+    noticeSeq: 0,
     /** workspace-relative directory path → one directory node. */
     dirs: {},
     /** Expanded directory paths, in expansion order (they are the watched set). */
@@ -9117,6 +9194,8 @@ function ideCreateStore(refs) {
   let searchToken = 0
   /** Pending debounced save of the visible state. */
   let viewTimer
+  /** Auto-dismiss timer for the current toast. */
+  let noticeTimer
 
   const getState = () => state
 
@@ -9135,6 +9214,51 @@ function ideCreateStore(refs) {
         void error
       }
     }
+  }
+
+  /** Message kinds the toast knows; unknown strings fall back to `info`. */
+  function ideNoticeToneOf(message, tone) {
+    if (tone === 'success' || tone === 'warning' || tone === 'error') return tone
+    const text = String(message)
+    if (/(失败|错误|异常|不可用|无法|拒绝|failed|error|unavailable|denied)/i.test(text)) return 'error'
+    if (/(需要|请先|冲突|警告|注意|未找到|尚未|未启用|未选择|disabled|warning|conflict)/i.test(text)) return 'warning'
+    if (/(成功|已完成|已提交|已切换|已推送|已更新|已合并|已复制|已插入|已打开|已保存|success|copied|inserted|opened|done)/i.test(text)) return 'success'
+    return 'info'
+  }
+
+  function clearNoticeTimer() {
+    if (noticeTimer === undefined) return
+    clearTimeout(noticeTimer)
+    noticeTimer = undefined
+  }
+
+  /** Drop the toast now and cancel its timer (used when a view resets). */
+  function clearNotice() {
+    clearNoticeTimer()
+    if (state.liveNotice !== '' || state.noticeTone !== 'info') {
+      patch({ liveNotice: '', noticeTone: 'info' })
+    }
+  }
+
+  /**
+   * Show a transient toast. It is logged because "nothing happened" reports
+   * rely on this buffer; the timer is unref'd so it never holds the Host open.
+   */
+  function showNotice(message, tone) {
+    clearNoticeTimer()
+    if (typeof message !== 'string' || message === '') {
+      clearNotice()
+      return
+    }
+    const nextTone = ideNoticeToneOf(message, tone)
+    ideLogRecord('notice', 'ui', message)
+    patch({ liveNotice: message, noticeTone: nextTone, noticeSeq: (state.noticeSeq ?? 0) + 1 })
+    noticeTimer = setTimeout(() => {
+      noticeTimer = undefined
+      if (disposed) return
+      patch({ liveNotice: '', noticeTone: 'info' })
+    }, 4200)
+    noticeTimer?.unref?.()
   }
 
   /** The Remote carrier, when it has loaded (`$stream` lives here). */
@@ -9230,7 +9354,7 @@ function ideCreateStore(refs) {
         patch({ watching: false })
         return
       }
-      patch({ liveNotice: message })
+      showNotice(message, 'error')
     })
     watchers.set(path, dispose)
   }
@@ -9307,7 +9431,7 @@ function ideCreateStore(refs) {
     }
     const truncated = eof !== true
     if (truncated) {
-      patch({ liveNotice: storeTranslate('fileTooLargeNotice', { lines }) })
+      showNotice(storeTranslate('fileTooLargeNotice', { lines }), 'warning')
     }
     patch({ lastLoadMs: Math.round(ideNow() - startedAt), lastLoadPath: tab.path })
     putTab(tab.path, {
@@ -9349,6 +9473,7 @@ function ideCreateStore(refs) {
    * made every visit start from an empty editor.
    */
   function restart(options = {}) {
+    clearNoticeTimer()
     for (const [path] of watchers) unwatchDir(path)
     tabByAbsolute.clear()
     if (options.keepView === true) {
@@ -9586,6 +9711,20 @@ function ideCreateStore(refs) {
     const next = collapsed === true
     if (state.floatCollapsed === next) return
     patch({ floatCollapsed: next })
+  }
+
+  /** Pick the card's face: the conversation or its terminal. */
+  function setFloatFace(floatFace) {
+    const next = floatFace === 'terminal' ? 'terminal' : 'chat'
+    if (state.floatFace === next) return
+    patch({ floatFace: next })
+  }
+
+  /** Mirror the Session's permission preset for the terminal gate. */
+  function setFloatPermission(floatPermission) {
+    const next = typeof floatPermission === 'string' ? floatPermission : ''
+    if (state.floatPermission === next) return
+    patch({ floatPermission: next })
   }
 
   /**
@@ -9910,7 +10049,7 @@ function ideCreateStore(refs) {
   }
 
   function refreshAll() {
-    patch({ liveNotice: '' })
+    clearNotice()
     for (const path of state.expanded.slice()) void loadDir(path, { force: true })
     void loadDir('', { force: true })
     refreshTabs()
@@ -10362,6 +10501,7 @@ function ideCreateStore(refs) {
   /** Turn live refresh on or off (off also drops every stream). */
   function setWatching(watching) {
     if (watching === state.watching) return
+    clearNoticeTimer()
     patch({ watching, liveNotice: '' })
     if (!watching) {
       for (const [path] of watchers) unwatchDir(path)
@@ -10374,6 +10514,7 @@ function ideCreateStore(refs) {
   /** Release every stream this store owns. */
   function dispose() {
     disposed = true
+    clearNoticeTimer()
     for (const [path] of watchers) unwatchDir(path)
     listeners.clear()
   }
@@ -10391,6 +10532,8 @@ function ideCreateStore(refs) {
     rememberSession,
     setFloatOpen,
     setFloatCollapsed,
+    setFloatFace,
+    setFloatPermission,
     setFloatPoint,
     setFloatSize,
     setFloatDefaultSize,
@@ -10554,12 +10697,8 @@ function ideCreateStore(refs) {
       patch({ gestures })
       return true
     },
-    /** Put a line in the panel's notice banner (empty clears it). */
-    setNotice: (liveNotice) => {
-      // A notice is the only symptom most failures have, so quote it in a report.
-      if (typeof liveNotice === 'string' && liveNotice !== '') ideLogRecord('notice', 'ui', liveNotice)
-      patch({ liveNotice })
-    },
+    /** Show a transient toast (empty clears it); `tone` overrides the guess. */
+    setNotice: (liveNotice, tone) => showNotice(liveNotice, tone),
     /** Re-read everything the panel shows; the panel also re-resolves its target. */
     retryResolve: () => restart(),
     toggleDir,
@@ -13004,6 +13143,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         // The server answered with a location outside the workspace — a
         // dependency jar. The editor cannot open that path, but its sources are
         // readable, so the fallbacks below still apply.
+        // 服务器已经正确解析到外部父类字段（Lombok 继承来的 reviserId），
+        // 只是它的路径在工作区外；先把这个 LSP 位置落成 jar 标签，别丢掉。
+        if (javaFallbacks && !declaresHere && await openLspJarField(locations[0], name)) return
+        // 对调用点来说，接口方法本身不是「实际执行的代码」：先问实现，
+        // 能落到工作区实现就打开；问不到再让后面的兜底决定是否提示找不到。
+        if (javaFallbacks && !declaresHere && await openImplementation(name, position, event)) return
       }
 
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
@@ -13227,6 +13372,57 @@ function ideJarDeclarationLine(lines, name) {
 }
 
 /**
+ * Whether a method found in a jar source is a useful navigation target.
+ *
+ * A call site is looking for the code that runs. An interface/abstract stub
+ * (`T getById(...);`) is not that code; neither is a file where the method was
+ * not declared at all (the old code opened the file top for inherited methods).
+ * A declaration target or a concrete body still opens normally.
+ */
+function ideJarTargetCanOpen(lines, target) {
+  return Array.isArray(lines) && Number.isInteger(target) && target >= 0
+}
+
+/**
+ * The class FQN of a language-server answer that points at its materialized
+ * jar source (`.../jar-sources/<hash>/com/x/Base.java`).
+ *
+ * The server resolves inherited Lombok fields correctly; the browser only has
+ * to turn that external URI into the jar tab it can actually display.
+ */
+function ideJarFqnOfLspSource(location) {
+  const raw = typeof location?.path === 'string' && location.path !== ''
+    ? location.path
+    : (typeof location?.uri === 'string' ? location.uri : '')
+  if (raw === '') return ''
+  let path = String(raw).replace(/\\/g, '/')
+  if (/^file:/i.test(path)) {
+    try {
+      path = decodeURIComponent(new URL(path).pathname).replace(/\\/g, '/')
+    } catch {
+      return ''
+    }
+  }
+  const marker = '/jar-sources/'
+  const at = path.indexOf(marker)
+  if (at < 0) return ''
+  const parts = path.slice(at + marker.length).split('/').filter((part) => part !== '')
+  if (parts.length < 2) return ''
+  // parts[0] is the content-addressed source jar directory.
+  const typePath = parts.slice(1).join('/').replace(/\.java$/i, '')
+  return typePath === '' ? '' : typePath.replace(/\//g, '.')
+}
+
+function ideJarMethodCanOpen(lines, target, clickedLine, name) {
+  if (!ideJarTargetCanOpen(lines, target)) return false
+  const declaration = lines[target] ?? ''
+  const next = lines[target + 1] ?? ''
+  const open = String.fromCharCode(123)
+  const hasBody = declaration.includes(open) || (next.includes(open) && /[)]/.test(declaration))
+  return hasBody || ideIsMethodDeclaration(clickedLine, name)
+}
+
+/**
  * 同名重载里挑一条声明。
  *
  * 参数个数读得出来就取对得上的那条；读不出来（`-1`）或没有对得上的，退回第一条
@@ -13402,6 +13598,28 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     return true
   }
 
+  /** Open an external LSP answer whose destination is a jar source field. */
+  const openLspJarField = async (location, name) => {
+    const property = ideAccessorProperty(name)
+    if (property === '' || typeof location?.path !== 'string') return false
+    const fqn = ideJarFqnOfLspSource(location)
+    if (fqn === '') return false
+    const found = await ideJarSourceQuery(fqn)
+    if (found.ok !== true || found.found !== true) return false
+    const lines = found.text.split('\n')
+    const index = Math.max(0, Number(location.line) - 1)
+    if (!ideIsFieldDeclaration(lines[index] ?? '', property)) return false
+    store.openJarSource({
+      className: fqn,
+      jar: found.jar,
+      text: found.text,
+      line: index + 1,
+    })
+    const jarFile = found.jar.split('/').pop() ?? ''
+    store.setNotice(`\u2192 ${jarFile} \u203a ${fqn.split('.').pop()}.java:${index + 1} \u00b7 ${tr('propertyLabel')}`)
+    return true
+  }
+
   const openFromJar = async (name, position) => {
     // Where the owner comes from, in order of certainty:
     //   1. `Type::getX` states it in the line;
@@ -13480,6 +13698,14 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       : jarLines.findIndex((text) => (
         new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
       ))
+    // 没有目标声明就绝不打开文件：`getById` 会被 ideBeanFieldName 当成
+    // Lombok 访问器去找 `id` 字段，找不到时旧代码同样会打开文件开头。
+    if (!ideJarTargetCanOpen(jarLines, target)) return false
+    if (fieldName === undefined && !ideJarMethodCanOpen(jarLines, target, lines[position.line] ?? '', name)) {
+      // 方法是接口/抽象 stub（没有方法体）时，调用点需要的是实现；没有找到
+      // 具体方法声明就让调用方提示「未找到定义」，不要用接口本身冒充结果。
+      return false
+    }
     store.openJarSource({
       className: fqn,
       jar: found.jar,
@@ -14685,9 +14911,21 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     content = h(IdeCodeView, { key: `code:${tab.path}`, tab, tr, store, navigate })
   }
 
-  const banner = state.liveNotice === ''
+  const noticeTone = state.noticeTone === 'success' || state.noticeTone === 'warning' || state.noticeTone === 'error'
+    ? state.noticeTone
+    : 'info'
+  const notice = state.liveNotice === ''
     ? null
-    : h('div', { key: 'banner', className: 'iw-banner' }, state.liveNotice)
+    : h('div', {
+      key: `notice:${state.noticeSeq ?? 0}`,
+      className: `iw-toast iw-toast--${noticeTone}`,
+      role: noticeTone === 'error' ? 'alert' : 'status',
+      onClick: () => store.setNotice(''),
+    }, [
+      h('span', { key: 'icon', className: 'iw-toast-icon', 'aria-hidden': 'true' },
+        noticeTone === 'success' ? '\u2713' : (noticeTone === 'warning' ? '!' : (noticeTone === 'error' ? '\u2715' : 'i'))),
+      h('span', { key: 'text', className: 'iw-toast-text' }, state.liveNotice),
+    ])
 
   /** Clipboard write plus the notice DSH shows for a copied value. */
   const copyText = (text) => {
@@ -14721,7 +14959,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   }, [
     h(IdeStyles, { key: 'style' }),
     h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar }),
-    banner,
+    h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
       : null,
@@ -27984,8 +28222,16 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
   const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
     .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  // 第二颗圆钮是终端，键帽和 Git 钮一样实时跟随设置。
+  const terminalCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.terminal')
+  const terminalBinding = state.shortcutBindings?.['dsh-ide-window.terminal']
+    ?? ideShortcutDefault(terminalCommand, ideRuntimeContext.runtime)
+  const terminalBindingLabel = ideBindingKeys(terminalBinding, ideRuntimeContext.platform)
+    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
-  const [face, setFace] = useState('chat')
+  // 放在 store 里，悬停弧线的终端钮和 Shift+2 才能打开同一面。
+  const face = state.floatFace === 'terminal' ? 'terminal' : 'chat'
+  const setFace = (next) => store.setFloatFace(next)
   // Which workspace the session menu has expanded: `undefined` means 「open the
   // card's own workspace」 (computed when the menu renders), `null` means every
   // group is collapsed.
@@ -28472,6 +28718,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [menu])
 
   const permission = projectedPreset !== '' ? projectedPreset : (preset !== '' ? preset : ideFloatPermissionOf(entries))
+  // 终端会拿到真实 shell，只有完全权限会话才允许打开；快捷键在卡片外，靠
+  // 这个镜像值判断。
+  const canOpenTerminal = permission === 'danger-full-access'
+  useEffect(() => {
+    store.setFloatPermission(permission)
+  }, [permission, store])
 
   /**
    * The three popups hang off their own trigger (the title, the permission chip,
@@ -29424,23 +29676,21 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       type: 'button',
       className: `iw-float-ball-btn${dockHover ? ' open' : ''}`,
       onClick: () => {
-        if (dockHover) {
-          setDockHover(false)
-          return
-        }
+        // 悬停只负责展开弧线；点球始终是打开对话卡片，不把「关闭弧线」
+        // 做成第二个含义，否则悬停后点不到对话。
+        if (dockHover) setDockHover(false)
+        store.setFloatFace('chat')
         store.setFloatCollapsed(false)
       },
-      title: dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
-      'aria-label': dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
       'aria-haspopup': 'menu',
       'aria-expanded': dockHover,
-    }, dockHover
-      ? h('span', { key: 'close', className: 'iw-float-ball-x', 'aria-hidden': 'true' }, '\u00d7')
-      : [
-        // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
-        tr('floatBallLabel'),
-        waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
-      ])
+    }, [
+      // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
+      tr('floatBallLabel'),
+      waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
+    ])
     // 悬停时四颗彩色圆点从球心沿左上弧线弹开。上方那颗接 Git 窗口；
     // 其余三颗是空位，等有第二个底部窗口再用。圆点始终挂载，靠 open 类
     // 和错开的 spring transition 做「弹出 / 收回」，不会突然闪现。
@@ -29492,7 +29742,31 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         gitOpen ? h('span', { key: 'on', className: 'iw-float-dock-on', 'aria-hidden': 'true' }) : null,
         gitBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, gitBindingLabel),
       ]),
-      emptyTile('upper-left', 'upper-left', -32, -32, 1),
+      h('button', {
+        key: 'terminal',
+        type: 'button',
+        tabIndex: dockHover && canOpenTerminal ? 0 : -1,
+        disabled: !canOpenTerminal,
+        className: `iw-float-dock-tile terminal${canOpenTerminal ? '' : ' disabled'}`,
+        style: {
+          '--iw-dock-x': '-32px',
+          '--iw-dock-y': '-32px',
+          '--iw-dock-i': '1',
+        },
+        onClick: () => {
+          if (!canOpenTerminal) return
+          setDockHover(false)
+          store.setFloatClosed(false)
+          store.setFloatFace('terminal')
+          store.setFloatOpen(true)
+          store.setFloatCollapsed(false)
+        },
+        title: canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+        'aria-label': canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+      }, [
+        h(IdeTerminalIcon, { key: 'ic', size: 15 }),
+        terminalBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, terminalBindingLabel),
+      ]),
       emptyTile('left', 'left', -45, 0, 2),
       emptyTile('lower-left', 'lower-left', -32, 30, 3),
     ])
@@ -29540,8 +29814,14 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             key: 'terminal',
             type: 'button',
             className: `iw-float-icon${face === 'terminal' ? ' on' : ''}`,
-            title: face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
-            'aria-label': face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'),
+            // 已经在终端面时仍可返回对话；从对话切到终端才受权限限制。
+            disabled: !canOpenTerminal && face !== 'terminal',
+            title: !canOpenTerminal && face !== 'terminal'
+              ? tr('floatTerminalNeedsFull')
+              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
+            'aria-label': !canOpenTerminal && face !== 'terminal'
+              ? tr('floatTerminalNeedsFull')
+              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
             'aria-pressed': face === 'terminal' ? 'true' : 'false',
             onClick: () => {
               setMenu('')
@@ -31215,6 +31495,7 @@ function apply(ctx) {
           }
         }
         else if (command.action === 'float-toggle') toggleFloat()
+        else if (command.action === 'float-terminal') openFloatTerminal()
         else if (command.action === 'back') selectPanel(null)
         else if (command.action === 'screenshot') void startScreenshot()
         else if (command.action === 'copy-reference') void copyReferenceShortcut()
@@ -31250,6 +31531,37 @@ function apply(ctx) {
     }
     // Expanded → 收成小球；小球 → 展开。一次按键只走一步。
     store.setFloatCollapsed(look.floatCollapsed !== true)
+  }
+
+  /**
+   * Shift+2：打开悬浮卡的终端面；已经停在终端时再按一次收成小球。
+   *
+   * 球上的第二颗圆钮走同一个入口，两个入口不能各自维护一套状态。
+   */
+  function openFloatTerminal() {
+    const look = store.getState()
+    if (look.floatEnabled !== true) {
+      store.setNotice(translate('floatToggleDisabled'))
+      return
+    }
+    const terminalVisible = look.floatOpen === true
+      && look.floatClosed !== true
+      && look.floatCollapsed !== true
+      && look.floatFace === 'terminal'
+    if (terminalVisible) {
+      store.setFloatCollapsed(true)
+      return
+    }
+    // 终端会拿到真实 shell，只有完全权限会话才允许打开。按钮也按同一值禁用；
+    // 快捷键没有按钮可禁用，必须明确说清楚为什么没反应。
+    if (look.floatPermission !== 'danger-full-access') {
+      store.setNotice(translate('floatTerminalNeedsFull'))
+      return
+    }
+    store.setFloatClosed(false)
+    store.setFloatFace('terminal')
+    store.setFloatOpen(true)
+    store.setFloatCollapsed(false)
   }
 
   /**

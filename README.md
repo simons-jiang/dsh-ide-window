@@ -109,7 +109,7 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 - Code Vision：方法行尾显示 `N 个用法 · M 个实现` + 该行最后提交人
 - 没有 LSP、或语言服务只回了声明时，全部退回文本匹配，并明确标注「文本匹配」
 
-![双击调用跳到声明，顶部横幅给出查询与载入耗时](assets/features/code-navigation.jpg)
+![双击调用跳到声明，消息提示给出查询与载入耗时](assets/features/code-navigation.jpg)
 
 **搜索**
 
@@ -186,7 +186,7 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 
 **悬浮助手卡**
 
-- 收起成「对话」小球后，悬停会让球变成 `×`，四颗主题色圆钮沿左上弧线弹开；Git 钮点击开关窗口（开则关、关则切回工作区并打开），其余三颗暂为占位。
+- 收起成「对话」小球后，悬停会让四颗主题色圆钮沿左上弧线弹开；Git 钮点击开关窗口（开则关、关则切回工作区并打开），第二颗钮打开终端（`Shift+2`，仅当前会话有完全权限时可用，否则圆钮禁用），鼠标移出悬浮框和圆钮范围即自动收起。球本身始终是「对话」入口，不再变成 `×`。
 
 不离开代码就能问：代码工作区右下角的 AI 圆球（`Shift+Space`）展开成一张对话卡，回答按 Markdown 渲染，`@` 引文件、`/` 调指令。
 
@@ -265,7 +265,7 @@ Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java
 3. 装管道包 `@deepseek-ai/dsh-lsp` + `dsh-lsp-stdio`（版本跟当前 DSH 走），可选 `dsh-tool-lsp` 给 agent 的 `lsp` 工具；
 4. 往 profile 的 `cordis.patch.yml` 写 `lsp` / `lsp-stdio`（已有 `servers.java` 就原地覆盖，把旧参数删干净）；
 5. 让你完全退出 DSH 重开；
-6. 验证：横幅消失、双击跳转、`⌥+单击` 看调用链、索引文件落在工作区外。
+6. 验证：消息提示自动消失、双击跳转、`⌥+单击` 看调用链、索引文件落在工作区外。
 
 引导文件本身在 [`docs/guides/navigation.md`](docs/guides/navigation.md)（随 npm 包发布、内联进界面），也可以直接给 AI 一个链接：
 <https://raw.githubusercontent.com/simons-jiang/dsh-ide-window/main/docs/guides/navigation.md>。

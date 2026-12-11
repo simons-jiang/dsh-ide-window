@@ -651,9 +651,21 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     content = h(IdeCodeView, { key: `code:${tab.path}`, tab, tr, store, navigate })
   }
 
-  const banner = state.liveNotice === ''
+  const noticeTone = state.noticeTone === 'success' || state.noticeTone === 'warning' || state.noticeTone === 'error'
+    ? state.noticeTone
+    : 'info'
+  const notice = state.liveNotice === ''
     ? null
-    : h('div', { key: 'banner', className: 'iw-banner' }, state.liveNotice)
+    : h('div', {
+      key: `notice:${state.noticeSeq ?? 0}`,
+      className: `iw-toast iw-toast--${noticeTone}`,
+      role: noticeTone === 'error' ? 'alert' : 'status',
+      onClick: () => store.setNotice(''),
+    }, [
+      h('span', { key: 'icon', className: 'iw-toast-icon', 'aria-hidden': 'true' },
+        noticeTone === 'success' ? '\u2713' : (noticeTone === 'warning' ? '!' : (noticeTone === 'error' ? '\u2715' : 'i'))),
+      h('span', { key: 'text', className: 'iw-toast-text' }, state.liveNotice),
+    ])
 
   /** Clipboard write plus the notice DSH shows for a copied value. */
   const copyText = (text) => {
@@ -687,7 +699,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   }, [
     h(IdeStyles, { key: 'style' }),
     h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar }),
-    banner,
+    h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
       : null,

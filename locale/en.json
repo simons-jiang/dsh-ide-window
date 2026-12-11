@@ -61,6 +61,7 @@
   "floatQuestionWaiting": "Waiting for your answer in the conversation",
   "floatToggleDisabled": "The assistant card is turned off in settings",
   "shortcutFloatToggle": "Toggle the assistant card",
+  "shortcutTerminal": "Toggle the terminal",
   "meta": {
     "title": "Code Workspace",
     "description": "Turns the centre area into a code workspace: a workspace file tree, editor tabs and a live-updating source view, with the left navigation column hidden."
@@ -465,6 +466,7 @@
   "floatSessionEmpty": "No other sessions yet",
   "floatUntitled": "Untitled",
   "floatTerminal": "Terminal",
+  "floatTerminalNeedsFull": "This session needs full access before using the terminal",
   "floatBackToChat": "Back to chat",
   "floatTerminalNoSession": "Pick a session first",
   "floatTerminalConnected": "Connected",

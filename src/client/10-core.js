@@ -1096,6 +1096,11 @@ function ideCreateStore(refs) {
     floatOpen: prefs.floatDetached === true,
     // 每次打开 DSH 都从「收起来」开始：卡片在，但只占一个小球。
     floatCollapsed: true,
+    // 悬浮卡当前那一面：对话 / 终端。Shift+2 会直接把它带到终端面。
+    floatFace: 'chat',
+    // 当前会话的权限预设（`danger-full-access` 才允许打开终端）；由悬浮卡
+    // 从 DSH 的 permissions 投影同步过来，快捷键在卡片外也能读到。
+    floatPermission: '',
     // Where the user dragged the card (null = the bottom-right corner).
     floatX: null,
     floatY: null,
@@ -1250,6 +1255,10 @@ function ideCreateStore(refs) {
     search: { status: 'idle', query: '', matches: [], truncated: false, error: '' },
     watching: true,
     liveNotice: '',
+    /** Toast tone: info / success / warning / error; drives the message colour. */
+    noticeTone: 'info',
+    /** Monotonic key so a second notice restarts the enter animation. */
+    noticeSeq: 0,
     /** workspace-relative directory path → one directory node. */
     dirs: {},
     /** Expanded directory paths, in expansion order (they are the watched set). */
@@ -1276,6 +1285,8 @@ function ideCreateStore(refs) {
   let searchToken = 0
   /** Pending debounced save of the visible state. */
   let viewTimer
+  /** Auto-dismiss timer for the current toast. */
+  let noticeTimer
 
   const getState = () => state
 
@@ -1294,6 +1305,51 @@ function ideCreateStore(refs) {
         void error
       }
     }
+  }
+
+  /** Message kinds the toast knows; unknown strings fall back to `info`. */
+  function ideNoticeToneOf(message, tone) {
+    if (tone === 'success' || tone === 'warning' || tone === 'error') return tone
+    const text = String(message)
+    if (/(失败|错误|异常|不可用|无法|拒绝|failed|error|unavailable|denied)/i.test(text)) return 'error'
+    if (/(需要|请先|冲突|警告|注意|未找到|尚未|未启用|未选择|disabled|warning|conflict)/i.test(text)) return 'warning'
+    if (/(成功|已完成|已提交|已切换|已推送|已更新|已合并|已复制|已插入|已打开|已保存|success|copied|inserted|opened|done)/i.test(text)) return 'success'
+    return 'info'
+  }
+
+  function clearNoticeTimer() {
+    if (noticeTimer === undefined) return
+    clearTimeout(noticeTimer)
+    noticeTimer = undefined
+  }
+
+  /** Drop the toast now and cancel its timer (used when a view resets). */
+  function clearNotice() {
+    clearNoticeTimer()
+    if (state.liveNotice !== '' || state.noticeTone !== 'info') {
+      patch({ liveNotice: '', noticeTone: 'info' })
+    }
+  }
+
+  /**
+   * Show a transient toast. It is logged because "nothing happened" reports
+   * rely on this buffer; the timer is unref'd so it never holds the Host open.
+   */
+  function showNotice(message, tone) {
+    clearNoticeTimer()
+    if (typeof message !== 'string' || message === '') {
+      clearNotice()
+      return
+    }
+    const nextTone = ideNoticeToneOf(message, tone)
+    ideLogRecord('notice', 'ui', message)
+    patch({ liveNotice: message, noticeTone: nextTone, noticeSeq: (state.noticeSeq ?? 0) + 1 })
+    noticeTimer = setTimeout(() => {
+      noticeTimer = undefined
+      if (disposed) return
+      patch({ liveNotice: '', noticeTone: 'info' })
+    }, 4200)
+    noticeTimer?.unref?.()
   }
 
   /** The Remote carrier, when it has loaded (`$stream` lives here). */
@@ -1389,7 +1445,7 @@ function ideCreateStore(refs) {
         patch({ watching: false })
         return
       }
-      patch({ liveNotice: message })
+      showNotice(message, 'error')
     })
     watchers.set(path, dispose)
   }
@@ -1466,7 +1522,7 @@ function ideCreateStore(refs) {
     }
     const truncated = eof !== true
     if (truncated) {
-      patch({ liveNotice: storeTranslate('fileTooLargeNotice', { lines }) })
+      showNotice(storeTranslate('fileTooLargeNotice', { lines }), 'warning')
     }
     patch({ lastLoadMs: Math.round(ideNow() - startedAt), lastLoadPath: tab.path })
     putTab(tab.path, {
@@ -1508,6 +1564,7 @@ function ideCreateStore(refs) {
    * made every visit start from an empty editor.
    */
   function restart(options = {}) {
+    clearNoticeTimer()
     for (const [path] of watchers) unwatchDir(path)
     tabByAbsolute.clear()
     if (options.keepView === true) {
@@ -1745,6 +1802,20 @@ function ideCreateStore(refs) {
     const next = collapsed === true
     if (state.floatCollapsed === next) return
     patch({ floatCollapsed: next })
+  }
+
+  /** Pick the card's face: the conversation or its terminal. */
+  function setFloatFace(floatFace) {
+    const next = floatFace === 'terminal' ? 'terminal' : 'chat'
+    if (state.floatFace === next) return
+    patch({ floatFace: next })
+  }
+
+  /** Mirror the Session's permission preset for the terminal gate. */
+  function setFloatPermission(floatPermission) {
+    const next = typeof floatPermission === 'string' ? floatPermission : ''
+    if (state.floatPermission === next) return
+    patch({ floatPermission: next })
   }
 
   /**
@@ -2069,7 +2140,7 @@ function ideCreateStore(refs) {
   }
 
   function refreshAll() {
-    patch({ liveNotice: '' })
+    clearNotice()
     for (const path of state.expanded.slice()) void loadDir(path, { force: true })
     void loadDir('', { force: true })
     refreshTabs()
@@ -2521,6 +2592,7 @@ function ideCreateStore(refs) {
   /** Turn live refresh on or off (off also drops every stream). */
   function setWatching(watching) {
     if (watching === state.watching) return
+    clearNoticeTimer()
     patch({ watching, liveNotice: '' })
     if (!watching) {
       for (const [path] of watchers) unwatchDir(path)
@@ -2533,6 +2605,7 @@ function ideCreateStore(refs) {
   /** Release every stream this store owns. */
   function dispose() {
     disposed = true
+    clearNoticeTimer()
     for (const [path] of watchers) unwatchDir(path)
     listeners.clear()
   }
@@ -2550,6 +2623,8 @@ function ideCreateStore(refs) {
     rememberSession,
     setFloatOpen,
     setFloatCollapsed,
+    setFloatFace,
+    setFloatPermission,
     setFloatPoint,
     setFloatSize,
     setFloatDefaultSize,
@@ -2713,12 +2788,8 @@ function ideCreateStore(refs) {
       patch({ gestures })
       return true
     },
-    /** Put a line in the panel's notice banner (empty clears it). */
-    setNotice: (liveNotice) => {
-      // A notice is the only symptom most failures have, so quote it in a report.
-      if (typeof liveNotice === 'string' && liveNotice !== '') ideLogRecord('notice', 'ui', liveNotice)
-      patch({ liveNotice })
-    },
+    /** Show a transient toast (empty clears it); `tone` overrides the guess. */
+    setNotice: (liveNotice, tone) => showNotice(liveNotice, tone),
     /** Re-read everything the panel shows; the panel also re-resolves its target. */
     retryResolve: () => restart(),
     toggleDir,

@@ -1300,6 +1300,7 @@ function apply(ctx) {
           }
         }
         else if (command.action === 'float-toggle') toggleFloat()
+        else if (command.action === 'float-terminal') openFloatTerminal()
         else if (command.action === 'back') selectPanel(null)
         else if (command.action === 'screenshot') void startScreenshot()
         else if (command.action === 'copy-reference') void copyReferenceShortcut()
@@ -1335,6 +1336,37 @@ function apply(ctx) {
     }
     // Expanded → 收成小球；小球 → 展开。一次按键只走一步。
     store.setFloatCollapsed(look.floatCollapsed !== true)
+  }
+
+  /**
+   * Shift+2：打开悬浮卡的终端面；已经停在终端时再按一次收成小球。
+   *
+   * 球上的第二颗圆钮走同一个入口，两个入口不能各自维护一套状态。
+   */
+  function openFloatTerminal() {
+    const look = store.getState()
+    if (look.floatEnabled !== true) {
+      store.setNotice(translate('floatToggleDisabled'))
+      return
+    }
+    const terminalVisible = look.floatOpen === true
+      && look.floatClosed !== true
+      && look.floatCollapsed !== true
+      && look.floatFace === 'terminal'
+    if (terminalVisible) {
+      store.setFloatCollapsed(true)
+      return
+    }
+    // 终端会拿到真实 shell，只有完全权限会话才允许打开。按钮也按同一值禁用；
+    // 快捷键没有按钮可禁用，必须明确说清楚为什么没反应。
+    if (look.floatPermission !== 'danger-full-access') {
+      store.setNotice(translate('floatTerminalNeedsFull'))
+      return
+    }
+    store.setFloatClosed(false)
+    store.setFloatFace('terminal')
+    store.setFloatOpen(true)
+    store.setFloatCollapsed(false)
   }
 
   /**

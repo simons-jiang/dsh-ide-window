@@ -1162,6 +1162,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         // The server answered with a location outside the workspace — a
         // dependency jar. The editor cannot open that path, but its sources are
         // readable, so the fallbacks below still apply.
+        // 服务器已经正确解析到外部父类字段（Lombok 继承来的 reviserId），
+        // 只是它的路径在工作区外；先把这个 LSP 位置落成 jar 标签，别丢掉。
+        if (javaFallbacks && !declaresHere && await openLspJarField(locations[0], name)) return
+        // 对调用点来说，接口方法本身不是「实际执行的代码」：先问实现，
+        // 能落到工作区实现就打开；问不到再让后面的兜底决定是否提示找不到。
+        if (javaFallbacks && !declaresHere && await openImplementation(name, position, event)) return
       }
 
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
@@ -1385,6 +1391,57 @@ function ideJarDeclarationLine(lines, name) {
 }
 
 /**
+ * Whether a method found in a jar source is a useful navigation target.
+ *
+ * A call site is looking for the code that runs. An interface/abstract stub
+ * (`T getById(...);`) is not that code; neither is a file where the method was
+ * not declared at all (the old code opened the file top for inherited methods).
+ * A declaration target or a concrete body still opens normally.
+ */
+function ideJarTargetCanOpen(lines, target) {
+  return Array.isArray(lines) && Number.isInteger(target) && target >= 0
+}
+
+/**
+ * The class FQN of a language-server answer that points at its materialized
+ * jar source (`.../jar-sources/<hash>/com/x/Base.java`).
+ *
+ * The server resolves inherited Lombok fields correctly; the browser only has
+ * to turn that external URI into the jar tab it can actually display.
+ */
+function ideJarFqnOfLspSource(location) {
+  const raw = typeof location?.path === 'string' && location.path !== ''
+    ? location.path
+    : (typeof location?.uri === 'string' ? location.uri : '')
+  if (raw === '') return ''
+  let path = String(raw).replace(/\\/g, '/')
+  if (/^file:/i.test(path)) {
+    try {
+      path = decodeURIComponent(new URL(path).pathname).replace(/\\/g, '/')
+    } catch {
+      return ''
+    }
+  }
+  const marker = '/jar-sources/'
+  const at = path.indexOf(marker)
+  if (at < 0) return ''
+  const parts = path.slice(at + marker.length).split('/').filter((part) => part !== '')
+  if (parts.length < 2) return ''
+  // parts[0] is the content-addressed source jar directory.
+  const typePath = parts.slice(1).join('/').replace(/\.java$/i, '')
+  return typePath === '' ? '' : typePath.replace(/\//g, '.')
+}
+
+function ideJarMethodCanOpen(lines, target, clickedLine, name) {
+  if (!ideJarTargetCanOpen(lines, target)) return false
+  const declaration = lines[target] ?? ''
+  const next = lines[target + 1] ?? ''
+  const open = String.fromCharCode(123)
+  const hasBody = declaration.includes(open) || (next.includes(open) && /[)]/.test(declaration))
+  return hasBody || ideIsMethodDeclaration(clickedLine, name)
+}
+
+/**
  * 同名重载里挑一条声明。
  *
  * 参数个数读得出来就取对得上的那条；读不出来（`-1`）或没有对得上的，退回第一条
@@ -1560,6 +1617,28 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     return true
   }
 
+  /** Open an external LSP answer whose destination is a jar source field. */
+  const openLspJarField = async (location, name) => {
+    const property = ideAccessorProperty(name)
+    if (property === '' || typeof location?.path !== 'string') return false
+    const fqn = ideJarFqnOfLspSource(location)
+    if (fqn === '') return false
+    const found = await ideJarSourceQuery(fqn)
+    if (found.ok !== true || found.found !== true) return false
+    const lines = found.text.split('\n')
+    const index = Math.max(0, Number(location.line) - 1)
+    if (!ideIsFieldDeclaration(lines[index] ?? '', property)) return false
+    store.openJarSource({
+      className: fqn,
+      jar: found.jar,
+      text: found.text,
+      line: index + 1,
+    })
+    const jarFile = found.jar.split('/').pop() ?? ''
+    store.setNotice(`\u2192 ${jarFile} \u203a ${fqn.split('.').pop()}.java:${index + 1} \u00b7 ${tr('propertyLabel')}`)
+    return true
+  }
+
   const openFromJar = async (name, position) => {
     // Where the owner comes from, in order of certainty:
     //   1. `Type::getX` states it in the line;
@@ -1638,6 +1717,14 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       : jarLines.findIndex((text) => (
         new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
       ))
+    // 没有目标声明就绝不打开文件：`getById` 会被 ideBeanFieldName 当成
+    // Lombok 访问器去找 `id` 字段，找不到时旧代码同样会打开文件开头。
+    if (!ideJarTargetCanOpen(jarLines, target)) return false
+    if (fieldName === undefined && !ideJarMethodCanOpen(jarLines, target, lines[position.line] ?? '', name)) {
+      // 方法是接口/抽象 stub（没有方法体）时，调用点需要的是实现；没有找到
+      // 具体方法声明就让调用方提示「未找到定义」，不要用接口本身冒充结果。
+      return false
+    }
     store.openJarSource({
       className: fqn,
       jar: found.jar,

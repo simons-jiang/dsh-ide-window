@@ -62,7 +62,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `12-theme.js` | **配色主题**：注册表（29 套）、`<link id="iw-theme-link">` 切换、状态栏切换器；主题同时提供 9 个语法色变量（含形参色 `--iw-syn-param`）与 10 个括号层级色 `--iw-br-0..9`；对外发布主题（见 3.6） |
 | `20-tree.js` | 文件树（展开、筛选、拖宽、`⌘P` 定位） |
 | `30-code.js` | 代码视图（行渲染、符号点击、跳转、右键菜单挂载） |
-| `40-panel.js` | 面板骨架（工具栏、横幅、布局、字号 CSS 变量） |
+| `40-panel.js` | 面板骨架（工具栏、消息 toast、布局、字号 CSS 变量） |
 | `41-merge.js` | **三方合并模型**：base→本地/远程的行级 hunk、重叠 change 归冲突组、按「接受/忽略」决策拼结果；纯函数，`test/merge.mjs` 覆盖 |
 | `42-git.js` | **Git 分支按钮**：工具栏分支徽标 + IDEA 式弹层（搜索 / 更新 / 提交 / 推送 / 新建 / 合并 / 中止合并，本地 / 远程分支，分支行 `›` 签出/合并/推送），提交/推送/更新/新建/合并五个对话框，以及冲突文件列表与「本地 | 结果 | 远程」三栏合并工具 |
 | `43-git-window.js` | **底部 Git 窗口**：分支树、提交图、提交历史、提交详情与文件；只读走 `/dsh-ide/git` 的 `history` / `commit-detail`，动作复用 `42-git.js` 的对话框；默认打开，`⇧1`/`Shift+1` 开关 |
@@ -327,7 +327,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 把原 `dsh-git-window` 的工具窗融合进代码工作区，不再依赖另一个插件：
 
 - **默认打开**：进入代码工作区（`openPanel` / `enter`）时 `gitWindowOpen = true`；换工作区也恢复打开。底边可拖高，限制 140px–55vh。
-- **快捷键**：`dsh-ide-window.git-window`，macOS/Windows `⇧1` / `Shift+1`；不在工作区时先打开工作区并展开窗口，在工作区内是开关。设置页自动列出，可改键；悬浮球橙色 Git 钮上的 `⇧1` 键帽会实时跟随绑定变化。其余弧线空位预留 `⇧2` / `⇧3` / `⇧4`，等出现第二个底部窗口再接线。
+- **快捷键**：`dsh-ide-window.git-window`，macOS/Windows `⇧1` / `Shift+1`；不在工作区时先打开工作区并展开窗口，在工作区内是开关。设置页自动列出，可改键；悬浮球橙色 Git 钮上的 `⇧1` 键帽会实时跟随绑定变化。第二颗圆钮是终端，`⇧2` / `Shift+2` 打开悬浮卡的终端面；终端需要当前会话有**完全权限**，否则圆钮禁用、标题说明原因，快捷键弹提示「当前会话需要有完全权限，才可以操作终端」。剩下两颗空位预留 `⇧3` / `⇧4`。圆钮上的键帽都实时跟随绑定变化。
 - **排版**：窗口内所有文字（分支、提交、详情、按钮）统一使用代码工作区的 `--iw-font-mono` / `--iw-code-font-size` / `--iw-code-line-height`；代码字体或字号一改，Git 窗口立即跟随，行高也按字号放大，不写死 11px。
 - **内容**：左侧分支树（全部分支 / 本地 / 远程，当前分支打勾，ahead/behind）；中间提交图 + 提交信息 / 作者 / 日期；右侧提交详情、改动文件。点文件打开 IDEA 式并排差异窗口：左旧右新、双行号、增删/修改底色与语法高亮，取整份文件上下文；左右两栏各自横向滚动、行号固定不串栏；有未提交改动时顶部出现「本地变更」行。
 - **联动**：工具栏分支菜单打开某分支行时，`gitWindowBranch` 跟着切到该分支；分支切换成功后也同步。Git 窗口头部不再放写操作按钮；在窗口内（筛选输入框除外）右键弹出「Git 操作」菜单，更新 / 提交 / 推送 / 合并 / 解决冲突直接打开 `42-git` 的同一组对话框；完成后 `afterGitWrite` 刷新历史和分支。菜单位置复用 `useMenuPlacement()`（不自己算 `Math.min`），点击菜单外或 Esc 关闭。
@@ -339,7 +339,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 > 默认语言服务器是 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：只读的 npm 包，tree-sitter 建索引、索引在工作区外，只实现定义/引用/实现/悬停四个操作，**不需要账号、不需要授权**。
 - **双击**判定「是不是声明」的关键**不是**看有没有 `(`，而是看名字前面是不是一个**返回类型**：`private void foo(` / `Resp detail(` 算声明；本类里的裸调用 `        foo();`（前面只有缩进）、`page = service.foo(`、`service.foo(` 都不算——之前的正则在裸调用上误判为声明，导致双击本类方法只提示「当前位置就是定义」而不跳转
 - **双击**三义：① 访问器 → 跳字段（Lombok 无源码 getter）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
-- 跳转成功后横幅显示 `→ 文件:行 · 查询 xms · 载入 yms`
+- 跳转成功后消息提示显示 `→ 文件:行 · 查询 xms · 载入 yms`
 - **Mapper 方法 → XML 语句**：MyBatis 接口方法在 Java 里没有方法体，声明点击原先只会说「当前位置就是定义」。现在双击（或声明跳转）`@Mapper` / `*Mapper.java` 接口里的方法时，会去工作区找对应 mapper XML——**先按 `namespace="<包名.类名>"` 精确匹配**，找不到再按同名 `XMapper.xml`——然后跳到 `id="方法名"` 那一行（`<select>`/`<update>`/`<insert>`/`<delete>`/`<sql>` 都算）。找不到语句才退回原来的提示，绝不会跳到别的方法。判定是纯函数 `ideMapperLooksLikeMapper`（要求 `interface` 且带 `@Mapper` 或以 `Mapper` 结尾），正则由 `ideMapperStatementPattern` 生成，两者在 `test/harness.mjs` 里有用例
 - **用法树（调用链）的图标与字号**：`IdeUsageTreeNode` 每个分组头都要带图标——`module`/`package` 用 `IdeFolderIcon`（按展开状态变体）、`class` 用 `IdeEntryIcon`（Java 走 `C/I/E/@/R` 徽标，其它语言走文件徽标）、`method` 用 `IdeMethodIcon`（新加的 `m` 圆环，`05-icons.js`）；只靠文字分不出这三层（用户反馈）。倒三角 `.iw-usage-caret` 用 13px/14px 宽、`label-secondary` 色，别缩成 10px；分组标签、方法签名、代码片段统一 12.5px，和正文一致
 - **调用点的归属优先问语法树，正则只是兜底**：`ideWithSnippets` 先按文件请求 `/dsh-ide/symbols`（`dsh-lsp-java` ≥0.0.3 的 `flatSymbolsOfSource`），用 `ideEnclosingSymbolOf(symbols, line)` 取「包含该行、范围最小」的方法/构造器/初始化块/字段。字段初始化器里的调用显示字段名，静态块显示「（初始化块）」。只有服务器太旧、没装、或语言没有解析器（目前 Java/PHP 之外）时才退回 `ideEnclosingDeclaration`（正则扫描）；PHP 的顶层函数（`function`）与常量（`constant`）也算归属——正则对嵌套泛型（`DataResponse<PageRespVo<X>>`）、跨行签名会漏，这正是当初把第 47 行误归到「字段或静态块」的原因（用户实测）。`ideDeclarations` 里的尖括号抹平保留着，是给兜底路径用的
@@ -348,6 +348,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **类型名双击**（类/接口/枚举/record/注解）→ 工作区里 `class|interface|enum|record|@interface <名字>` 的声明文件，其次才是依赖 jar 源码；jar 没有 `-sources` 时提示「该 jar 没有源码」（不反编译）。工作区里的类绝不能再被同模块的 sources jar 副本抢走
   - **类型位置不会被当成「方法声明」**：`extends ServiceImpl<…>` 这种行在 `ideIsMethodDeclaration` 眼里长得像「返回类型 + 名字」，于是双击类名会走「跳实现」分支——而对一个类来说 `goToImplementation` 返回的是**所有子类**（踩过：弹出「声明 (50)」一屏 Repository）。所以跳转前先过 `ideTypePositionAt`（`extends`/`implements`/`class`/`interface`/`enum`/`record` 之后、泛型参数位置、`new X` 之后都算类型位置），类型位置直接跳过实现兜底，走「类型 → 工作区文件 → jar 源码」那条链
   - 语言服务层的兜底也加了开关：`ideLspDefinition(..., { implementationFallback })`，只有**方法声明**才允许 `goToDefinition` 为空时退到 `goToImplementation`
+- **LSP 返回的外部父类字段位置要落成 jar 标签**：`dsh-lsp-java` 已经把 `setReviserId` 解析到 `BaseEntity.reviserId`，但它返回的是 `/tmp/.../jar-sources/...` 外部 URI，不能直接 `openAt`。`openLspJarField` 只在 LSP 已经给出位置时，把路径还原成类 FQN 并用 jar 源码标签打开字段；**这不是 IDE 侧的语义解析**，不要在客户端重新沿 `extends` 猜字段。
+- **jar 里的接口/继承方法不能拿文件顶部冒充结果**：调用点双击时先尝试实现跳转；`-sources.jar` 里没有具体方法声明（例如 `getById` 继承自 `IService`，或 `getById` 被当成 Lombok getter 去找不存在的 `id` 字段）就提示「未找到定义」，绝对不要打开接口文件开头。只有找到方法声明且方法有方法体（或点击的是声明）时才打开 jar 源码。
 - 定义在依赖 jar 内时 → 自动去 sources jar 找源码（含「跳过 javadoc 里的 `{@link #x()}`」判定）
 - **jar 源码标签（`#jar#<全限定名>`）里也能导航**（这是合成路径，不是工作区文件）：
   - **绝不把合成路径发给语言服务**：`ideLspQuery` 对含 `#jar#` 的 `filePath` 直接抛 `lsp-jar-source`（不发请求、不写日志），`ideLspDefinition`/`ideLspBrowse` 也先判 `startsWith('#jar#')` 跳过语义查询。以前会回 `LSP_UNAVAILABLE — no LSP provider handles …`，界面再误报「代码导航不可用」（用户实测）。
@@ -367,7 +369,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **jar 源码扫描上限**：设置项（默认 3000，范围 100–20000），随 `/dsh-ide/jar` 请求以 `budget` 传给宿主，宿主再用 `jarBudgetOf()` 夹一次（非法值回落默认，超过上限截断）；安装引导第 5 步让用户装完顺手确认一次。
 - **Maven 仓库位置**：发版给别人用的时候**不假设** `~/.m2/repository`——`/dsh-ide/jar` 每次请求按「插件设置 `mavenRepo` → `~/.m2/settings.xml` 的 `<localRepository>`（先剥掉 `<!-- -->` 注释，否则会读到模板里的 `/path/to/local/repo`，且要求路径真实存在）→ `~/.m2/repository`」解析，查找缓存按 `仓库|类路径` 记录；仓库不存在时返回 `{found:false, reason:'missing-repository'}`，界面提示「Maven 本地仓库不存在: <路径>」。设置项在插件设置里，留空=自动检测；**下面一行直接显示实际在用的路径**（来自 `/dsh-ide/doctor`），目录不存在时变黄标「目录不存在」——placeholder 太淡，不能当检测结果
 - **Git 追溯注解**：代码左侧（git 变化条 / 行号）右键 →「使用 Git 追溯注解」，逐行显示 `日期 作者`，相邻提交交替底色；同一项可关闭。宿主路由 `/dsh-ide/blame` 一次解析整份文件；缓存按 `root|path|version` 且有 30 秒 TTL，注解开启时在「打开注解」与「窗口聚焦」时强制重读，**不跑定时器**（提交不改内容，不能靠 change 事件）；未提交行（零提交）显示「未提交」。注解开启时隐藏行尾 Code Vision。状态在 store 的 `annotate`（`path → true`）与 `codeMenu`
-- **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，横幅/提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
+- **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，消息提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
 - **用法计数口径**：服务器按「出现次数」返回（`X x = new X()` 一行两处），弹层列表按行合并（`ideLocationKey` = `path:line`），标题和弹层头部显示的是**出现次数**（`引用 (23)`），行尾对同一行多处标 `×2`。`ideUsageRows()` 负责合并与计数，`ideWithSnippets()` 必须把 `uses` 带过去；声明行本身不计入用法（被点的那一行跳过）。类型/字段场景标题用「引用」（`tabUsages`），方法场景仍是「调用方」（`tabCallers`）。
 - **用法弹层可缩放、可 Esc、片段高亮**：右下角拖拽调整大小（默认 500×340，范围 360–1200 × 180–900），松手存偏好 `usageWidth`/`usageHeight`，下次打开沿用；Esc 关闭（弹层 `onKeyDown` + window 捕获双保险，`stopPropagation` 防止下层再处理）；行内代码片段走 `ideUsageSnippet()` 按 `ideLangOf(path)` 分词渲染 `.iw-*` 颜色类——不要再直接渲染纯文本，否则关键字没有高亮。
 - **被查的符号在片段里加粗高亮**：`ideUsageSnippet(text, path, needle)` 按整词（`\b`）把 `needle`（弹层的 `popup.name`）切成 `.iw-usage-hit`，**加粗 700 + 正文主色（`--dsw-alias-label-primary`）**；命中片段保留原语法色类（`iw-usage-hit iw-fn`）以便其他样式生效。**不要铺背景色/描边**——用户明确说色块看着脏；弹层、用法树（调用链）两条路都传 `needle`，所以平铺列表与树都强调。
@@ -377,7 +379,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **`ideTextualIsDeclaration` 的类型段不能含 `\s`**：`[\w$<>\[\],.?\s]+\s+名字\(` 会把缩进 + 裸调用（`        advance(`）当成「类型 + 名字(`」，于是每个调用行都被判成声明、被调用方列表整行丢弃（踩过：⌘+单击 报「没有已知调用点」而调用链里明明有 5 个调用方）。类型必须是**用空格隔开的非空 token**，并排除 `return` / `new` / `throw` 这类语句前缀
 - **未装 LSP 的引导页**：进入代码工作区时打 `/dsh-ide/doctor`，`ctx.lsp` 没挂载就弹「代码导航未就绪」。**先让用户选主语言，再给对应的引导，不要默认 Java**（不是所有人都写 Java）：语言用**下拉框**（自绘 `.iw-setup-select` + `.iw-setup-menu`，`position: fixed` 定在触发器下方、下面放不下就往上弹；**不要用原生 `<select>`**，理由同字体菜单），选项是 Java + `IDE_LSP_SERVERS` 里的 8 种语言 + 其他语言，**默认不选中**（显示「请选择语言」）；选 Java 走 `docs/guides/navigation.md`（`dsh-lsp-java`、链接 npm 包页），选其他语言走 `ideLspGuide(entry,'install')`（`lsp-install.md` 模板）并显示该服务器与安装命令，选「其他语言」只说明支持范围与设置入口。引导只有**两步**：①点按钮复制引导（按钮就在第 1 步下面）②完全退出 DSH 再开、点「重新检测」。**不要再加「第 2 步：说明装的是什么」**——安装细节复制出去的引导里全都有，没有账号/许可证配置就没必要单列一步（用户反馈）；要说明服务器，只在步骤下面放一行 `.iw-setup-note`（`这个引导会安装 pyright（MIT），不需要账号或授权。`，Java 用 `setupServerNoteJava` + npm 包链接）。下拉框一直显示，改选即换引导，不需要额外的「换一个语言」；语言多了也只是菜单变长，不会把卡片撑开。`setupBody` 文案不能写死 Java（`test/harness.mjs` 断言），语言选择在 `40-panel.js` 的 `IdeSetupDialog` 里用 `IDE_LSP_SERVERS` 生成。
   - **引导内联进 bundle**（`build.mjs` 把 `docs/guides/*.md` 读成 `const IDE_GUIDES = {…}`）：曾经由宿主路由 `/dsh-ide/guide` 按请求读文件，但宿主模块要重启 DSH 才重新加载——用户刷新页面拿到带按钮的新客户端、宿主还是旧的，点下去就是 404，而失败提示又在对话框背后的横幅上，表现成「点了没反应」（用户实测）。现在没有网络也没有版本耦合，`ideGuideText('navigation')` 直接取全文。
-  - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——横幅在对话框遮罩后面，用户看不见。
+  - **结果就地显示**：复制成败写在按钮下面（`setupGuideCopied` / `setupGuideFailed`，`.iw-setup-status`），**不要**只靠 `store.setNotice`——消息在对话框遮罩后面，用户看不见。
   - 引导文件随包发布（`package.json` 的 `files` 里，中英各一份），`test/guide.mjs` 校验中文原文、`test/i18n.mjs` 校验英文原文与占位符一致、bundle 里两种语言都在。`dsh-lsp-java` 不需要授权，插件只引导、不登录也不下载服务器
 - **语言服务（设置 →「代码工作区」→「语言服务」）**：列 9 个服务器——PHP、TypeScript/JS、Python、Go、C/C++、Shell、SQL、YAML/JSON/HTML/CSS、Markdown；每行显示服务器名、许可、启动命令、扩展名与状态，右侧「安装 / 卸载」展开一段**给 AI 的引导**（来自 `docs/guides/lsp-install.md` / `lsp-remove.md`，构建时内联进 `IDE_GUIDES`，运行时用条目的 `yaml`/`install`/`remove` 替换 `{{…}}` 占位符），可复制、也可直接选中全文。
   - 状态有两个来源：**学来的**（查询成功记 `ok`「已连接」，宿主回 `LSP_UNAVAILABLE`（`no LSP provider handles`）记 `missing`「未配置」）+ **点「检测」学来的**（`/dsh-ide/lsp-detect` 只查 PATH 上命令在不在，**绝不执行命令**——探测查询会把服务器拉起来建索引）。优先级：`ok` > 命令不在（`absent`「未安装」）> `missing`「未配置」> 命令在（`installed`「已安装」）> 「未检测」。进这一页会自动检测一次（**静默**，不闪按钮），每行也能单测；**进行中的行按 id 记**（`detect.pending[id]`），不要用一个全局 `busy`——那会让整列按钮一起变「检测中…」再变回来，用户以为「点一行查了全部」（实测反馈）。装了的话把解析到的路径挂在状态标签的 `title` 上。**不要**为了让状态变绿去发探测查询。
@@ -615,6 +617,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 | `dsh-ide-window.back-to-chat` | key | 桌面 `⌘1` / Web `⌥⌘U` |
 | `dsh-ide-window.float-toggle` | key | `Shift+Space`——显示/收起悬浮框 |
 | `dsh-ide-window.git-window` | key | `Shift+1`——打开/关闭底部 Git 窗口；悬浮球弧线里第 1 个窗口 |
+| `dsh-ide-window.terminal` | key | `Shift+2`——打开/收起悬浮卡的终端；悬浮球弧线里第 2 颗圆钮 |
 | `code-workspace.search-everywhere` | sequence | 双击 `Shift`（窗口 400ms） |
 | `code-workspace.file-search` | key | `⌘P` |
 | `code-workspace.find-in-file` | key | `⌘F`（Windows `Ctrl+F`）——当前文件内查找 |

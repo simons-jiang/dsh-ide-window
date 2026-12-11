@@ -61,6 +61,7 @@
   "floatQuestionWaiting": "等待你在对话里回答",
   "floatToggleDisabled": "悬浮框已在设置里关闭",
   "shortcutFloatToggle": "显示 / 收起悬浮框",
+  "shortcutTerminal": "打开 / 收起终端",
   "meta": {
     "title": "代码工作区",
     "description": "把中央区域切成代码工作区：左侧工作区文件树、编辑标签页与实时刷新的源码视图，同时隐藏左侧导航栏。"
@@ -465,6 +466,7 @@
   "floatSessionEmpty": "还没有其他会话",
   "floatUntitled": "未命名",
   "floatTerminal": "终端",
+  "floatTerminalNeedsFull": "当前会话需要有完全权限，才可以操作终端",
   "floatBackToChat": "返回对话",
   "floatTerminalNoSession": "先选择一个会话",
   "floatTerminalConnected": "已连接",

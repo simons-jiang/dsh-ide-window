@@ -1535,6 +1535,34 @@ await tick()
 check(log.filter((entry) => entry[0] === 'read').length === readCountBefore, 'refreshing never re-reads a jar tab')
 jarStore.closeTab(jarTab.path)
 
+// ---- LSP external jar-source locations -------------------------------------
+{
+  const fqnOf = new Function(`${grabSource('ideJarFqnOfLspSource', '30-code.js')}\nreturn ideJarFqnOfLspSource`)()
+  check(fqnOf({ path: '/tmp/index/jar-sources/abc123/cn/yibuyun/platform/framework/base/entity/BaseEntity.java' }) === 'cn.yibuyun.platform.framework.base.entity.BaseEntity',
+    'an external LSP jar-source path becomes the class FQN')
+  check(fqnOf({ uri: 'file:///tmp/index/jar-sources/abc123/com/x/Outer.java' }) === 'com.x.Outer',
+    'a file URI works as well')
+  check(fqnOf({ path: '/tmp/index/other/BaseEntity.java' }) === '', 'ordinary external paths are not mistaken for source-jar paths')
+}
+
+// ---- jar method navigation -------------------------------------------------
+{
+  const canOpen = new Function(`${grabSource('ideJarTargetCanOpen', '30-code.js')}\n${grabSource('ideJarMethodCanOpen', '30-code.js')}\n${grabSource('ideIsMethodDeclaration', '30-code.js')}\nreturn ideJarMethodCanOpen`)()
+  const canOpenTarget = new Function(`${grabSource('ideJarTargetCanOpen', '30-code.js')}\nreturn ideJarTargetCanOpen`)()
+  const call = 'return reconBillRepository.getById(billId);'
+  check(canOpenTarget(['x'], -1) === false, 'a getter-shaped lookup with no field/method line has no target')
+  check(canOpenTarget(['x'], 0) === true, 'a found jar line is a target')
+  check(canOpen(['interface ReconBillRepository {', '  T getById(Serializable id);', '}'], 1, call, 'getById') === false,
+    'an inherited/interface stub is not a navigation target for a call')
+  check(canOpen(['class ReconBillRepositoryImpl {', '  public T getById(Serializable id) {', '    return mapper.selectById(id);', '  }'], 1, call, 'getById') === true,
+    'a concrete jar method still opens')
+  check(canOpen(['class Base {'], -1, call, 'getById') === false,
+    'a method missing from the jar file never opens the file top')
+  const declaration = '  T getById(Serializable id);'
+  check(canOpen(['interface ReconBillRepository {', declaration, '}'], 1, declaration, 'getById') === true,
+    'clicking the declaration itself still opens the interface source')
+}
+
 // ---- scroll memory ---------------------------------------------------------
 store.rememberScroll('Main.java', 120)
 check(store.getState().scroll['Main.java'] === 120, 'a scroll offset is remembered', String(store.getState().scroll['Main.java']))
@@ -1778,7 +1806,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'store', 'tab', 'tr', 'navigate', 'setPopup', 'openFromJar', 'popupAt', 'ideBasename',
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
-      'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'openLspJarField', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration', 'ideLspSetupHint',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
@@ -1822,6 +1850,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       options.implementations ?? (async () => []),
       accessorProperty,
       fieldDeclaration,
+      async () => false,
       typeDeclaration,
       (root, path) => `${root}/${path}`,
       receiverOfCall,
@@ -2267,14 +2296,18 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 // ---- the single shortcut registry ------------------------------------------
 {
   const registry = new Function(`${grabSource('IDE_SHORTCUTS', '05-shortcut-registry.js')}\nreturn IDE_SHORTCUTS`)()
-  check(Array.isArray(registry) && registry.length === 13, 'the registry holds every code-workspace shortcut', String(registry?.length))
+  check(Array.isArray(registry) && registry.length === 14, 'the registry holds every code-workspace shortcut', String(registry?.length))
   const kinds = registry.map((entry) => entry.kind)
-  check(kinds.filter((kind) => kind === 'key').length === 9,
-    'nine keyboard commands (toggle, back, float, Git window, ⌘P, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
+  check(kinds.filter((kind) => kind === 'key').length === 10,
+    'ten keyboard commands (toggle, back, float, Git window, terminal, ⌘P, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
   const gitWindow = registry.find((entry) => entry.action === 'git-window')
   check(gitWindow?.kind === 'key' && gitWindow?.defaults?.desktop?.code === 'Digit1'
     && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'shift',
   'Shift+1 toggles the Git window', JSON.stringify(gitWindow?.defaults))
+  const terminal = registry.find((entry) => entry.action === 'float-terminal')
+  check(terminal?.kind === 'key' && terminal?.defaults?.desktop?.code === 'Digit2'
+    && terminal?.defaults?.desktop?.modifiers?.join(',') === 'shift',
+  'Shift+2 opens the terminal in the second floating bubble', JSON.stringify(terminal?.defaults))
   const findInFile = registry.find((entry) => entry.action === 'find-in-file')
   check(findInFile?.kind === 'key' && findInFile?.defaults?.desktop?.code === 'KeyF'
     && findInFile?.defaults?.web?.code === 'KeyF', '⌘F/Ctrl+F 文件内查找 in a bindable key', JSON.stringify(findInFile?.defaults))
