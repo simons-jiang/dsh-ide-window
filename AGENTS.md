@@ -70,7 +70,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `57-lsp-servers.js` | **语言服务目录**：设置里的「语言服务」区（9 个可用服务器 + 安装/卸载引导）、「没有语言服务」的安装引导弹窗 |
 | `59-gesture-settings.js` | 设置分区（快捷键 / 字号 / 语言服务）+ 标签页右键菜单组件 |
 | `60-jump.js` | 文件地址声明与跳转拦截（`dsh-resource://file/session/**`） |
-| `65-lsp.js` | LSP 语义辅助（符号消歧、注解属性、bean 字段推断） |
+| `65-lsp.js` | LSP 语义辅助（符号消歧、注解属性、外部字段位置映射） |
 | `66-callchain.js` | 调用链（Alt+单击）：沿 `findReferences` 向上递归，思维导图式浮层 |
 | `68-grep.js` | 工作区搜索 + jar 源码查询客户端 |
 | `70-palette.js` | Search Everywhere（所有/类/符号/文件/文本/操作，默认所有） |
@@ -338,7 +338,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 > 默认语言服务器是 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：只读的 npm 包，tree-sitter 建索引、索引在工作区外，只实现定义/引用/实现/悬停四个操作，**不需要账号、不需要授权**。
 - **双击**判定「是不是声明」的关键**不是**看有没有 `(`，而是看名字前面是不是一个**返回类型**：`private void foo(` / `Resp detail(` 算声明；本类里的裸调用 `        foo();`（前面只有缩进）、`page = service.foo(`、`service.foo(` 都不算——之前的正则在裸调用上误判为声明，导致双击本类方法只提示「当前位置就是定义」而不跳转
-- **双击**三义：① 访问器 → 跳字段（Lombok 无源码 getter）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
+- **双击**三义：① 访问器 → 跳字段（访问器语义由 LSP 解析）；② 接口/抽象方法声明 → 跳实现（没有就文本扫，多个弹选择）；③ 调用/具体方法 → 跳声明（文本兜底 / jar）。字段与具体方法声明原地不动，绝不因同名跳别处。**⌘+单击** → 实现 / 调用方弹层；**⌥+单击方法名** → 调用链（向上递归「谁调用了它」，思维导图浮层，点节点跳转）；**Alt+单击（调用链）打开用法树**：模块 → 包 → 类 → 方法（带参数类型的签名）→ 每个调用点（行号 + 片段），分组节点可折叠，计数按出现次数；**调用链里不列 import**（import 不是调用点，树里过滤掉；引用列表照旧保留，那确实是引用），所以调用链标题的次数会比引用列表少（23 → 17）；**⌘+单击的引用列表保持平铺**（用户明确要求：只改调用链，别动引用列表窗口），树只在 `showChain` 传 `options.tree === true` 时挂上；**不再递归向上爬祖先**——旧 `66-callchain.js` 的递归链代码保留但未挂载（`showChain` 直接复用 `showUsages`），确认一段时间无回滚需求后删除；每个用法行点击跳转；**实现方法会顺着 `implements` 找到接口里的同名方法，把接口调用方一并纳入调用链、用法计数和 ⌘+单击的调用方列表**（否则实现方法永远显示 0 用法）；手势在设置里用**下拉**选择（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，三个动作互斥）
 - 跳转成功后消息提示显示 `→ 文件:行 · 查询 xms · 载入 yms`
 - **Mapper 方法 → XML 语句**：MyBatis 接口方法在 Java 里没有方法体，声明点击原先只会说「当前位置就是定义」。现在双击（或声明跳转）`@Mapper` / `*Mapper.java` 接口里的方法时，会去工作区找对应 mapper XML——**先按 `namespace="<包名.类名>"` 精确匹配**，找不到再按同名 `XMapper.xml`——然后跳到 `id="方法名"` 那一行（`<select>`/`<update>`/`<insert>`/`<delete>`/`<sql>` 都算）。找不到语句才退回原来的提示，绝不会跳到别的方法。判定是纯函数 `ideMapperLooksLikeMapper`（要求 `interface` 且带 `@Mapper` 或以 `Mapper` 结尾），正则由 `ideMapperStatementPattern` 生成，两者在 `test/harness.mjs` 里有用例
 - **用法树（调用链）的图标与字号**：`IdeUsageTreeNode` 每个分组头都要带图标——`module`/`package` 用 `IdeFolderIcon`（按展开状态变体）、`class` 用 `IdeEntryIcon`（Java 走 `C/I/E/@/R` 徽标，其它语言走文件徽标）、`method` 用 `IdeMethodIcon`（新加的 `m` 圆环，`05-icons.js`）；只靠文字分不出这三层（用户反馈）。倒三角 `.iw-usage-caret` 用 13px/14px 宽、`label-secondary` 色，别缩成 10px；分组标签、方法签名、代码片段统一 12.5px，和正文一致
@@ -348,6 +348,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **类型名双击**（类/接口/枚举/record/注解）→ 工作区里 `class|interface|enum|record|@interface <名字>` 的声明文件，其次才是依赖 jar 源码；jar 没有 `-sources` 时提示「该 jar 没有源码」（不反编译）。工作区里的类绝不能再被同模块的 sources jar 副本抢走
   - **类型位置不会被当成「方法声明」**：`extends ServiceImpl<…>` 这种行在 `ideIsMethodDeclaration` 眼里长得像「返回类型 + 名字」，于是双击类名会走「跳实现」分支——而对一个类来说 `goToImplementation` 返回的是**所有子类**（踩过：弹出「声明 (50)」一屏 Repository）。所以跳转前先过 `ideTypePositionAt`（`extends`/`implements`/`class`/`interface`/`enum`/`record` 之后、泛型参数位置、`new X` 之后都算类型位置），类型位置直接跳过实现兜底，走「类型 → 工作区文件 → jar 源码」那条链
   - 语言服务层的兜底也加了开关：`ideLspDefinition(..., { implementationFallback })`，只有**方法声明**才允许 `goToDefinition` 为空时退到 `goToImplementation`
+- **Java 专属兜底必须过语言门控**：`ideIsMethodDeclaration`、`ideTypePositionAt`、`ideTextual*`、`ideContract*`、Lombok 字段检测、jar 查找都只对 `ideJavaFallbacksApply()` 为真的路径执行；`ideTextualTypeReferences`、`ideContractReferences`、Code Vision 的接口引用补全各自也带门控，非 Java 文件只接受语言服务的语义结果。
+- **调用链只对方法，不降级为引用列表**：`showChain` 先判方法；普通字段没有调用链，**只有 Java 文件才会启用 Lombok 字段检测**，带 Lombok 的字段会查询生成访问器（如 `@Data` → `getX/setX`）的调用方，查不到才提示生成的访问器；类型提示类型没有调用链；方法没有调用者时提示「当前方法没有被调用」。`#jar#` 源码标签没有语义索引，调用链和引用都直接提示这一点。普通引用仍走 ⌘+单击。
 - **LSP 返回的外部父类字段位置要落成 jar 标签**：`dsh-lsp-java` 已经把 `setReviserId` 解析到 `BaseEntity.reviserId`，但它返回的是 `/tmp/.../jar-sources/...` 外部 URI，不能直接 `openAt`。`openLspJarField` 只在 LSP 已经给出位置时，把路径还原成类 FQN 并用 jar 源码标签打开字段；**这不是 IDE 侧的语义解析**，不要在客户端重新沿 `extends` 猜字段。
 - **jar 里的接口/继承方法不能拿文件顶部冒充结果**：调用点双击时先尝试实现跳转；`-sources.jar` 里没有具体方法声明（例如 `getById` 继承自 `IService`，或 `getById` 被当成 Lombok getter 去找不存在的 `id` 字段）就提示「未找到定义」，绝对不要打开接口文件开头。只有找到方法声明且方法有方法体（或点击的是声明）时才打开 jar 源码。
 - 定义在依赖 jar 内时 → 自动去 sources jar 找源码（含「跳过 javadoc 里的 `{@link #x()}`」判定）
@@ -361,7 +363,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
     - **只列真正设置了这个属性的使用点**：`ideAnnotationBlock` 跨行取出注解参数区块（跳过字符串、支持嵌套括号），`ideAnnotationSetsAttribute` 判断有没有 `属性 = `；`value` 允许简写（参数里没有 `名字 =` 时算）。点 `bizNo` 时 `@OperateLog(operateType = …)` 不能算它的用法（用户实测反馈）。
     - **列号按原行算**：grep 回的是 trim 过的行，缩进的方法级注解要从原行的 `@` 开始扫，否则找不到参数区块（踩过：缩进 4 格的 `@OperateLog(` 一个都匹配不上）。
   - **注释不算代码**：所有文本兜底（调用方、类型引用、实现方、注解用法）都先 `ideIsCommentLine` 跳过整行注释（`//`、`/*`、`*`、`<!--`），行内匹配用 `ideCodeOnly` 剥掉行尾 `//` 注释（字符串里的 `//` 保留）。Javadoc 里写的 `@OperateLog(...)` 不是用法（用户实测反馈）。
-  - **访问器兜底（`getX/setX/isX`）只给字段用**：`ideTextualCallers` 的 `allowAccessors` 由调用方显式打开（`!isMethod`），并且收集访问器时同样走接收者类型校验；方法名恰好叫 `value` 时绝不能退回 `getValue(`。
+  - **Lombok 访问器语义只在 LSP**：IDE 不再猜字段，只保留 `openLspJarField` 把 LSP 返回的外部 `jar-sources` 位置映射成 jar 标签。不要重新引入 `openAccessorProperty`、`ideAccessorField`、`ideAccessorReferences`、`ideBeanFieldName` 或 `allowAccessors` 这类兜底；LSP 没答案就如实提示「未找到定义」。
   - 65-lsp **不跨片段调用** 30-code 的组件 helper：声明判定用本文件内的 `ideLineDeclaresMethod`（同形逻辑）。跨片段的函数声明在浏览器里出现过 `xxx is not defined`，注释里记一笔。
   - **注解属性只在属性真的存在时才打开**：`@Import(Foo.class)` 里的 `Foo` 是类型实参，`openAnnotationAttribute` 在 `ideAttributeLineIn` 找不到时必须 `return false`（踩过：点 `MapperScannerRegistrar` 打开了 `Import.java`）。
   - jar 标签**不进视图持久化**（`saveView` 过滤、`restoreView` 跳过旧数据）：下次会话没有原文可恢复，恢复出来只是一个读不出来的假文件。
@@ -752,7 +754,6 @@ platform/{contract,macos,windows,index}.js  平台层（macOS / Windows 的差�
 test/platform.mjs            平台层测试：两个实现满足同一契约
 test/diagnostics.mjs         诊断日志：环形缓冲、JSONL 文件、客户端上报
 test/harness.mjs             VM 夹具测试（含客户端平台层）
-test/inference.mjs            归属推断（bean 字段）
 test/maven.mjs                真实 ~/.m2 jar 端到端
 test/theme.mjs                主题：注册表/清单/文件一致、token 集合一致、读取器 400/404
 test/screenshot.mjs           截图：两平台命令行、授权错误归类、选区几何、编辑器接法

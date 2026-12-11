@@ -693,6 +693,47 @@ function ideTypePositionAt(line, character, name) {
 }
 
 /**
+ * The Lombok annotations that generate accessors for a field.
+ *
+ * A field itself has no call chain, but `@Data` / `@Getter` / `@Setter` on its
+ * class (or on the field) may generate accessors worth naming. This reads only
+ * the annotations in the declaring class and immediately above the field; it is
+ * not a general fallback for missing language-server answers.
+ *
+ * @returns `{ annotation, accessors }`, or undefined when no accessor is generated.
+ */
+function ideLombokFieldInfo(lines, name, lineIndex) {
+  if (!Array.isArray(lines) || typeof name !== 'string' || name === '') return undefined
+  const at = Math.max(0, Math.min(lines.length - 1, Number(lineIndex) || 0))
+  let classIndex = -1
+  for (let index = at; index >= 0; index -= 1) {
+    if (/\b(?:class|interface|enum|record)\b/.test(String(lines[index] ?? ''))) {
+      classIndex = index
+      break
+    }
+  }
+  if (classIndex < 0) return undefined
+  const names = []
+  const add = (text) => {
+    for (const match of String(text ?? '').matchAll(/@(Data|Getter|Setter|Value|Accessors)\b/g)) {
+      if (!names.includes(match[1])) names.push(match[1])
+    }
+  }
+  for (let index = Math.max(0, classIndex - 60); index < classIndex; index += 1) add(lines[index])
+  for (let index = Math.max(0, at - 6); index < at; index += 1) add(lines[index])
+  if (names.length === 0) return undefined
+  const has = (nameOf) => names.includes(nameOf)
+  const getter = has('Data') || has('Value') || has('Getter')
+  const setter = has('Data') || has('Setter')
+  if (!getter && !setter) return undefined
+  const capitalized = name.charAt(0).toUpperCase() + name.slice(1)
+  const accessors = []
+  if (getter) accessors.push(`get${capitalized}`)
+  if (setter) accessors.push(`set${capitalized}`)
+  return { annotation: `@${names[0]}`, accessors }
+}
+
+/**
  * One Git annotate cell per line, banded by commit.
  *
  * @param blames - `line → { author, date, time, uncommitted }` (1-based).
@@ -763,7 +804,9 @@ function ideRequestVision(store, tab, declarations, done) {
         if (!failed) {
           // A caller that holds the interface never names the implementation;
           // without the contract's references every override looks unused.
-          const contract = await ideContractReferences(store, tab.path, tab.text.split('\n'), declaration.name)
+          const contract = ideJavaFallbacksApply(tab.path)
+            ? await ideContractReferences(store, tab.path, tab.text.split('\n'), declaration.name)
+            : []
           const usages = ideVisionCount([...(references?.locations ?? []), ...contract], tab.path, line)
           const implemented = ideVisionCount(implementations?.locations, tab.path, line)
           // 缓存的是数字，不是句子：语言切换后同一份计数要能换成另一种文案。
@@ -1104,8 +1147,8 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // — except in a type position (`extends ServiceImpl<…>`), where "the
       // declaration" is the class itself and its "implementations" are every
       // subclass, which is not what the click means.
-      const declaresHere = javaFallbacks && ideIsMethodDeclaration(lineText, name)
-        && !ideTypePositionAt(lineText, position.character, name)
+      const typePosition = javaFallbacks && ideTypePositionAt(lineText, position.character, name)
+      const declaresHere = javaFallbacks && ideIsMethodDeclaration(lineText, name) && !typePosition
       let outcome
       let setupHint
       try {
@@ -1165,9 +1208,12 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         // 服务器已经正确解析到外部父类字段（Lombok 继承来的 reviserId），
         // 只是它的路径在工作区外；先把这个 LSP 位置落成 jar 标签，别丢掉。
         if (javaFallbacks && !declaresHere && await openLspJarField(locations[0], name)) return
+        // A type click (`extends BaseEntity`) must open that class, not ask for
+        // its subclasses: `goToImplementation` would answer with all 26 entities.
+        if (javaFallbacks && typePosition && await openLspJarLocation(locations[0])) return
         // 对调用点来说，接口方法本身不是「实际执行的代码」：先问实现，
         // 能落到工作区实现就打开；问不到再让后面的兜底决定是否提示找不到。
-        if (javaFallbacks && !declaresHere && await openImplementation(name, position, event)) return
+        if (javaFallbacks && !declaresHere && !typePosition && await openImplementation(name, position, event)) return
       }
 
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
@@ -1186,8 +1232,6 @@ function IdeCodeView({ tab, tr, store, navigate }) {
         store.setNotice(`${tr('alreadyAtDefinition')}: ${name}`)
         return
       }
-      // Lombok-style property: `getName()` has no method in the sources.
-      if (javaFallbacks && await openAccessorProperty(name, position)) return
       // A type name: the workspace declaration wins over a published jar copy.
       if (javaFallbacks && await openLocalType(name)) return
       // A type from a dependency: its source is readable when the artifact ships
@@ -1503,34 +1547,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   }
 
   /**
-   * Jump from an accessor call (`getName()`) to the field it reads.
-   *
-   * A Lombok class has no accessor in its sources, so the engine answers nothing
-   * and text search finds no method either; the property itself is the answer.
-   * Only a call with a receiver whose type is declared in this file qualifies —
-   * `getDetail()` may be an ordinary method, and it is tried first elsewhere.
-   *
-   * @returns whether a tab was opened.
-   */
-  const openAccessorProperty = async (name, position) => {
-    const root = store.getState().rootPath
-    const property = ideAccessorProperty(name)
-    if (root === '' || property === '') return false
-    const lineText = lines[position.line] ?? ''
-    const head = ideReceiverChain(lines, position.line, position.character).split('.')[0]
-    const declared = head === '' ? '' : ideDeclaredType(lines, head)
-    if (declared === '') return false
-    const found = await ideGrepQuery(root, `\\b${ideRegexEscape(property)}\\s*[;=,]`, { extensions: ['java'], caseSensitive: true })
-    if (found.ok !== true) return false
-    const target = found.matches.find((match) => String(match?.path ?? '').split('/').pop() === `${declared}.java`
-      && ideIsFieldDeclaration(match?.text, property))
-    if (target === undefined) return false
-    if (!store.openAt(target.path, target.line)) return false
-    store.setNotice(`\u2192 ${ideBasename(target.path)}:${target.line} \u00b7 ${tr('propertyLabel')}`)
-    return true
-  }
-
-  /**
    * The implementation of the method declared at the click.
    *
    * A click on an interface (or abstract) method declaration means "take me to
@@ -1614,6 +1630,26 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     })
     const jarFile = found.jar.split('/').pop() ?? ''
     store.setNotice(`\u2192 ${jarFile} \u203a ${typeName}.java:${index + 1}`)
+    return true
+  }
+
+  /** Open an external LSP answer at the line the server named. */
+  const openLspJarLocation = async (location) => {
+    if (typeof location?.path !== 'string') return false
+    const fqn = ideJarFqnOfLspSource(location)
+    if (fqn === '') return false
+    const found = await ideJarSourceQuery(fqn)
+    if (found.ok !== true || found.found !== true) return false
+    const lines = found.text.split('\n')
+    const index = Math.max(0, Math.min(lines.length - 1, Number(location.line) - 1))
+    store.openJarSource({
+      className: fqn,
+      jar: found.jar,
+      text: found.text,
+      line: index + 1,
+    })
+    const jarFile = found.jar.split('/').pop() ?? ''
+    store.setNotice(`\u2192 ${jarFile} \u203a ${fqn.split('.').pop()}.java:${index + 1}`)
     return true
   }
 
@@ -1709,30 +1745,20 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       // 同包推断落空不是「已处理」：让调用方给出最终的「未找到定义」。
       return found.ok === true && imported !== ''
     }
-    const fieldName = ideBeanFieldName(name)
     const jarLines = found.text.split('\n')
-    // getter 落到字段声明行；普通方法落到方法声明行（调用点不算），都没有就落在文件开头。
-    const target = fieldName === undefined
-      ? ideJarDeclarationLine(jarLines, name)
-      : jarLines.findIndex((text) => (
-        new RegExp(`^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*[\\w<>,\\[\\].? ]+\\b${fieldName}\\b\\s*(?:[;=])`).test(text)
-      ))
-    // 没有目标声明就绝不打开文件：`getById` 会被 ideBeanFieldName 当成
-    // Lombok 访问器去找 `id` 字段，找不到时旧代码同样会打开文件开头。
+    // 访问器不再由 IDE 猜字段；这里只处理真正的方法声明。jar 里的接口/抽象
+    // 方法没有方法体，调用点需要的是实现，不能拿接口本身冒充答案。
+    const target = ideJarDeclarationLine(jarLines, name)
     if (!ideJarTargetCanOpen(jarLines, target)) return false
-    if (fieldName === undefined && !ideJarMethodCanOpen(jarLines, target, lines[position.line] ?? '', name)) {
-      // 方法是接口/抽象 stub（没有方法体）时，调用点需要的是实现；没有找到
-      // 具体方法声明就让调用方提示「未找到定义」，不要用接口本身冒充结果。
-      return false
-    }
+    if (!ideJarMethodCanOpen(jarLines, target, lines[position.line] ?? '', name)) return false
     store.openJarSource({
       className: fqn,
       jar: found.jar,
       text: found.text,
-      line: target >= 0 ? target + 1 : undefined,
+      line: target + 1,
     })
     const jarFile = found.jar.split('/').pop() ?? ''
-    store.setNotice(`→ ${jarFile} › ${owner}.java${target >= 0 ? `:${target + 1}` : ''}`)
+    store.setNotice(`→ ${jarFile} › ${owner}.java:${target + 1}`)
     return true
   }
 
@@ -1767,7 +1793,36 @@ function idePickDeclaration(candidates, arityOf, callArity) {
    * The usage tree answers a different question, and a
    * caller that itself matters is one more Alt+click away.
    */
-  const showChain = (name, position, event) => showUsages(name, position, event, { tree: true })
+  function showChain(name, position, event) {
+    // Dependency sources have no semantic index: say so instead of presenting
+    // a text match as a call chain.
+    if (String(tab.path).startsWith('#jar#')) {
+      store.setNotice(tr('jarSourceNoSemantic'))
+      return
+    }
+    const lineText = String(lines[position.line] ?? '')
+    const afterName = lineText.slice(position.character + String(name ?? '').length).trimStart()
+    if (afterName.startsWith('(')) {
+      // Only callers matter here: never fall back to a reference list.
+      return showUsages(name, position, event, { tree: true, chainOnly: true })
+    }
+    if (ideJavaFallbacksApply(tab.path) && ideTypePositionAt(lineText, position.character, name)) {
+      store.setNotice(tr('chainNoType'))
+      return
+    }
+    const lombok = ideJavaFallbacksApply(tab.path) ? ideLombokFieldInfo(lines, name, position.line) : undefined
+    if (lombok !== undefined) {
+      // A Lombok field has no direct call chain, but its generated accessors
+      // do. Let the normal semantic reference query collect those call sites.
+      return showUsages(name, position, event, {
+        tree: true,
+        chainOnly: true,
+        fieldChain: true,
+        lombok,
+      })
+    }
+    store.setNotice(tr('chainNoField'))
+  }
 
   /** 旧的递归调用链已停用（保留就地回滚的余地）。 */
   const showChainLegacy = async (name, position, event) => {
@@ -1802,6 +1857,12 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
       return
     }
+    // The language server indexes workspace files only; a jar tab has no
+    // semantic references. Do not dress text matches up as semantic results.
+    if (String(tab.path).startsWith('#jar#')) {
+      store.setNotice(tr('jarSourceNoSemantic'))
+      return
+    }
     try {
       // An interface, an abstract method and a concrete one all answer here:
       // implementations and callers are separated so a click on the contract
@@ -1812,6 +1873,18 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       const anchor = popupAt(event)
       const sectionsOf = (grouped) => {
         const sections = []
+        if (options.chainOnly === true) {
+          const callers = (grouped.callers ?? []).filter((row) => row.methodScope !== 'import')
+          if (callers.length === 0) return []
+          const count = callers.reduce((sum, row) => sum + (Number(row.uses) || 1), 0)
+          return [{
+            key: 'callers',
+            title: `${tr('tabCallers')} (${count})`,
+            rows: callers,
+            count,
+            tree: true,
+          }]
+        }
         if ((grouped.implementations ?? []).length > 0) {
           sections.push({ key: 'impl', title: `${tr('tabImplements')} (${grouped.implementations.length})`, rows: grouped.implementations })
         }
@@ -1857,6 +1930,31 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         setPopup({ name, sections: partialSections, ms: partial.ms, phases: partial.phases, ...anchor })
       })
       const sections = sectionsOf(grouped)
+      if (options.chainOnly === true) {
+        if (sections.length === 0) {
+          const setupHint = ideLspSetupHint(store, tab.path, typeof grouped.failed === 'string' ? grouped.failed : '')
+          if (setupHint !== undefined) {
+            store.setLspPrompt({ id: setupHint.id })
+            return
+          }
+          if (options.fieldChain === true) {
+            if (options.lombok !== undefined) {
+              store.setNotice(tr('chainLombokField', {
+                annotation: options.lombok.annotation,
+                accessors: options.lombok.accessors.join(' / '),
+              }))
+            } else {
+              store.setNotice(tr('chainNoFieldCallers'))
+            }
+            return
+          }
+          store.setNotice(tr('chainNoCallers'))
+          return
+        }
+        store.setNotice('')
+        setPopup({ name, sections, ms: grouped.ms, phases: grouped.phases, ...anchor })
+        return
+      }
       if (sections.length === 0) {
         // 服务器根本没接上这个语言：给安装引导，而不是「没有已知调用点」。
         const setupHint = ideLspSetupHint(store, tab.path, typeof grouped.failed === 'string' ? grouped.failed : '')

@@ -1,6 +1,6 @@
 {
   "name": "dsh-ide-window",
-  "version": "0.5.22",
+  "version": "0.5.23",
   "description": "Code workspace for DeepSeek Harness: a centre panel with a workspace file tree, editor tabs and live-updating source; the left navigation column hides while it is open.",
   "type": "module",
   "icon": "icon.svg",
@@ -37,7 +37,7 @@
   "scripts": {
     "build": "node build.mjs",
     "check": "node --check index.js && node --check client.js",
-    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/grep.mjs && node test/status.mjs && node test/git.mjs && node test/merge.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/inference.mjs && node test/maven.mjs && node test/detect.mjs && node test/theme.mjs && node test/screenshot.mjs && node test/guard.mjs && node test/guide.mjs && node test/i18n.mjs"
+    "test": "node test/platform.mjs && node test/diagnostics.mjs && node test/grep.mjs && node test/status.mjs && node test/git.mjs && node test/merge.mjs && node test/harness.mjs && node test/data-bridge.mjs && node test/maven.mjs && node test/detect.mjs && node test/theme.mjs && node test/screenshot.mjs && node test/guard.mjs && node test/guide.mjs && node test/i18n.mjs"
   },
   "dsh": {
     "bundle": {

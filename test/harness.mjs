@@ -1767,7 +1767,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const source = grabSource('jumpToDefinition', '30-code.js')
   const fallback = grabSource('openLocalDeclaration', '30-code.js')
   const mapperJump = grabSource('openMapperStatement', '30-code.js')
-  const accessor = grabSource('openAccessorProperty', '30-code.js')
   const typeLookup = grabSource('openLocalType', '30-code.js')
   const implementation = grabSource('openImplementation', '30-code.js')
   // 打开「已编辑」卡片里的文件时要落到被改的那一行，不是第 1 行。
@@ -1788,8 +1787,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(matcher('        service.page(query);', 'page') === false, '调用不是声明')
   const receiverOf = new Function(`${sourceFunction('ideReceiverToken', '65-lsp.js')}\nreturn ideReceiverToken`)()
   const declaredTypeOf = new Function(`${sourceFunction('ideDeclaredType', '65-lsp.js')}\nreturn ideDeclaredType`)()
-  const accessorProperty = new Function(`${sourceFunction('ideAccessorProperty', '65-lsp.js')}\nreturn ideAccessorProperty`)()
-  const receiverOfCall = new Function(`${sourceFunction('ideReceiverToken', '65-lsp.js')}\n${sourceFunction('ideReceiverOfCall', '65-lsp.js')}\nreturn ideReceiverOfCall`)()
   const receiverChain = new Function(`${sourceFunction('ideReceiverChain', '65-lsp.js')}\nreturn ideReceiverChain`)()
   // 同名重载的取舍：先数实参，再挑形参个数对得上的声明。
   const parenIndexOf = new Function(`${sourceFunction('ideParenIndex', '65-lsp.js')}\nreturn ideParenIndex`)()
@@ -1806,7 +1803,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'store', 'tab', 'tr', 'navigate', 'setPopup', 'openFromJar', 'popupAt', 'ideBasename',
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
-      'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'openLspJarField', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarField', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration', 'ideLspSetupHint',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
@@ -1818,7 +1815,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       ${grabSource('ideDeclarationCandidates', '30-code.js')}
       ${fallback}
       ${mapperJump}
-      ${accessor}
       ${typeLookup}
       ${implementation}
       ${source}
@@ -1848,12 +1844,11 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       async () => ({ ok: true, matches: greps }),
       options.lsp ?? (async () => ({ locations: [] })),
       options.implementations ?? (async () => []),
-      accessorProperty,
       fieldDeclaration,
       async () => false,
+      options.openLspJarLocation ?? (async () => false),
       typeDeclaration,
       (root, path) => `${root}/${path}`,
-      receiverOfCall,
       receiverChain,
       false,
       parenIndexOf,
@@ -2046,6 +2041,68 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(typePosition('    public String greet() {', 18, 'greet') === false,
     'a method declaration is not a type')
 
+  const lombokOf = new Function(`${grabSource('ideLombokFieldInfo', '30-code.js')}\nreturn ideLombokFieldInfo`)()
+  const dataLines = ['@Data', 'public class Entity {', '    private Long creatorId;', '}']
+  const data = lombokOf(dataLines, 'creatorId', 2)
+  check(data?.annotation === '@Data' && data.accessors.join(',') === 'getCreatorId,setCreatorId',
+    'a Lombok field names its generated accessors', JSON.stringify(data))
+  const getterLines = ['@Getter', 'public class Entity {', '    private String name;', '}']
+  const getter = lombokOf(getterLines, 'name', 2)
+  check(getter?.annotation === '@Getter' && getter.accessors.join(',') === 'getName',
+    'a class-level getter only generates a getter', JSON.stringify(getter))
+  check(lombokOf(['public class Entity {', '    private String name;', '}'], 'name', 1) === undefined,
+    'a plain field has no Lombok accessor')
+
+  // 调用链手势：方法才询问调用方；字段只给 Lombok 提示；jar 源码说明无索引。
+  {
+    const chainOf = new Function('store', 'tr', 'tab', 'lines', 'showUsages', 'ideJavaFallbacksApply', [
+      sourceFunction('ideRegexEscape', '65-lsp.js'),
+      grabSource('ideTypePositionAt', '30-code.js'),
+      grabSource('ideLombokFieldInfo', '30-code.js'),
+      grabSource('showChain', '30-code.js'),
+      'return showChain',
+    ].join('\n'))
+    const make = (path, lines) => {
+      const calls = []
+      const notices = []
+      const store = { setNotice: (text) => notices.push(text) }
+      const tr = (key, params) => (params === undefined ? key : `${key}:${JSON.stringify(params)}`)
+      const tab = { path }
+      return {
+        chain: chainOf(store, tr, tab, lines, (name, position, event, options) => calls.push(options), (path) => String(path).endsWith('.java')),
+        calls,
+        notices,
+      }
+    }
+    const method = make('/ws/A.java', ['void run() {', '}'])
+    method.chain('run', { line: 0, character: 5 }, {})
+    check(method.calls.length === 1 && method.calls[0]?.chainOnly === true,
+      'a method chain asks only for callers', JSON.stringify(method.calls))
+    const field = make('/ws/A.java', ['@Data', 'public class A {', '    private Long creatorId;', '}'])
+    field.chain('creatorId', { line: 2, character: 18 }, {})
+    check(field.calls.length === 1 && field.calls[0]?.fieldChain === true,
+      'a Lombok field asks for its generated accessor callers', JSON.stringify(field.calls))
+    const plain = make('/ws/A.java', ['public class A {', '    private Long creatorId;', '}'])
+    plain.chain('creatorId', { line: 1, character: 18 }, {})
+    check(plain.calls.length === 0 && String(plain.notices.at(-1)).includes('chainNoField'),
+      'a plain field reports no chain', JSON.stringify(plain.notices))
+    const jar = make('#jar#com.x.A', ['public class A {'])
+    jar.chain('A', { line: 0, character: 13 }, {})
+    check(jar.calls.length === 0 && String(jar.notices.at(-1)).includes('jarSourceNoSemantic'),
+      'a jar source reports no semantic index', JSON.stringify(jar.notices))
+    const nonJava = make('/ws/A.ts', ['@Data', 'class A {', '  id: number;', '}'])
+    nonJava.chain('id', { line: 2, character: 2 }, {})
+    check(nonJava.calls.length === 0 && String(nonJava.notices.at(-1)).includes('chainNoField'),
+      'Lombok detection never runs for a non-Java field', JSON.stringify(nonJava.notices))
+  }
+
+  {
+    const contractOf = new Function('ideJavaFallbacksApply', `async ${sourceFunction('ideContractReferences', '66-callchain.js')}\nreturn ideContractReferences`)((path) => String(path).endsWith('.java'))
+    const untouched = { getState: () => { throw new Error('non-Java contract scan must not read the workspace') } }
+    check((await contractOf(untouched, '/ws/A.ts', [], 'run')).length === 0,
+      'contract scanning is skipped for non-Java files')
+  }
+
   // A MyBatis mapper method has no Java body: the click must land on the XML
   // statement, not on the "this is the definition" message.
   const mapperBuild = build(
@@ -2073,7 +2130,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'store', 'tab', 'tr', 'navigate', 'setPopup', 'openFromJar', 'popupAt', 'ideBasename',
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
-      'ideLspQuery', 'ideTextualImplementations', 'ideAccessorProperty', 'ideIsFieldDeclaration', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverOfCall', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarField', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
@@ -2120,11 +2177,11 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       grep,
       async () => ({ locations: [] }),
       async () => [],
-      accessorProperty,
       fieldDeclaration,
+      async () => false,
+      async () => false,
       typeDeclaration,
       (root, path) => `${root}/${path}`,
-      receiverOfCall,
       receiverChain,
       false,
     )
@@ -2134,8 +2191,26 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   }
   check(mapperBuild !== undefined, 'the mapper fixture is wired', 'built')
 
-  // 双击 Lombok 属性访问器：跳到字段，而不是某个同名方法。
-  const propertyClick = build({ definition: async () => ({ locations: [], ms: 3 }) }, true, {
+  // 类型位置（`extends BaseEntity`）有外部 LSP 结果时打开该类型，不能问实现。
+  {
+    const calls = []
+    const mapped = []
+    const typed = build({ definition: async () => ({ locations: [
+      { path: '/tmp/index/jar-sources/x/cn/yibuyun/platform/framework/base/entity/BaseEntity.java', line: 21 },
+    ], ms: 2 }) }, false, {
+      lines: ['public class ReconBillEntity extends BaseEntity {'],
+      lsp: async (payload) => { calls.push(payload.operation); return { locations: [] } },
+      openLspJarLocation: async (location) => { mapped.push(location); return true },
+    })
+    const line = 'public class ReconBillEntity extends BaseEntity {'
+    await typed.api.jump('BaseEntity', { line: 0, character: line.indexOf('BaseEntity') }, { clientX: 10, clientY: 10 })
+    check(mapped.length === 1, 'an external type position opens its jar source', JSON.stringify(mapped))
+    check(!calls.includes('goToImplementation'),
+      'a type position never asks for implementations', calls.join(','))
+  }
+
+  // 访问器兜底已删除：LSP 没有答案时，IDE 不再自己猜字段。
+  const noAccessorFallback = build({ definition: async () => ({ locations: [], ms: 2 }) }, true, {
     lines: [
       'class B {',
       '  private final Entity entity;',
@@ -2143,14 +2218,12 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     ],
     greps: [
       { path: 'entity/Entity.java', line: 5, text: '    private String name;' },
-      { path: 'entity/Entity.java', line: 20, text: '    public String getName() { return name; }' },
     ],
   })
-  const propertyLine = '  void m() { entity.getName().trim(); }'
-  await propertyClick.api.jump('getName', { line: 2, character: propertyLine.indexOf('getName') }, { clientX: 10, clientY: 10 })
-  const propertyNotice = String(propertyClick.notices.slice(-1)[0] ?? '')
-  check(propertyNotice.includes('Entity.java:5') && propertyNotice.includes('propertyLabel'),
-    'an accessor click jumps to the property', propertyNotice)
+  await noAccessorFallback.api.jump('getName', { line: 2, character: 24 }, { clientX: 10, clientY: 10 })
+  check(String(noAccessorFallback.notices.slice(-1)[0] ?? '').includes('noDefinition'),
+    'without an LSP answer an accessor is not guessed from source text',
+    JSON.stringify(noAccessorFallback.notices))
 
   // 服务器把点击位置当答案时，同样按「进实现」处理。
   const samePosition = build({ definition: async () => ({ locations: [{ path: 'pkg/B.java', line: 1 }], ms: 4 }) }, true, {
@@ -3634,6 +3707,7 @@ function floatTranscriptSource() {
     'const ideLspPayload = (store, operation, path, position) => ({ path, position })',
     'const ideLspQuery = async (payload) => ({ locations: refsOf(payload.path, payload.position.line + 1) })',
     'const ideLspFailureText = () => "lsp-failed"',
+    'const ideJavaFallbacksApply = () => true',
     'const ideContractReferences = async () => []',
     'const ideTextualCallers = async () => []',
     sourceFunction('ideDeclarations', '30-code.js'),
@@ -3773,7 +3847,6 @@ function floatTranscriptSource() {
     sourceFunction('ideRegexEscape', '65-lsp.js'),
     sourceFunction('ideReceiverChain', '65-lsp.js'),
     sourceFunction('ideDeclaredType', '65-lsp.js'),
-    sourceFunction('ideAccessorNames', '65-lsp.js'),
     sourceFunction('ideParenIndex', '65-lsp.js'),
     sourceFunction('ideArityAt', '65-lsp.js'),
     sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
@@ -3820,27 +3893,6 @@ function floatTranscriptSource() {
   check(JSON.stringify(fiveParam.map((row) => row.line)) === '[8]', 'a bare call in the declaring file counts, and the other overload does not', JSON.stringify(fiveParam.map((row) => row.line)))
   check(JSON.stringify(threeParam.map((row) => row.line)) === '[11]', 'each overload keeps its own bare call', JSON.stringify(threeParam.map((row) => row.line)))
   check(fiveParam.every((row) => row.path === '/ws/Impl.java'), 'a bare call in another file is not a caller', JSON.stringify(fiveParam.map((row) => row.path)))
-
-  // 方法名是 `value` 时不能退回 `getValue(`：那是另一个方法（Mockito 的访问器），
-  // 只有「点的是字段」并且接收者类型对得上时才允许访问器兜底。
-  const accessorFiles = {
-    '/ws/Holder.java': ['class Holder {', '    Entity entity;', '    void run() {', '        entity.getValue();', '    }', '}'],
-    '/ws/MockTest.java': ['class MockTest {', '    void t(ArgumentCaptor<Entity> captor) {', '        assertThat(captor.getValue());', '    }', '}'],
-  }
-  const accessorStore = {
-    getState: () => ({ rootPath: '/ws', sessionId: 's' }),
-    readText: async (sessionId, root, path) => ({ ok: true, value: (accessorFiles[path] ?? []).join('\n') }),
-  }
-  const accessorMatches = [
-    { path: '/ws/Holder.java', line: 4, text: accessorFiles['/ws/Holder.java'][3] },
-    { path: '/ws/MockTest.java', line: 3, text: accessorFiles['/ws/MockTest.java'][2] },
-  ]
-  const accessorOf = textualCallers(() => ({ ok: true, matches: accessorMatches }))
-  const methodClick = await accessorOf(accessorStore, '/ws/Entity.java', { line: 1, character: 17 }, 'value', 10, { requireReceiver: true, ownerNames: ['Entity'] })
-  check(methodClick.length === 0, 'a method named value does not fall back to getValue callers', JSON.stringify(methodClick))
-  const fieldClick = await accessorOf(accessorStore, '/ws/Entity.java', { line: 1, character: 17 }, 'value', 10, { requireReceiver: true, allowAccessors: true, ownerNames: ['Entity'] })
-  check(fieldClick.length === 1 && fieldClick[0].path === '/ws/Holder.java',
-    'the accessor fallback keeps the receiver type check', JSON.stringify(fieldClick.map((row) => `${row.path}:${row.line}`)))
 
   // 注释里的调用不是调用方。
   const commentMatches = [
@@ -4604,6 +4656,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     ${sourceFunction('ideCodeOnly', '65-lsp.js')}
     ${grabSource('ideIsTypeDeclaration', '65-lsp.js')}
     ${grabSource('ideIsFieldDeclaration', '65-lsp.js')}
+    const ideJavaFallbacksApply = (path) => String(path).endsWith('.java')
     const ideGrepQuery = async () => ({ ok: true, matches: [
       { path: 'src/Application.java', line: 12, text: '@MapperScan("com.x.mapper")' },
       { path: 'src/Config.java', line: 3, text: 'public interface MapperScan {' },
@@ -4613,8 +4666,10 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     async ${sourceFunction('ideTextualTypeReferences', '65-lsp.js')}
     return ideTextualTypeReferences
   `)()
-  const typeRows = await typeRefsOf({ getState: () => ({ rootPath: '/ws' }) }, 'MapperScan', 10)
+  const typeRows = await typeRefsOf({ getState: () => ({ rootPath: '/ws' }) }, '/ws/src/X.java', 'MapperScan', 10)
   check(typeRows.length === 2, '类型引用排除了声明行', JSON.stringify(typeRows.map((row) => `${row.path}:${row.line}`)))
+  const nonJavaTypeRows = await typeRefsOf({ getState: () => ({ rootPath: '/ws' }) }, '/ws/src/X.ts', 'MapperScan', 10)
+  check(nonJavaTypeRows.length === 0, '类型引用文本扫描不处理非 Java 文件', JSON.stringify(nonJavaTypeRows))
   check(typeRows[0]?.line === 12 && typeRows[1]?.line === 8, '注解与 import 都算类型引用', JSON.stringify(typeRows))
 
   // 方法参数的类型没有写在行首：jar 源码里 `importingClassMetadata.getX()` 也要能定位。
@@ -4746,7 +4801,6 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     const ideWithSnippets = async (store, list) => list
     const ideLspFailureText = () => ''
     const ideContractReferences = async () => { calls.push('contract'); return [] }
-    const ideAccessorReferences = async () => { calls.push('accessor'); return [] }
     const ideTextualCallers = async () => { calls.push('textual'); return [] }
     const ideTextualImplementations = async () => { calls.push('implText'); return [] }
     async ${sourceFunction('ideLspBrowse', '65-lsp.js')}
@@ -4768,7 +4822,7 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
 
   const javaCalls = []
   const java = await makeBrowse(javaCalls)(fakeStore, '/ws/src/A.java', position, limits, undefined, undefined, 'active')
-  check(javaCalls.includes('accessor') && javaCalls.includes('textual') && javaCalls.includes('implText'),
+  check(javaCalls.includes('textual') && javaCalls.includes('implText'),
     'Java 文件仍然走文本兜底', javaCalls.join(','))
   check(Array.isArray(java?.textual) && java.textual.length === 0, 'Java 的文本兜底结果如实为空', JSON.stringify(java?.textual))
 }

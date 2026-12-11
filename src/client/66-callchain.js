@@ -63,6 +63,8 @@ async function ideInterfacePathsOf(root, name) {
  * @returns `{ path, line }[]`, empty when the class overrides no such method.
  */
 async function ideContractReferences(store, path, lines, name) {
+  // `implements` scanning is Java-specific; never feed another language into it.
+  if (!ideJavaFallbacksApply(path)) return []
   const root = store.getState().rootPath
   if (root === '' || typeof name !== 'string' || name === '') return []
   const contracts = ideContractNames(lines)
@@ -257,11 +259,11 @@ async function ideCallChain(store, root, options = {}) {
     const lineText = String(lines[node.position.line] ?? '')
     const afterName = lineText.slice(node.position.character + String(node.name ?? '').length)
     if (!afterName.trimStart().startsWith('(')) return []
-    const ownerNames = [ideClassName(node.path), ...ideContractNames(lines)].filter((name) => name !== '')
+    const ownerNames = ideJavaFallbacksApply(node.path)
+      ? [ideClassName(node.path), ...ideContractNames(lines)].filter((name) => name !== '')
+      : []
     const rows = await ideTextualCallers(store, node.path, node.position, node.name, IDE_CHAIN_CHILDREN, {
       requireReceiver: !/\bstatic\b/.test(lineText),
-      // 调用链上的节点永远是方法：不要退回 `getX(` 那种属性访问器。
-      allowAccessors: false,
       ownerNames,
     }).catch(() => [])
     if (rows.length === 0) return []

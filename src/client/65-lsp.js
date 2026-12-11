@@ -156,150 +156,7 @@ async function ideLspDefinition(store, tabPath, position, symbolName, timeline, 
   let located = jarSource ? [] : await request('goToDefinition')
   if (!jarSource && located.length === 0 && options.implementationFallback !== false) located = await request('goToImplementation')
 
-  const fieldName = ideJavaFallbacksApply(tabPath) ? ideBeanFieldName(symbolName) : undefined
-  // Everything below is bean-accessor work: any other symbol is answered by the
-  // one query above, with no file read at all.
-  if (fieldName === undefined) return located
-
-  if (located.length === 0) {
-    // A Lombok accessor the server cannot resolve has no declaration to follow;
-    // the field is still in the open file, so that is the last resort.
-    const started = ideNow()
-    const lines = await ideFileLines(store, tabPath)
-    timeline?.mark('read', ideNow() - started)
-    const line = lines === null ? 0 : ideFindFieldLine(lines, fieldName)
-    if (line > 0) return [{ path: tabPath, line, character: 0 }]
-    // The property may live in another class: `Type::getValue` names it.
-    const owned = await ideAccessorOwnerField(store, tabPath, position, fieldName)
-    return owned === undefined ? located : [owned]
-  }
-
-  if (located.length > 1) return located
-
-  // The server usually resolves a Lombok accessor straight to its field, and
-  // reading the destination is cheaper than a second query. Only an accessor
-  // that resolved to its own body still needs the field resolved on its behalf.
-  const started = ideNow()
-  const lines = await ideFileLines(store, located[0].path)
-  timeline?.mark('read', ideNow() - started)
-  if (lines === null) return located
-  // The destination declares the *accessor* (its own name followed by a
-  // parameter list) when it did not resolve to the field; a field line carries
-  // the property name instead, so the accessor name is what decides this.
-  if (!ideLineHasMethodAt(lines[located[0].line - 1], symbolName)) return located
-  const field = await ideAccessorField(store, located[0], fieldName, lines, timeline)
-  return field === undefined ? located : [field, ...located.slice(1)]
-}
-
-/**
- * The class named before `::` on the clicked line, as in `Type::getValue`.
- *
- * A method reference is the one accessor call that states its owner in the
- * source, so a Lombok getter the engine cannot resolve still has somewhere to go.
- */
-function ideMethodRefOwner(lineText, column) {
-  const before = String(lineText ?? '').slice(0, Math.max(0, column))
-  const match = /([A-Z][\w$]*)\s*::\s*[\w$]*$/.exec(before)
-  return match === null ? '' : match[1]
-}
-
-/**
- * Resolve a Lombok accessor through its owner's source file.
- *
- * Used when the engine returns no declaration and the field is not in the open
- * file: `ExchangeRateInnerResp::getBusinessDate` names the class, so the field is
- * looked up in that class's own file.
- */
-async function ideAccessorOwnerField(store, tabPath, position, fieldName) {
-  const lines = await ideFileLines(store, tabPath)
-  if (lines === null) return undefined
-  const owner = ideMethodRefOwner(lines[position.line] ?? '', position.character)
-  if (owner === '') return undefined
-  const found = await store.searchFiles(`${owner}.java`)
-  if (found.ok !== true) return undefined
-  const target = found.matches.find((match) => match.path.split('/').pop() === `${owner}.java`)
-  if (target === undefined) return undefined
-  const ownerLines = await ideFileLines(store, target.path)
-  if (ownerLines === null) return undefined
-  const line = ideFindFieldLine(ownerLines, fieldName)
-  return line > 0 ? { path: target.path, line, character: 0 } : undefined
-}
-
-/**
- * The 1-based line of a field declaration for `name`, or `0`.
- *
- * Deliberately strict: the name must be followed by `;` or `=`, so a method
- * returning the same type (`name(`) or a call (`name(arg)`) never matches.
- */
-function ideFindFieldLine(lines, name) {
-  const pattern = new RegExp(
-    '^\\s*(?:(?:private|protected|public|final|static|transient|volatile)\\s+)*'
-    + `[\\w$<>\\[\\],.?]+(?:\\s+[\\w$<>\\[\\],.?]+)*\\s+${name}\\s*(?:[;=])`,
-  )
-  for (let index = 0; index < lines.length; index += 1) {
-    if (pattern.test(lines[index])) return index + 1
-  }
-  return 0
-}
-
-/** Whether `word` is followed by a parameter list on that line (a method, not a field). */
-function ideLineHasMethodAt(line, word) {
-  if (typeof line !== 'string') return false
-  const column = ideFindWordColumn(line, word)
-  if (column < 0) return false
-  let index = column + word.length
-  while (index < line.length && (line[index] === ' ' || line[index] === '\t')) index += 1
-  return line[index] === '('
-}
-
-/**
- * Resolve a bean accessor to the property it reads or writes.
- *
- * The definition of `setSuspendedCount` is the setter's own body, which is not
- * where a Java developer wants to land when following a property. The field name
- * follows from the method name, so this finds that identifier inside the
- * accessor and asks the language server for *its* definition — the field
- * declaration, resolved semantically rather than guessed from the text.
- *
- * @returns the field's location, or `undefined` when the accessor is abstract,
- *   generated, or already resolves to the field itself.
- */
-async function ideAccessorField(store, location, fieldName, lines, timeline) {
-  if (fieldName === undefined || typeof location?.path !== 'string') return undefined
-  if (lines === null || lines === undefined) return undefined
-  const from = Math.max(0, location.line - 1)
-  const to = Math.min(lines.length, from + 14)
-  // `this.<field>` is the unambiguous spelling a setter uses; a bare occurrence
-  // could be the parameter of the same name, so it is only the fallback. Either
-  // way a column inside the parameter list is skipped.
-  const candidates = []
-  for (let index = from; index < to; index += 1) {
-    const line = lines[index]
-    const column = ideFindWordColumn(line, fieldName)
-    if (column < 0 || ideInsideParens(line, column)) continue
-    const before = line.slice(Math.max(0, column - 5), column)
-    candidates.push({ index, column, qualified: /this\.$/.test(before) })
-  }
-  candidates.sort((left, right) => Number(right.qualified) - Number(left.qualified))
-  for (const candidate of candidates) {
-    const { index, column } = candidate
-    try {
-      const started = ideNow()
-      const result = await ideLspQuery({
-        operation: 'goToDefinition',
-        filePath: ideAbs(store.getState().rootPath, location.path),
-        workspaceRoot: store.getState().rootPath,
-        position: { line: index, character: column },
-      })
-      timeline?.mark('field', ideNow() - started)
-      const field = (result.locations ?? [])[0]
-      if (field !== undefined && field.path === location.path && field.line !== location.line) return field
-    } catch (error) {
-      void error
-      return undefined
-    }
-  }
-  return undefined
+  return located
 }
 
 /** A monotonic timestamp, falling back to the clock when `performance` is absent. */
@@ -308,13 +165,7 @@ function ideNow() {
   return performance !== undefined && typeof performance.now === 'function' ? performance.now() : Date.now()
 }
 
-/**
- * One interaction's timings.
- *
- * Navigation latency is dominated by round trips, so the useful thing to ship is
- * a measurement: every interaction reports where its milliseconds went, in the
- * banner and the console. Nothing is kept between interactions.
- */
+/** One interaction's timings. */
 function ideTimeline() {
   const started = ideNow()
   const marks = []
@@ -340,10 +191,6 @@ function ideTimeline() {
   }
 }
 
-/** How many accessor call sites may be checked before giving up on an anchor. */
-const IDE_MAX_ANCHOR_TRIES = 8
-
-/** The property a Java bean accessor works on: `getX`/`setX`/`isX` \u2192 `x`. */
 /**
  * The line declaring an annotation attribute, ignoring mentions in comments.
  *
@@ -397,39 +244,6 @@ function ideAnnotationTypeAt(lines, position) {
     }
   }
   return last[1]
-}
-
-function ideBeanFieldName(name) {
-  const match = /^(?:get|set|is)([A-Z][\w$]*)$/.exec(typeof name === 'string' ? name : '')
-  if (match === null) return undefined
-  return match[1].charAt(0).toLowerCase() + match[1].slice(1)
-}
-
-/** Column of one whole-word occurrence, or `-1`. */
-function ideFindWordColumn(line, word) {
-  const pattern = new RegExp(`(^|[^\\w$])(${word})(?![\\w$])`)
-  const match = pattern.exec(line)
-  if (match === null) return -1
-  return match.index + match[1].length
-}
-
-/** Whether a column sits inside a parameter list on that line. */
-function ideInsideParens(line, column) {
-  let depth = 0
-  for (let index = 0; index < column && index < line.length; index += 1) {
-    if (line[index] === '(') depth += 1
-    else if (line[index] === ')') depth = Math.max(0, depth - 1)
-  }
-  return depth > 0
-}
-
-/** Every line of one workspace file, or `null` when it cannot be read. */
-async function ideFileLines(store, path) {
-  const state = store.getState()
-  if (typeof state.sessionId !== 'string' || state.rootPath === '') return null
-  const result = await store.readText(state.sessionId, state.rootPath, path)
-  if (!result.ok) return null
-  return String(result.value).split('\n')
 }
 
 /** Read one line of one file, memoised per call so a popup costs one read per file. */
@@ -705,14 +519,6 @@ async function ideWithSnippets(store, locations) {
   return rows
 }
 
-/** Java accessor names a property implies: `docId` → `getDocId`, `setDocId`, `isDocId`. */
-function ideAccessorNames(name) {
-  const base = typeof name === 'string' ? name : ''
-  if (base === '') return []
-  const capitalized = base.charAt(0).toUpperCase() + base.slice(1)
-  return [`get${capitalized}`, `set${capitalized}`, `is${capitalized}`]
-}
-
 /** Files one textual caller search may read while checking receivers. */
 const IDE_MAX_TEXTUAL_FILES = 12
 
@@ -721,11 +527,14 @@ function ideRegexEscape(text) {
   return String(text ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-/** The property an accessor name implies: `getName` → `name`, `isActive` → `active`. */
+/** The property an accessor name implies: `getName` → `name`, `getURL` → `URL`. */
 function ideAccessorProperty(name) {
   const match = /^(?:get|set|is)([A-Z][\w$]*)$/.exec(String(name ?? ''))
   if (match === null) return ''
-  return match[1].charAt(0).toLowerCase() + match[1].slice(1)
+  const rest = match[1]
+  // Same acronym rule as the language server: `getURL` names `URL`, not `uRL`.
+  if (rest.length >= 2 && rest[0] === rest[0].toUpperCase() && rest[1] === rest[1].toUpperCase()) return rest
+  return rest.charAt(0).toLowerCase() + rest.slice(1)
 }
 
 /** Whether one line declares a type named `name` (`public class Name {`). */
@@ -743,27 +552,6 @@ function ideIsFieldDeclaration(text, name) {
   if (/^(?:return|throw|else|if|for|while|switch|case|yield|assert|System)\b/.test(text.trim())) return false
   const pattern = new RegExp(`^\\s*(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*[A-Za-z_$][\\w$<>\\[\\],.?]*\\s+${ideRegexEscape(name)}\\s*[;=]`)
   return pattern.test(text)
-}
-
-/**
- * The receiver a call is made on, including a chain broken across lines.
- *
- * `paymentRecordOrderRelationRepository` on the line above and
- * `.listByPaymentTradeNos(...)` on this one is one expression; reading only the
- * current line loses the receiver and the owner of the method with it.
- */
-function ideReceiverOfCall(lines, line, character) {
-  const text = String((lines ?? [])[line] ?? '')
-  const before = text.slice(0, Math.max(0, character))
-  if (before.trim() !== '' && !/^\s*\./.test(text)) return ideReceiverToken(before)
-  for (let index = line - 1; index >= 0 && index >= line - 16; index -= 1) {
-    const previous = String(lines[index] ?? '').trim()
-    if (previous === '') continue
-    const match = /([A-Za-z_$][\w$]*)\s*$/.exec(previous)
-    if (match !== null) return match[1]
-    if (!/[.([,]\s*$/.test(previous)) return ''
-  }
-  return ''
 }
 
 /**
@@ -916,15 +704,11 @@ function ideArityAt(lines, line, column) {
 /**
  * Text fallback for symbols the engine reports no usages for.
  *
- * Two shapes matter:
- *  - a **method**: search its own name at call sites, and for a non-static one
- *    keep only receiver calls (`service.detail(...)`) — a bare `detail(...)` is
- *    usually a different local helper. The exception is a bare call in the file
- *    that declares the method: a private method cannot be reached from anywhere
- *    else, so there the argument count decides between overloads;
- *  - a **field** (Lombok-style property): the field has no accessor in the
- *    sources and references on it answer only its declaration, so its
- *    `getX`/`setX`/`isX` call sites are the closest thing to usages.
+ * A **method**: search its own name at call sites, and for a non-static one
+ * keep only receiver calls (`service.detail(...)`) — a bare `detail(...)` is
+ * usually a different local helper. The exception is a bare call in the file
+ * that declares the method: a private method cannot be reached from anywhere
+ * else, so there the argument count decides between overloads.
  *
  * The popup labels these rows as text matches; they are never presented as
  * semantic references.
@@ -1013,15 +797,7 @@ async function ideTextualCallers(store, tabPath, position, symbolName, limit, op
   }
 
   const exact = await collect(`\\b${ideRegexEscape(symbolName)}\\s*\\(`, [symbolName], options.requireReceiver === true)
-  if (exact.length > 0) return exact.slice(0, limit)
-  // 访问器兜底只给「点的是字段/属性」用，而且必须保持接收者约束：方法名是
-  // `value` 时 `getValue(` 是 Mockito 的另一个方法，不是它的调用方（踩过：
-  // jar 里 `@interface` 的 `value()` 列出 80 个 `captor.getValue()`）。
-  if (options.allowAccessors !== true) return []
-  const accessors = ideAccessorNames(symbolName)
-  if (accessors.length === 0) return []
-  const byAccessor = await collect(`\\b(?:${accessors.map(ideRegexEscape).join('|')})\\s*\\(`, accessors, true)
-  return byAccessor.slice(0, limit)
+  return exact.slice(0, limit)
 }
 
 /**
@@ -1073,7 +849,8 @@ async function ideTextualImplementations(store, tabPath, sourceLines, symbolName
  * `名字(` 的形状（注解、`X.class`、泛型参数、`new X`），所以按整词扫一遍工作区，
  * 比一句「没有已知调用点」有用。声明行属于「定义」，这里排除。
  */
-async function ideTextualTypeReferences(store, symbolName, limit) {
+async function ideTextualTypeReferences(store, tabPath, symbolName, limit) {
+  if (!ideJavaFallbacksApply(tabPath)) return []
   const name = String(symbolName ?? '')
   const root = store.getState().rootPath
   if (name === '' || root === '') return []
@@ -1294,70 +1071,6 @@ async function ideTextualAnnotationUses(store, tabPath, lines, position, symbolN
   return rows
 }
 
-/**
- * Semantic references for a property, anchored at one of its accessor call sites.
- *
- * The engine will not attribute accessor usages to the field itself — asking for
- * references *at the field* answers only its declaration. Asking at a call site
- * of `getX`/`setX`/`isX` does return every usage, semantically. So one text
- * search is used only to find that anchor; the result set is the engine's.
- *
- * @returns locations from the engine, empty when no accessor call exists.
- */
-async function ideAccessorReferences(store, tabPath, position, symbolName, timeline) {
-  // `active` → `isActive(` 是 Java bean 的推断，别处没有这层对应关系。
-  if (!ideJavaFallbacksApply(tabPath)) return []
-  const names = ideAccessorNames(symbolName)
-  if (names.length === 0) return []
-  const root = store.getState().rootPath
-  if (root === '') return []
-  const pattern = `\\b(?:${names.join('|')})\\s*\\(`
-  const found = await ideGrepQuery(root, pattern, { caseSensitive: true })
-  if (found.ok !== true) return []
-  const clicked = `${tabPath}:${position.line + 1}`
-
-  // A candidate call site only counts as an anchor when the engine resolves it
-  // back to the field that was clicked. Without this check the first `getDocId(`
-  // in the workspace wins, which may belong to an unrelated class and returns
-  // that symbol's references — visibly wrong results.
-  let anchor
-  let anchorCharacter = 0
-  let tried = 0
-  for (const match of found.matches) {
-    if (`${match.path}:${match.line}` === clicked) continue
-    if (tried >= IDE_MAX_ANCHOR_TRIES) break
-    tried += 1
-    const name = names.find((candidate) => String(match.text).includes(candidate))
-    if (name === undefined) continue
-    const character = Math.max(0, String(match.text).indexOf(name))
-    const started = ideNow()
-    const definition = await ideLspQuery({
-      operation: 'goToDefinition',
-      filePath: ideAbs(root, match.path),
-      workspaceRoot: root,
-      position: { line: match.line - 1, character },
-    }).catch(() => ({ locations: [] }))
-    timeline?.mark('bind', ideNow() - started)
-    const located = (definition.locations ?? [])[0]
-    if (located === undefined) continue
-    if (`${located.path}:${located.line}` !== clicked) continue
-    anchor = match
-    anchorCharacter = character
-    break
-  }
-  if (anchor === undefined) return []
-
-  const started = ideNow()
-  const result = await ideLspQuery({
-    operation: 'findReferences',
-    filePath: ideAbs(root, anchor.path),
-    workspaceRoot: root,
-    position: { line: anchor.line - 1, character: anchorCharacter },
-  }).catch(() => ({ locations: [] }))
-  timeline?.mark('refs', ideNow() - started)
-  return result.locations ?? []
-}
-
 /** `LSP_SERVER_ERROR — textDocument/references: Method not found (-32601)`. */
 function ideLspFailureText(failure) {
   if (failure === undefined || failure === null) return ''
@@ -1425,7 +1138,10 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
   const isMethod = afterName.trimStart().startsWith('(')
   const isStatic = /\bstatic\b/.test(clickedLine)
   // A caller may hold the interface type while this file is the implementation.
-  const ownerNames = [ideClassName(tabPath), ...ideContractNames(sourceLines)].filter((name) => name !== '')
+  // `implements` parsing is Java-shaped: do not run it for other languages.
+  const ownerNames = javaFallbacks
+    ? [ideClassName(tabPath), ...ideContractNames(sourceLines)].filter((name) => name !== '')
+    : []
 
   const declared = new Set(declarations.map(ideLocationKey))
   const implemented = new Set(implementations.map(ideLocationKey))
@@ -1497,29 +1213,6 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
 
   const callers = await ideWithSnippets(store, callerRows.slice(0, limits.callers))
   if (implRows.length === 0 && callers.length === 0) {
-    // The engine answers for the accessor even though it answers nothing for the
-    // field, so this branch still produces semantic callers. It only makes sense
-    // for a field: `detail` and `getDetail` are different methods.
-    const anchored = javaFallbacks && !isMethod
-      ? await ideAccessorReferences(store, tabPath, position, symbolName, timeline)
-      : []
-    const anchoredRows = []
-    const seenAnchored = new Set()
-    for (const location of anchored) {
-      const key = ideLocationKey(location)
-      if (key === clicked || seenAnchored.has(key)) continue
-      seenAnchored.add(key)
-      anchoredRows.push(location)
-      if (anchoredRows.length >= limits.callers) break
-    }
-    if (anchoredRows.length > 0) {
-      return {
-        implementations: partial.implementations,
-        callers: await ideWithSnippets(store, anchoredRows),
-        declaration: [],
-        textual: [],
-      }
-    }
     // jar 里的注解属性（`@interface X { String[] value(); }`）不是被调用的方法：
     // 用点是工作区里的 `@X(...)`，按注解名找比按方法名找准确。
     const annotationUses = jarSource && isMethod
@@ -1529,7 +1222,7 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
     // 泛型参数都算引用），方法仍然走调用方规则。
     const textual = javaFallbacks
       ? (jarSource && !isMethod
-        ? await ideTextualTypeReferences(store, symbolName, limits.callers)
+        ? await ideTextualTypeReferences(store, tabPath, symbolName, limits.callers)
         : annotationUses.length > 0
           ? annotationUses
           : await ideTextualCallers(store, tabPath, position, symbolName, limits.callers, {
@@ -1537,8 +1230,6 @@ async function ideLspBrowse(store, tabPath, position, limits, timeline, onPartia
             // is usually a different local helper, and a receiver of another declared
             // type is a different method with the same name.
             requireReceiver: isMethod && !isStatic,
-            // 访问器兜底只对字段成立：方法叫 `value` 不等于 `getValue(` 是它的调用方。
-            allowAccessors: !isMethod,
             ownerNames,
           }))
       : []
