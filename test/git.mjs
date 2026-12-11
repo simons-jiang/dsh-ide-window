@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gitCommand, parseBranchStatus, parseConflictMarkers, parseGitBranches, routeChangesWorkspace } from '../index.js'
+import { gitCommand, parseBranchStatus, parseConflictMarkers, parseGitBranches, parseGitHistory, routeChangesWorkspace } from '../index.js'
 
 let failures = 0
 const ok = (name) => console.log(`  ✓ ${name}`)
@@ -71,6 +71,16 @@ const equal = (actual, expected, name) => check(actual === expected, name, JSON.
   check(rows[2].kind === 'remote' && rows[2].name === 'origin/main', 'a remote branch is kept with its remote prefix', JSON.stringify(rows[2]))
 }
 
+// ── 提交历史解析 ──────────────────────────────────────────────────
+{
+  const rows = parseGitHistory('h1\x1fp1 p2\x1fAlice\x1f1700000000\x1fHEAD -> main, origin/main\x1fsubject\x1e\nh2\x1f\x1fBob\x1f1699999999\x1f\x1fsecond\x1e')
+  equal(rows.length, 2, 'two history records are parsed')
+  equal(rows[0].hash, 'h1', 'the full commit hash is kept')
+  equal(rows[0].parents.length, 2, 'merge parents are split')
+  check(rows[0].refs.includes('HEAD -> main'), 'decorations are kept as ref chips', JSON.stringify(rows[0].refs))
+  equal(rows[1].parents.length, 0, 'a root commit has no parents')
+}
+
 // ── 冲突标记解析 ──────────────────────────────────────────────────
 {
   const segments = parseConflictMarkers('a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> main\ntail\n')
@@ -104,6 +114,8 @@ check(routeChangesWorkspace('/dsh-ide/git', {}) === false, 'a missing action def
 check(routeChangesWorkspace('/dsh-ide/git', { action: 'commit' }) === true, 'committing is a write')
 check(routeChangesWorkspace('/dsh-ide/git', { action: 'switch' }) === true, 'switching branches is a write')
 check(routeChangesWorkspace('/dsh-ide/git', { action: 'update-branch' }) === true, 'updating another branch is a write')
+check(routeChangesWorkspace('/dsh-ide/git', { action: 'history' }) === false, 'reading Git history is not a write')
+check(routeChangesWorkspace('/dsh-ide/git', { action: 'commit-detail' }) === false, 'reading a commit detail is not a write')
 
 // ── 真实仓库上的动作 ───────────────────────────────────────────────
 const base = mkdtempSync(join(tmpdir(), 'dsh-ide-git-'))
@@ -142,6 +154,13 @@ try {
   equal(info.dirty, 0, 'a clean tree reports no files')
   check(info.branches.some((row) => row.current === true && row.name === main), 'the branch list marks the current branch')
   equal(info.lastCommit?.subject, 'init', 'the last commit subject is returned')
+  const history = await gitCommand({ workspaceRoot: repo, action: 'history', limit: 10 })
+  check(Array.isArray(history.commits) && history.commits.length > 0, 'history returns commits', JSON.stringify(history.commits))
+  const firstCommit = history.commits[history.commits.length - 1]
+  const detail = await gitCommand({ workspaceRoot: repo, action: 'commit-detail', hash: firstCommit.hash })
+  check(Array.isArray(detail.files) && detail.files.some((file) => file.path === 'a.txt'), 'commit detail lists changed files', JSON.stringify(detail.files))
+  const unknownHistory = await fails(gitCommand({ workspaceRoot: repo, action: 'history', ref: 'refs/heads/does-not-exist' }))
+  equal(unknownHistory?.code, 'git-unknown-ref', 'an unknown history ref is refused')
 
   // 只提交选中的文件：另一个未跟踪文件必须留在工作区。
   writeFileSync(join(repo, 'a.txt'), 'one changed\n')

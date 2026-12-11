@@ -921,6 +921,7 @@ function apply(ctx) {
   function openPanel() {
     workspaceUsed = true
     store.setNotice('')
+    store.setGitWindowOpen(true)
     selectPanel(IDE_PANEL_ID)
   }
   /**
@@ -1053,8 +1054,9 @@ function apply(ctx) {
     if (immersive) return () => {}
     immersive = true
     workspaceUsed = true
-    // Switching to the code workspace brings the assistant card with it.
+    // Switching to the code workspace brings the assistant card and Git window with it.
     store.setFloatOpen(true)
+    store.setGitWindowOpen(true)
     hideSidebar()
     // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
     // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
@@ -1284,6 +1286,14 @@ function apply(ctx) {
         if (!ideShortcutAllowedInInput(binding, command.action, editable)) continue
         event.preventDefault()
         if (command.action === 'toggle') openPanel()
+        else if (command.action === 'git-window') {
+          // 不在代码工作区时先回到工作区并打开；在工作区里是纯开关。
+          if (immersive) store.toggleGitWindow()
+          else {
+            store.setGitWindowOpen(true)
+            openPanel()
+          }
+        }
         else if (command.action === 'float-toggle') toggleFloat()
         else if (command.action === 'back') selectPanel(null)
         else if (command.action === 'screenshot') void startScreenshot()
@@ -1295,7 +1305,7 @@ function apply(ctx) {
   }
 
   /**
-   * ⌥+空格：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
+   * Shift+Space：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
    */
   function toggleFloat() {
     const look = store.getState()
@@ -1400,6 +1410,8 @@ function apply(ctx) {
       theme: floatThemeObservable,
       locale: ctx.get('locale'),
       translate,
+      // 缩略球悬停列表里的 Git 窗口入口：切回代码工作区并展开窗口。
+      openPanel,
       // The float's `/` and `@` menus read the same catalog and the same file
       // listing the conversation's own composer does: one source of truth.
       commandList: async (sessionId) => {

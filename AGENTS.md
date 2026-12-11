@@ -9,7 +9,7 @@
 
 给 **DeepSeek Harness（DSH）** 写的一个客户端插件：把中央区域做成**代码工作区**——
 左侧文件树 + 编辑标签页 + 实时源码，进入时自动收起 DSH 自己的左侧导航栏，
-对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区）。
+对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区 / `⇧1` 开关底部 Git 窗口）。
 
 - 仓库：`https://github.com/simons-jiang/dsh-ide-window`（分支 `main`）
 - 包名：`@local/dsh-ide-window`（以 `link:` 方式装进 DSH 的 profile）
@@ -42,9 +42,9 @@
 index.js               宿主（Node ESM）：注册 21 条 HTTP 路由，转发到 DSH 服务
 client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
-build.mjs              把 25 个片段 + locale 拼成 client.js
+build.mjs              把 26 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（中英各 807 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 857 个键，键集合必须一致）；插件管理器也从这里读标题/描述
 docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
@@ -65,6 +65,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `40-panel.js` | 面板骨架（工具栏、横幅、布局、字号 CSS 变量） |
 | `41-merge.js` | **三方合并模型**：base→本地/远程的行级 hunk、重叠 change 归冲突组、按「接受/忽略」决策拼结果；纯函数，`test/merge.mjs` 覆盖 |
 | `42-git.js` | **Git 分支按钮**：工具栏分支徽标 + IDEA 式弹层（搜索 / 更新 / 提交 / 推送 / 新建 / 合并 / 中止合并，本地 / 远程分支，分支行 `›` 签出/合并/推送），提交/推送/更新/新建/合并五个对话框，以及冲突文件列表与「本地 | 结果 | 远程」三栏合并工具 |
+| `43-git-window.js` | **底部 Git 窗口**：分支树、提交图、提交历史、提交详情与文件；只读走 `/dsh-ide/git` 的 `history` / `commit-detail`，动作复用 `42-git.js` 的对话框；默认打开，`⇧1`/`Shift+1` 开关 |
 | `45-tracker.js` | 会话追踪（面板与当前会话/工作区绑定） |
 | `57-lsp-servers.js` | **语言服务目录**：设置里的「语言服务」区（9 个可用服务器 + 安装/卸载引导）、「没有语言服务」的安装引导弹窗 |
 | `59-gesture-settings.js` | 设置分区（快捷键 / 字号 / 语言服务）+ 标签页右键菜单组件 |
@@ -171,7 +172,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `/dsh-ide/kinds` | Java 声明类型（树图标） | 读文件头 8 KB 解析 `class/interface/enum/record/@interface`，一次最多 300 个路径 |
 | `/dsh-ide/log` | 文件的提交历史 | `git log --date=short --pretty=format:%h%x09%an%x09%ad%x09%s -n ≤100 -- <path>` |
 | `/dsh-ide/refs` | 分支与标签 | `git for-each-ref refs/heads refs/tags`，返回 `{name, kind}` |
-| `/dsh-ide/patch` | 差异文本 | `git diff -U3 <base> [target] -- <path>`；根提交回退 `git show --patch`；未跟踪文件返回 `untracked` |
+| `/dsh-ide/patch` | 差异文本 | `git diff -U<context> <base> [target] -- <path>`（默认 3，差异窗口传 1000000 取整文件）；根提交回退 `git show --unified=<context> --patch`；未跟踪文件返回 `untracked` |
 | `/dsh-ide/text` | 复制文件内容 | 读整个文件（≤512 KB），返回 `{text, truncated}` |
 | `/dsh-ide/diagnostics` | 诊断日志 | `{action:'read'}` 返回本机最近 100 条事件 + 日志文件路径；`{action:'report', entries}` 接收浏览器缓冲的事件并写入同一文件（`level:'client'`） |
 | `/dsh-ide/theme` | 主题样式表 | `GET ?id=<主题>` 返回 `themes/<id>.css`（唯一非 JSON 路由，浏览器用 `<link>` 取）；id 只允许 `[a-z0-9-]`，未知 404、非法 400 |
@@ -180,7 +181,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `/dsh-ide/plugin-update` | 插件自身的版本与自更新 | `{action:'status'}` 读**本插件 package.json** 的版本（`pluginOwnVersion()`，就是正在跑的代码）+ registry `latest`，返回 `{current, latest, updateAvailable}`；`{action:'update'}` 先比版本——**一致（或本地更新）直接回 `{upToDate:true}`**，不一致才交给 profile 的 `pluginManager.updateBundle('dsh-ide-window', latest)`（和「插件」页同一个入口：pnpm 安装、写 profile、热应用）；管理器没有该 bundle（`link:` 开发安装）回 409 `plugin-update-not-managed`，管理器拒绝（比如 `file:` 安装）回 502 `plugin-update-refused`。**不要用 npm 直接装**：插件装在 profile 的 pnpm 工作区里，npm 写出来的目录 DSH 加载器不认。该路由是应用级操作，**不走 `scopeRefusal`**（没有会话也能查/更新） |
 | `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
 | `/dsh-ide/symbols` | 一个源码文件的大纲（类/方法/字段/初始化块等的行范围） | `{workspaceRoot, file}` → `{ok, symbols}`。按扩展名选服务器（`SYMBOL_PACKAGES`：`.java` → `dsh-lsp-java` ≥0.0.3、`.php` → `dsh-lsp-php` ≥0.0.2），用它的 `src/symbols.mjs` 的 `flatSymbolsOfSource` 解析（tree-sitter，纯函数，不另起进程）；目录查找先看 `~/.local/lib/dsh-lsp`、`~/.npm-global`，再问一次 `npm root -g`（PHP 的引导是 `npm install -g`）。按「路径 + mtime + 大小」缓存 60 条；服务器没装/太旧回 `{ok:false, reason:'unavailable'}`，客户端退回正则。调用链的「这条引用属于哪个方法」走这里——`findReferences` 只给位置，不给归属 |
-| `/dsh-ide/git` | 分支徽标、Git 写操作、分支直接更新与冲突解决 | `{action}` → `info` 返回 `{repo, branch, detached, upstream, ahead, behind, files, conflicts, conflictCount, branches, incoming, outgoing, merging, rebasing, lastCommit}`；`fetch`（更新对话框打开时先拉准）、`pull`（`strategy: merge/rebase`）、`push`（无上游时 `setUpstream: true` 走 `push -u`，优先 origin；可选 `branch` 推送指定本地分支，不需要先切过去）、`commit`（`message` / `paths` / `amend`，先 `add -A -- paths` 再 `commit -- paths`，只提交选中文件）、`create-branch`（`checkout` 可选）、`switch`（远端分支自动建跟踪分支）、`merge`、`abort-merge`（合并与变基都支持）。冲突解决：`conflicts` 列未合并文件、`conflict` 读 stage 1/2/3 + 冲突分块、`resolve` 写回并 add、`resolve-side` 整文件选边、`complete-merge`（merge 时 `git commit --no-edit`，rebase 时 `git rebase --continue`）、`update-branch`（非当前分支：fetch 上游后快进，分叉时生成无工作区合并提交；当前分支、冲突或已在其他工作树签出时拒绝）。参数全走 argv，不拼 shell；分支名过 `check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`、`GIT_MERGE_AUTOEDIT=no`、`GIT_EDITOR=true`。只读会话只放行 `info` / `conflicts` / `conflict`（`routeChangesWorkspace`） |
+| `/dsh-ide/git` | 分支徽标、Git 写操作、分支直接更新与冲突解决 | `{action}` → `info` 返回 `{repo, branch, detached, upstream, ahead, behind, files, conflicts, conflictCount, branches, incoming, outgoing, merging, rebasing, lastCommit}`；`fetch`（更新对话框打开时先拉准）、`pull`（`strategy: merge/rebase`）、`push`（无上游时 `setUpstream: true` 走 `push -u`，优先 origin；可选 `branch` 推送指定本地分支，不需要先切过去）、`commit`（`message` / `paths` / `amend`，先 `add -A -- paths` 再 `commit -- paths`，只提交选中文件）、`create-branch`（`checkout` 可选）、`switch`（远端分支自动建跟踪分支）、`merge`、`abort-merge`（合并与变基都支持）。冲突解决：`conflicts` 列未合并文件、`conflict` 读 stage 1/2/3 + 冲突分块、`resolve` 写回并 add、`resolve-side` 整文件选边、`complete-merge`（merge 时 `git commit --no-edit`，rebase 时 `git rebase --continue`）、`update-branch`（非当前分支：fetch 上游后快进，分叉时生成无工作区合并提交；当前分支、冲突或已在其他工作树签出时拒绝）；只读动作 `history`（提交历史）与 `commit-detail`（提交说明与改动文件）供底部 Git 窗口。参数全走 argv，不拼 shell；分支名过 `check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`、`GIT_MERGE_AUTOEDIT=no`、`GIT_EDITOR=true`。只读会话只放行 `info` / `conflicts` / `conflict` / `history` / `commit-detail`（`routeChangesWorkspace`） |
 | `/dsh-ide/lsp-detect` | 语言服务器装没装 | `{bins:[{id,bin}]}`（≤32 条，`bin` 只接受裸命令名）→ `{results:[{id,bin,found,path}]}`。**只走文件系统**：PATH + `~/go/bin`、`~/.local/bin`、`~/.npm-global/bin`、`/opt/homebrew/bin`、`/usr/local/bin`；POSIX 要求执行位，Windows 按 `PATHEXT` 补扩展名。**绝不 exec**——启动服务器会建索引，检测不能顺手拉起来；`findExecutable()` 是纯函数，`test/detect.mjs` 同时锁 macOS 与 Windows 两套规则 |
 
 ### 3.3.1 跨插件主题约定（和 dsh-git-window）
@@ -275,7 +276,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - 文件树工具栏：定位当前文件 / 展开全部（逐层，≤200 目录）/ 收起全部
 - 右键菜单定位：统一走 `useMenuPlacement()`——菜单挂在指针处，下方放得下就向下展开，放不下就让**菜单底边贴着指针**向上展开（高度是挂载后实测的，分隔线与分组都算）；超过面板高度才内部滚动。所以既不会被面板边缘裁掉，也不会离鼠标很远
 - 标签页：多标签、中间键关闭、**右键菜单**（关闭 / 其他 / 全部 / 未修改 / 左侧 / 右侧 / 只读 / 添加到上下文 / 复制路径）
-- **文件树右键菜单**：在代码工作区打开 / 复制文件内容、**复制引用回对话**、绝对路径、仓库相对路径、限定类名；**Git 分组**：使用 Git 追溯注解、显示差异（叠加层展示 unified diff）、显示历史记录、与修订比较…（最近提交列表）、与分支或标签比较…（分支/标签列表）；差异弹层与选择器用 `iw-overlay`，Esc 关闭
+- **文件树右键菜单**：在代码工作区打开 / 复制文件内容、**复制引用回对话**、绝对路径、仓库相对路径、限定类名；**Git 分组**：使用 Git 追溯注解、显示差异（IDEA 式并排差异窗口，左右旧/新、行号与语法色）、显示历史记录、与修订比较…（最近提交列表）、与分支或标签比较…（分支/标签列表）；差异弹层与选择器用 `iw-overlay`，Esc 关闭
 - 窗口聚焦：重读当前标签（`reloadActive`，内容 + git 色带）
 - **导航历史记「行」，不记像素**：条目是 `{path, line, top}`，但**回退/前进只按 `line` 恢复**（`openAt(path, line, {record:false})`）——像素偏移会随字号、行高、内容长度漂移，按偏移恢复时「上一步」落在哪一行完全不可预期（用户实测：上一步/下一步看不到刚才那个方法）。`line` 取法的优先级：**用户点过的那一行**（`state.cursor`，由代码区的点击与手势 `store.setCursor(path, line)` 写入，只认当前文件）> 本次跳转的落点（`reveal > 0`）> 视口顶端那一行（`state.scroll[path]` 经 `ideLineAtOffset()` 换算，字号 × 行高倍数，与 `--iw-code-line-height` 同源）。
   - **光标行必须排第一**：用户在第 50 行双击 `supplierService.page(query)` 跳走时，`reveal` 可能还是上一次跳转留下的第 25 行（import），只认 `reveal` 会让「上一步」选中 import 行（用户实测）。
@@ -300,13 +301,13 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 - **徽标**：分支名后面有一个 CSS 三角（打开时旋转 180°），明确告诉用户这里能展开菜单。
 - **弹层**：顶部搜索框（打开即聚焦，匹配操作名与分支名）；操作行「更新项目… / 提交… / 推送… / 新建分支… / 合并分支…」，更新项目与推送行在右侧用「↓N / ↑N」胶囊标出落后/领先数量，合并冲突中多一行红色「中止合并」；下面「本地 / 远程」两组分支（当前分支打勾，本地行右侧只显示上游，远端行不显示日期）。为了在一屏内展示完整列表，不再重复渲染「最近」分组（本地/远程已包含全部分支），行高 24px、分组与搜索区收紧，行盒用 `box-sizing: border-box` 且容器 `overflow-x: hidden`，不会出现没有内容的横向滚动条；分支很多时仍允许纵向滚动。↑↓ 选择、Enter 打开分支操作、Esc 或点外面关闭。
-- **分支行操作**：点击整行分支（右端 `›` 只是指示）打开操作子菜单，不再直接签出；菜单在主弹层**右侧**展开（不盖住分支名），右侧放不下才翻到左侧；子菜单列出「更新」「签出」「将 … 合并到 …」「推送」，与主弹层用同一套面板背景/边框/行高。每个本地分支名后直接显示 `↑N`/`↓N` 领先/落后数量，宿主 `info` 用 `%(upstream:track)` 解析，不额外跑 rev-list。签出复用 `switch`（远端分支建跟踪），合并复用 `merge` 并在冲突时直接打开冲突列表，推送可指定本地分支（宿主 `push` 支持 `branch`，不要求先切过去；远端行只能签出/合并）。「更新」对当前分支沿用「更新项目」对话框；对非当前分支调用宿主 `update-branch`：先 fetch 上游，落后且本地无提交时快进；本地也有提交时用 `git merge-tree --write-tree` + `commit-tree` 生成合并提交后原子更新引用，不切工作区；有冲突或正被其他工作树签出时拒绝并提示。
+- **分支行操作**：点击整行分支（右端 `›` 只是指示）打开操作子菜单，不再直接签出；菜单在主弹层**右侧**展开（不盖住分支名），右侧放不下才翻到左侧；子菜单列出「更新」「签出」「将 … 合并到 …」「推送」，与主弹层用同一套面板背景/边框/行高。每个本地分支名后直接显示 `↑N`/`↓N` 领先/落后数量，宿主 `info` 用 `%(upstream:track)` 解析，不额外跑 rev-list。签出复用 `switch`（远端分支建跟踪），合并复用 `merge` 并在冲突时直接打开冲突列表，推送可指定本地分支（宿主 `push` 支持 `branch`，不要求先切过去；远端行只能签出/合并）。「更新」对当前分支沿用「更新项目」对话框；对非当前分支调用宿主 `update-branch`：先 fetch 上游，落后且本地无提交时快进；本地也有提交时用 `git merge-tree --write-tree` + `commit-tree` 生成合并提交后原子更新引用，不切工作区；有冲突或正被其他工作树签出时拒绝并提示。打开任意分支行菜单时会把底部 Git 窗口筛选到该分支；窗口头部的更新/提交/推送/合并/冲突按钮打开的是同一组 `gitDialog`，写操作完成后经 `afterGitWrite` 递增 `gitWindowRev` 让历史刷新。
 - **数据**：`state.git` 由 `refreshGit()` 通过 `/dsh-ide/git` 的 `info` 填充；进入工作区、窗口聚焦、手动刷新、每次写操作后读取，默认 4 秒内不重复读。`info` **只读本地 refs、不自动 fetch**，所以「更新项目」对话框打开时先 fetch 再列传入提交（否则刚被别人推上来的提交不会出现）；没有上游的分支用 `git log HEAD --not --remotes` 列「将要发布」的提交（`--not` 之后的 rev 都会被排除，`HEAD` 必须写在它前面）。
 - **提交**：勾选文件（默认全选）、写信息、可「修改上一次提交」或「提交并推送」。宿主先 `git add -A -- <paths>` 再 `git commit -- <paths>`，只提交选中的文件，别的已暂存内容留在暂存区。
 - **推送**：列出领先提交；没有上游时是「发布分支」（`git push -u <remote> <branch>`，优先 origin），成功后写回上游。推送前不自动 fetch（和 IDEA 一致），远端有新提交时由 git 自己拒绝，原文显示在对话框里。
 - **更新项目**：先 fetch，展示传入提交与合并/变基单选，再 `git pull --no-rebase`（或 `--rebase`）。冲突时自动进入「Git 合并 问题」冲突列表（顶部横幅提示「合并产生冲突，请先解决」），双击冲突文件进入同一套三栏工具；之后再完成合并并进入推送提示。
 - **新建 / 合并**：新建从当前 HEAD 建（可选是否切过去）；合并列出除当前分支及其远端镜像之外的分支，冲突时进入 4.1.5 的冲突列表与三栏工具，不再只弹一行错误。
-- **安全**：参数全走 argv；分支名过 `git check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`（路由没有终端，不能让 git 等密码）。`routeChangesWorkspace()` 让只读会话只能读（`info` / `conflicts` / `conflict`），`commit` / `push` / `pull` / `merge` / `switch` / `create-branch` / `abort-merge` / `update-branch` / `resolve` / `resolve-side` / `complete-merge` 一律 403 `read-only-session`。
+- **安全**：参数全走 argv；分支名过 `git check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`（路由没有终端，不能让 git 等密码）。`routeChangesWorkspace()` 让只读会话只能读（`info` / `conflicts` / `conflict` / `history` / `commit-detail`），`commit` / `push` / `pull` / `merge` / `switch` / `create-branch` / `abort-merge` / `update-branch` / `resolve` / `resolve-side` / `complete-merge` 一律 403 `read-only-session`。
 - **不是仓库时整个按钮不出现**（`git.repo !== true`），不占工具栏位置；错误按 `error.code` 翻成当前语言，git 原文附在下面（`git / 可用的错误 / 步骤` 三张映射表都在 `42-git.js`）。
 
 ### 4.1.5 合并冲突解决（参照 IDEA Merge Revisions）
@@ -320,6 +321,18 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **未逐侧处理时不能应用**：每个冲突块的本地方块和远程方块都必须点过接受（`>>`/`<<`）或忽略（`×`）；只处理一侧时，另一侧继续保持红底。此时「应用更改」仍可点击，会提示「当前合并中依然有冲突未解决」并自动跳到行号最小的未处理冲突。
 - **应用/完成**：所有冲突都至少点过一次（或手动编辑）后「应用更改」可用；宿主写回并 `git add`。二进制文件整文件「使用本地版本 / 使用远程版本」；四份文本合计超过 1.5 MB 时提示在终端解决。列表无未合并文件后「完成合并」：merge 执行 `git commit --no-edit`，rebase 执行 `git rebase --continue`。完成后面向用户的下一步提示框会明确「本地提交已完成，不需要再提交」，并给出「推送… / 发布分支」和「稍后处理」，不再只留一条容易被忽略的通知。
 - **宿主动作**：`conflicts`、`conflict`、`resolve`、`resolve-side`、`complete-merge`、`abort-merge`；前两个只读，其余 403 `read-only-session`。
+
+### 4.1.6 Git 窗口（代码工作区底部）
+
+把原 `dsh-git-window` 的工具窗融合进代码工作区，不再依赖另一个插件：
+
+- **默认打开**：进入代码工作区（`openPanel` / `enter`）时 `gitWindowOpen = true`；换工作区也恢复打开。底边可拖高，限制 140px–55vh。
+- **快捷键**：`dsh-ide-window.git-window`，macOS/Windows `⇧1` / `Shift+1`；不在工作区时先打开工作区并展开窗口，在工作区内是开关。设置页自动列出，可改键；悬浮球橙色 Git 钮上的 `⇧1` 键帽会实时跟随绑定变化。其余弧线空位预留 `⇧2` / `⇧3` / `⇧4`，等出现第二个底部窗口再接线。
+- **排版**：窗口内所有文字（分支、提交、详情、按钮）统一使用代码工作区的 `--iw-font-mono` / `--iw-code-font-size` / `--iw-code-line-height`；代码字体或字号一改，Git 窗口立即跟随，行高也按字号放大，不写死 11px。
+- **内容**：左侧分支树（全部分支 / 本地 / 远程，当前分支打勾，ahead/behind）；中间提交图 + 提交信息 / 作者 / 日期；右侧提交详情、改动文件。点文件打开 IDEA 式并排差异窗口：左旧右新、双行号、增删/修改底色与语法高亮，取整份文件上下文；左右两栏各自横向滚动、行号固定不串栏；有未提交改动时顶部出现「本地变更」行。
+- **联动**：工具栏分支菜单打开某分支行时，`gitWindowBranch` 跟着切到该分支；分支切换成功后也同步。窗口头部「更新 / 提交 / 推送 / 合并 / 解决冲突」直接打开 `42-git` 的同一组对话框；完成后 `afterGitWrite` 刷新历史和分支。
+- **数据**：提交历史走 `/dsh-ide/git` 的只读 `history`（`ref` 为空看 `--all`），提交详情走 `commit-detail`；两者都在 `GIT_READ_ACTIONS`，只读会话可读。写操作仍然只走既有路由，权限规则不变。
+- **边界**：只做只读历史浏览与共享动作，不把原插件的中央差异面板、多仓库下拉和独立右键菜单整体搬过来；差异改用现有 patch 路由驱动的并排窗口：每栏独立横向滚动、行号固定，两栏内容不互相覆盖。
 
 ### 4.2 语义导航（LSP：dsh-lsp-java）
 
@@ -386,6 +399,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 复制引用的尾部 `#L<行> <符号>` 来自 `state.lastSymbol`——每一次符号手势（双击/⌘+单击/⌥+单击）和符号右键都会写它，所以快捷键与右键菜单产出**同一条引用**；符号属于别的文件时只给文件路径，不瞎带行号（`ideReferenceSuffix` 是纯函数，有用例）
   - 打开表走 `ideDataWindowOpenEntity`，与文件树菜单同一个实现：`@TableName` 解析、数据窗口未安装/无表名等提示都一致；jar 源码标签页给「依赖源码不是工作区文件」的提示
 - **收起后的球写「对话」**（`floatBallLabel`，英文 Chat）：那是这个插件的对话入口，不要再写死 `AI`（用户反馈）。球上仍保留「有审批在等」的告警点。
+- **收起后的球悬停展开主题色弧**：鼠标停在「对话」缩略球上时，球变成白底 `×`，四颗 30px 圆钮从球心沿左上弧线弹开（`iw-float-radial` / `iw-float-dock-tile`）；颜色只用当前主题的品牌色（不写死多种色值），实心那颗是 Git，其余三颗是带品牌色微光的「暂无窗口」空位。spring 曲线 + 48ms 错峰，关闭时反向收回。点击 Git 钮是**开关**：已打开就关闭 Git 窗口，已关闭就切回代码工作区并打开；`title`/`aria-label` 随状态在「打开 Git 窗口 / 关闭 Git 窗口」间切换。中心 `×` 只收弧，不展开助手卡。
 - **复制引用回对话**：**只有悬浮卡真正展开时**才插进卡片草稿（`floatCollapsed === false`）；收起成小球或不可见时一律回对话、把引用追加到**当前对话框**的草稿末尾（已有文本/附件不动，插的是真芯片）：输入框是 Lexical，`@` 从菜单选候选才变芯片，所以按人打字顺序逐段输入（Tab 进目录、末段回车），每步核对候选；对不上就退化成纯文本 `@相对路径`，绝不选错文件
 
 ### 4.1.1 弹窗拖动
@@ -571,7 +585,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **表头按钮**：`＋` 新建、`–` 收起、`×` 关闭（模型与思考等级在输入区，别重复）
 - **每次打开 DSH 都从「收起来」开始**：卡片存在，但只占一个 44px 圆球（`floatCollapsed` 初值 `true`，不持久化）；球**由 CSS 钉在窗口右下角**（`right/bottom: 20px`，`left/top: auto`），窗口放大缩小都在原位——早先用卡片坐标算，最大化后还停在旧尺寸的位置，看着像跑到屏幕中间
 - **窗口尺寸变化要重渲染**：`resize` 监听里 `setViewportTick` 一次，否则卡片坐标还是旧视口的夹取结果
-- **`⌥`+空格**（`dsh-ide-window.float-toggle`，可改键）：不可见→展开、球→展开、展开→收球；设置里关掉悬浮框时给一条提示而不是假装切了
+- **`⇧`+空格**（`Shift+Space`，`dsh-ide-window.float-toggle`，可改键）：不可见→展开、球→展开、展开→收球；设置里关掉悬浮框时给一条提示而不是假装切了
 - **收起/关闭/开关**：`–` 收球、`×` 关闭（`floatClosed`，只本次进程内有效，重启才恢复）、设置页开关 `floatEnabled`（默认开，持久化）；渲染处统一 `open = floatOpen && enabled && !closed`
 - **可脱离工作区（`floatDetached`，默认关）**：`selectPanel()` 不再按面板开合（`panelId === IDE_PANEL_ID || detached`），`enter()` 清理也跳过。脱离时卡片按 **DSH 自己的外观**（不挂 `data-dsh-theme`、字号继承），贴回工作区才用工作区主题与字号
 - **归档不列**：按 `WorkspaceSnapshot.archivedSessionIds` 过滤
@@ -586,7 +600,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 ### 4.5 设置（设置 → 左侧导航「代码工作区」）
 
 - **它是设置左侧导航里的独立一页**（`settings.section`，id `dsh-ide-window`，order 70，排在「归档管理」这一层），不再塞进「通用设置」里当一行——那样既挤又得先点「查看」才能看到内容。导航标签来自 `locale` 的 `settingsNav`（代码工作区 / Code workspace），由 `label: () => translate('settingsNav')` 提供
-- **快捷键**（8 条，全部可改，点「修改」直接按新键；「恢复默认」逐条重置）；手势三条是下拉（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，互斥）
+- **快捷键**（9 条，全部可改，点「修改」直接按新键；「恢复默认」逐条重置）；手势三条是下拉（双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击，互斥）
 - **分组**：`快捷键` → `基础设置`（字号、Maven 本地仓库）→ `悬浮助手卡`（启用、跟随当前会话、脱离代码工作区、显示详细过程、行数上限、默认大小）。悬浮卡相关单独成组，别塞回「基础设置」
 - **基础设置 → 字号**：代码字号（默认 12.5）、文件树字号（默认 14.5），10–24px 步进 0.5，行高按比例联动
 - **悬浮助手卡**：启用开关（行标签叫「启用」，组头已经叫「悬浮助手卡」，别重复）、**跟随当前会话**（`floatFollow`，默认开、持久化；关掉后 DSH 里切会话不带动卡片，只能在卡片标题菜单里手动切；关掉那一刻把当前会话钉住）、脱离代码工作区开关、显示详细过程、**行数上限**（`floatRowLimit`，数字输入，默认 2000、范围 200–20000，越界夹回并在输入框里改回真实值；它决定卡片最多画多少行——超过就只说「卡片只保留最近 N 行，更早的请看会话框」，`floatStartCapped`）、默认大小（744×560）±20 步进
@@ -599,7 +613,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 |---|---|---|
 | `dsh-ide-window.toggle` | key | 桌面 `⌘2` / Web `⌥⌘I` |
 | `dsh-ide-window.back-to-chat` | key | 桌面 `⌘1` / Web `⌥⌘U` |
-| `dsh-ide-window.float-toggle` | key | `⌥`+空格（Windows `Alt+空格`）——显示/收起悬浮框 |
+| `dsh-ide-window.float-toggle` | key | `Shift+Space`——显示/收起悬浮框 |
+| `dsh-ide-window.git-window` | key | `Shift+1`——打开/关闭底部 Git 窗口；悬浮球弧线里第 1 个窗口 |
 | `code-workspace.search-everywhere` | sequence | 双击 `Shift`（窗口 400ms） |
 | `code-workspace.file-search` | key | `⌘P` |
 | `code-workspace.find-in-file` | key | `⌘F`（Windows `Ctrl+F`）——当前文件内查找 |
@@ -691,7 +706,7 @@ dsh plugin --profile desktop add link:~/dev/dsh-ide-window
 | 编辑器里拖拽完全没反应（或选框永远是全屏） | ① `setPointerCapture` 对合成 pointerId 抛错，异常发生在设置拖动状态之前；② 预设了全屏选框，按下点永远"命中选框内部"，只能移动不能重画 | ① `setPointerCapture` 包 try/catch，且放在状态设置之后；② **不预设选框**，第一下按下-拖动就是画框；① 的检查同理适用于所有合成指针测试 |
 | 想只加一张图却把草稿弄乱 | 直接改输入框内容会动到用户已有的文字/引用/附件 | 合成 `ClipboardEvent('paste')` + `DataTransfer` + `File` 派发给 Lexical 输入框，让 DSH 自己处理粘贴；**不要**写 editor 的 `innerHTML`/`textContent`（`test/screenshot.mjs` 会断言这一点） |
 | 想在悬浮框里直接答题 | 宿主 `remote.userQuestions.answer` 需要 `inject: ['remote.userQuestions']` 才拿得到，且对前台问题一律回 `false`（作答权在 DSH 自己的问答卡上，`publishContinuedQuestions` 只接管已延续的批次） | 悬浮框只渲染题目（读 `tool/call` 的 arguments），提交按钮引导回对话，不伪造作答 |
-| 点「×」关掉悬浮框后，⌥+空格再也叫不出来（也不提示） | 关闭写 `floatClosed`，只重置于重启；而 `toggleFloat` 的判断只看 `floatOpen`，于是每次都走「设为可见」但 `floatClosed` 仍是 true | `toggleFloat` 命中 `floatClosed` 时先 `setFloatClosed(false)` 再展开——快捷键就是用来叫回卡片的 |
+| 点「×」关掉悬浮框后，`Shift+Space` 再也叫不出来（也不提示） | 关闭写 `floatClosed`，只重置于重启；而 `toggleFloat` 的判断只看 `floatOpen`，于是每次都走「设为可见」但 `floatClosed` 仍是 true | `toggleFloat` 命中 `floatClosed` 时先 `setFloatClosed(false)` 再展开——快捷键就是用来叫回卡片的 |
 | 卡片缩到最小后 `/` 菜单只剩一行；菜单还半透明，代码从底下透出来 | ① 菜单绝对定位在 `.iw-float-input` 里，卡片 `overflow: hidden` 把超出部分裁掉；② 底色用 `--dsw-specific-menu`，那是 `#fcfdfeb3`（DSH 靠背后模糊，卡片没有 backdrop-filter） | 菜单改成 `position: fixed` 并按输入框的 rect 算 `left/width/bottom/max-height`（fixed 不被祖先 overflow 裁），宽度至少 340 保证名称/说明不被挤；底色用不透明的 `--dsw-alias-bg-layer-1` 加细边框 |
 | 设置里关掉悬浮框再打开，卡片再也出不来（快捷键也没用） | `74-float.js` 把 `useState`/`useEffect`（resize 重渲染）写在了 `if (!open) return null` **之后**：关掉时少跑两个 hook，再打开时多跑两个 → 「Rendered more hooks than during the previous render」，`shell.overlay` 把整张卡卸掉 | **所有 hook 必须在 `if (!open) return null` 之前**；`test/harness.mjs` 里有一条源码断言盯着早退之后不许出现 hook |
 | 悬浮卡整张没了（重启后明显），控制台没报错 | 行渲染里把图片节点也起名 `pictures`，遮住了上层的 `pictures`（附件 id → URL），`pictures[id]` 读到 null → 含图片的消息一渲染就抛错，`shell.overlay` 插槽把整个浮层卸掉 | 行渲染抽成 `ideFloatRow`，变量不重名（图片节点叫 `pics`）；**每行 try/catch**，一行坏数据不连坐整张卡 |

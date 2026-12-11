@@ -1222,6 +1222,14 @@ function ideCreateStore(refs) {
     git: ideEmptyGit(),
     /** 打开中的 Git 对话框：`{ kind, ... }` 或 null。 */
     gitDialog: null,
+    /** 代码工作区底部的 Git 窗口；默认进入工作区就打开。 */
+    gitWindowOpen: true,
+    /** Git 窗口高度（像素），拖上边缘调整。 */
+    gitWindowHeight: 280,
+    /** Git 窗口当前筛选的分支；空字符串表示全部分支。 */
+    gitWindowBranch: '',
+    /** 写操作后递增，Git 窗口据此重读提交历史。 */
+    gitWindowRev: 0,
     /** Java index progress: `{ status, done, total }`. */
     indexInfo: { status: 'idle', done: 0, total: 0 },
     /**
@@ -1765,7 +1773,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null }) })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 }) })
     restart({ restore: true })
   }
 
@@ -1773,7 +1781,7 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null })
+    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 })
     restart({ restore: true })
   }
 
@@ -2055,6 +2063,7 @@ function ideCreateStore(refs) {
    * 重读。`refreshAll` 会清掉横幅，所以调用方要在这之后再 `setNotice`。
    */
   function afterGitWrite() {
+    patch({ gitWindowRev: (state.gitWindowRev ?? 0) + 1 })
     refreshAll()
     void refreshGit({ force: true })
   }
@@ -2729,6 +2738,12 @@ function ideCreateStore(refs) {
       patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
     },
     setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
+    setGitWindowOpen: (gitWindowOpen) => patch({ gitWindowOpen: gitWindowOpen === true }),
+    toggleGitWindow: () => patch({ gitWindowOpen: state.gitWindowOpen !== true }),
+    setGitWindowHeight: (height) => patch({
+      gitWindowHeight: ideClamp(Number(height) || 280, 140, Math.max(180, Math.floor((Number(globalThis.innerHeight) || 900) * 0.55))),
+    }),
+    setGitWindowBranch: (gitWindowBranch) => patch({ gitWindowBranch: typeof gitWindowBranch === 'string' ? gitWindowBranch : '' }),
     readLines,
     rememberScroll,
     setRevealApplied,

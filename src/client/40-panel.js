@@ -755,20 +755,23 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       state,
       onClose: () => store.setLspPrompt(null),
     }),
-    h('div', { key: 'body', className: 'iw-body' }, [
-      state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
-      state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
-      h('div', { key: 'editor', className: 'iw-editor' }, [
-        h(IdeTabStrip, { key: 'tabs', store, state, tr, onBackToChat }),
-        tab === undefined
-          ? null
-          : h(IdeCrumbs, {
-            key: 'crumbs',
-            // A jar tab has no workspace path: show where it really came from.
-            path: tab.kind === 'jar' ? `${tab.dir}/${tab.name}` : tab.path,
-          }),
-        content,
+    h('div', { key: 'workarea', className: 'iw-workarea' }, [
+      h('div', { key: 'body', className: 'iw-body' }, [
+        state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
+        state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
+        h('div', { key: 'editor', className: 'iw-editor' }, [
+          h(IdeTabStrip, { key: 'tabs', store, state, tr, onBackToChat }),
+          tab === undefined
+            ? null
+            : h(IdeCrumbs, {
+              key: 'crumbs',
+              // A jar tab has no workspace path: show where it really came from.
+              path: tab.kind === 'jar' ? `${tab.dir}/${tab.name}` : tab.path,
+            }),
+          content,
+        ]),
       ]),
+      h(IdeGitWindowSlot, { key: 'gitwindow', store, state, tr }),
     ]),
     h(IdeStatusBar, { key: 'status', store, state, tab, tr }),
     state.paletteOpen

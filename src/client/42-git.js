@@ -381,6 +381,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
       return
     }
     store.setGitInfo(result.value.info)
+    store.setGitWindowBranch(result.value.branch)
     store.afterGitWrite()
     onClose()
     store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
@@ -560,6 +561,8 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     const row = entry.row
     const current = row.current === true
     const openMenu = (element) => {
+      // Git 窗口跟着分支操作走：打开哪一行分支的菜单，就把历史切到那个分支。
+      store.setGitWindowBranch(row.name)
       setBranchMenu({ row, ...menuAnchor(element) })
     }
     const detail = row.kind === 'local' && row.upstream !== '' ? row.upstream : ''

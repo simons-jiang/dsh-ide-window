@@ -834,6 +834,37 @@ window.__ModuleLoader__.load({
     "gitUpdateInProgress": "Finish the current merge or rebase before updating another branch",
     "gitStepUpdateBranch": "update branch",
     "gitBranchUpdateConflicts": "Updating branch {branch} produced conflicts; check it out to resolve them",
+    "shortcutGitWindow": "Toggle Git window",
+    "gitWindowTitle": "Git window",
+    "gitWindowBranches": "Branches",
+    "gitWindowAll": "All branches",
+    "gitWindowSubject": "Subject",
+    "gitWindowAuthor": "Author",
+    "gitWindowDate": "Date",
+    "gitWindowNoCommits": "No commits",
+    "gitWindowSelectCommit": "Select a commit to see details",
+    "gitWindowFiles": "{count} files",
+    "gitWindowNoFiles": "No changed files",
+    "gitWindowLocalChanges": "Local changes",
+    "gitWindowLoading": "Loading…",
+    "gitWindowLoadMore": "Load more",
+    "gitWindowUpdate": "Update",
+    "gitWindowCommit": "Commit",
+    "gitWindowPush": "Push",
+    "gitWindowMerge": "Merge",
+    "gitWindowFilter": "Filter commits",
+    "gitWindowResize": "Drag to resize the Git window",
+    "gitWindowClose": "Close Git window",
+    "gitWindowCopyHash": "Copy commit hash",
+    "gitWindowCopied": "Commit hash copied",
+    "gitWindowClearFilter": "Clear branch filter",
+    "diffOld": "Old",
+    "diffNew": "New",
+    "diffWorkingTree": "Working tree",
+    "bottomWindows": "Bottom window list",
+    "bottomWindowsEmpty": "No window yet",
+    "bottomWindowsClose": "Close window list",
+    "gitWindowOpenAction": "Open Git window",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1661,6 +1692,37 @@ window.__ModuleLoader__.load({
     "gitUpdateInProgress": "请先完成当前合并或变基，再更新其他分支",
     "gitStepUpdateBranch": "更新分支",
     "gitBranchUpdateConflicts": "分支 {branch} 更新时发生冲突，请签出该分支后解决",
+    "shortcutGitWindow": "打开/关闭 Git 窗口",
+    "gitWindowTitle": "Git 窗口",
+    "gitWindowBranches": "分支",
+    "gitWindowAll": "全部分支",
+    "gitWindowSubject": "提交信息",
+    "gitWindowAuthor": "作者",
+    "gitWindowDate": "日期",
+    "gitWindowNoCommits": "没有提交",
+    "gitWindowSelectCommit": "选择一个提交查看详情",
+    "gitWindowFiles": "{count} 个文件",
+    "gitWindowNoFiles": "没有改动文件",
+    "gitWindowLocalChanges": "本地变更",
+    "gitWindowLoading": "正在加载…",
+    "gitWindowLoadMore": "加载更多",
+    "gitWindowUpdate": "更新",
+    "gitWindowCommit": "提交",
+    "gitWindowPush": "推送",
+    "gitWindowMerge": "合并",
+    "gitWindowFilter": "筛选提交",
+    "gitWindowResize": "拖动调整 Git 窗口高度",
+    "gitWindowClose": "关闭 Git 窗口",
+    "gitWindowCopyHash": "复制提交哈希",
+    "gitWindowCopied": "已复制提交哈希",
+    "gitWindowClearFilter": "清除分支筛选",
+    "diffOld": "旧",
+    "diffNew": "新",
+    "diffWorkingTree": "工作区",
+    "bottomWindows": "底部窗口列表",
+    "bottomWindowsEmpty": "暂无窗口",
+    "bottomWindowsClose": "关闭窗口列表",
+    "gitWindowOpenAction": "打开 Git 窗口",
   }
   const IDE_GUIDES = {
     "navigation": { zh: "# 代码导航安装引导（给 AI 用）\n\n> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上\n> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是\n> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包\n> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、\n> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。\n>\n> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，\n> 双击方法能跳转、`⌥+单击` 能看调用链。\n\n## 0. 先看清这台机器（不要跳过）\n\n按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：\n\n| 要探明 | macOS | Windows |\n|---|---|---|\n| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |\n| DSH 版本 | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\\.dsh\\profiles` |\n| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |\n| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |\n| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。\n- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。\n- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。\n- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。\n\n## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # 必须能看到这个文件\n```\n\n```powershell\n# Windows（PowerShell）\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。\n  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），\n  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。\n  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。\n- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。\n\n`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\n先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，\n不要退回可能不存在的系统 `node`。\n\n## 2. 装管道包（LSP 的管道，不是服务器本体）\n\n管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows（PowerShell，在 profile 目录里执行）\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：\n  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。\n- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。\n- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。\n- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装\n  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；\n  只给代码工作区用可以跳过。\n\n## 3. 改 profile 的 `cordis.patch.yml`\n\n文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。\n\n### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`\n\n把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE 绝对路径>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER 绝对路径>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）\n\n**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <NODE 绝对路径>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <SERVER 绝对路径>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\n旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）\n和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。\n旧配置里如果还有 `servers` 下的别的语言项，保留不动。\n\n### 路径要点\n\n- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。\n- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，\n  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。\n- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；\n  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。\n- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。\n- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳\n  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。\n\n## 4. 重启 DSH（必须完全退出）\n\nprofile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键 → 退出，或任务管理器结束进程。\n\n重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。\n\n## 5. 验证\n\n1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；\n   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；\n   `@Data` 类的 getter 调用能跳到字段。\n2. **文件层**（你自己确认）：\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；\n   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），\n     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；\n   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到\n     `manifest.json` 与 `index.json.gz`；\n   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。\n3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，\n   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、\n   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。\n4. **日志**（仍然不对时看这里）：\n   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；\n   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、\n     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。\n\n## 6. 失败对照\n\n| 现象 | 原因 | 处理 |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |\n| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |\n| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |\n| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |\n| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |\n| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |\n| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |\n| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |\n| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |\n| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |\n\n## 7. 回滚与卸载\n\n1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；\n2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf \"$HOME/.local/lib/dsh-lsp\"`）；\n3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；\n4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；\n5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；\n   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。\n\n## 8. 边界（务必遵守）\n\n- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。\n- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），\n  也不要改用户业务仓库里的代码、不跑用户的构建。\n- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。\n- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。\n- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。\n", en: "# Code-navigation install guide (for an AI assistant)\n\n> **This file is written for an AI assistant, not for the end user.** The user will paste the whole\n> thing to you and ask you to set up **code navigation** in DSH (DeepSeek Harness) on their machine.\n> The Java language server is [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java): a read-only\n> npm package (about 600 KB) that indexes with tree-sitter and keeps the index **outside the workspace**.\n> It needs no account and no multi-hundred-MB IDE download. The user does not need to know the\n> commands: you run them and explain in one sentence. Go step by step.\n>\n> Target state: DSH's `ctx.lsp` is mounted, the code workspace's \"code navigation is not ready\" banner\n> is gone, double-clicking a method jumps to it, and `⌥+click` shows the call chain.\n\n## 0. Look at the machine first (do not skip)\n\nRun the following per platform and **state the results in one line in your reply** before touching anything:\n\n| What to find out | macOS | Windows |\n|---|---|---|\n| OS and architecture | `uname -sm` (`Darwin arm64` / `Darwin x86_64`) | `$env:PROCESSOR_ARCHITECTURE` (`ARM64` / `AMD64`) |\n| DSH version | `defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString` | `(Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion` |\n| Profile name | `desktop` by default; run `ls ~/.dsh/profiles` to see whether `web` etc. exist | `dir %USERPROFILE%\\.dsh\\profiles` |\n| Pipeline packages installed? | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | same |\n| Server already installed? | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | same |\n| Node shipped with DSH | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\\dependencies\\node\\node.exe -v` |\n\n- **Profile name**: the profile the user normally opens is `desktop` (the DSH desktop app); it is\n  `web` only if they explicitly use a Web profile. Ask if unsure.\n- **The version number is the pipeline package version**: something like `0.2.2-rc.5`. It **must match\n  the DSH build**; hard-coding it breaks on the next upgrade.\n- Below, `$DSH` means `~/.dsh` (`%USERPROFILE%\\.dsh` on Windows), `$P` is the profile name, and\n  `$DSH_VERSION` is the version read in step 0 (for example `0.2.2-rc.5`).\n- `dsh-lsp-java` only requires Node >= 20; DSH ships 24.x, so use that and do not depend on PATH.\n\n## 1. Install the server (`dsh-lsp-java`, one npm package)\n\n```sh\n# macOS\nnpm install -g dsh-lsp-java@latest\nSERVER=\"$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\necho \"$SERVER\"; ls -l \"$SERVER\"        # this file must exist\n```\n\n```powershell\n# Windows (PowerShell)\nnpm install -g dsh-lsp-java@latest\n$SERVER = (npm root -g) + \"\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$SERVER; Test-Path $SERVER\n```\n\n- **If the global install fails, do not sudo the npm cache** (`EACCES` / `EPERM`, usually because the\n  cache has files owned by root). Install into the user directory instead and point `SERVER` at\n  `node_modules`:\n\n```sh\nnpm install --prefix \"$HOME/.local/lib/dsh-lsp\" --cache \"$HOME/.npm-cache-dsh\" dsh-lsp-java@latest\nSERVER=\"$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\n```\n\n- If the machine already has a source checkout you may use that path\n  (`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`), but you **must install its dependencies first**:\n  `npm install --omit=dev` (or `pnpm install --prod`). Copying only `src/` fails with\n  `Cannot find module 'vscode-languageserver'`.\n- Record the version (state it in the report): `npm ls -g --depth=0 dsh-lsp-java`.\n\nThe `command` Node must also be an **absolute path**; prefer the one shipped with DSH (the GUI's PATH is\noften only `/usr/bin:/bin`):\n\n| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |\n|---|---|\n| Windows | `%USERPROFILE%\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe` |\n\nRun `<NODE> -v` once to confirm >= 20; if the path does not exist, find the real one with\n`ls ~/.dsh/dsh-runtimes/*/dependencies/node/` rather than falling back to a system `node` that may not exist.\n\n## 2. Install the pipeline packages (the LSP pipeline, not the server itself)\n\nThe pipeline is two npm packages published by DSH itself; their versions **follow the DSH version**:\n\n```sh\n# macOS\ncd ~/.dsh/profiles/$P\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n```powershell\n# Windows (PowerShell, run inside the profile directory)\ncd \"$env:USERPROFILE\\.dsh\\profiles\\$P\"\npnpm add \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- **Use DSH's own pnpm**, otherwise a store version mismatch reports `ERR_PNPM_UNEXPECTED_STORE`:\n  - macOS: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`\n  - Windows: `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\\pnpm\\bin\\pnpm.cjs`\n  - If the bundled one is missing, use `pnpm` from PATH; if neither exists, `npm i -g pnpm` (user directory, no sudo).\n- **If it will not install** (that version is not published yet): retry with `@latest` and say so in the report.\n- The install prints \"declares no dsh.bundle\" — **that is normal**; pipeline packages are mounted by the\n  `cordis.patch.yml` from step 3.\n- If the user also wants the **agent to use the `lsp` tool** (definition/references/implementation/hover),\n  install `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION` as well and add it as an `insert` entry in the step-3 patch;\n  skip it when the code workspace is the only caller.\n\n## 3. Edit the profile's `cordis.patch.yml`\n\nThe file is `$DSH/profiles/$P/cordis.patch.yml`; **it is a top-level YAML array**.\n\n### Case A: the profile has no `lsp` / `lsp-stdio` yet\n\nInsert the block below **at the very top** (create the file if it does not exist) and replace `<…>` with the\nreal absolute paths found in step 1:\n\n```yaml\n# Code navigation: dsh-lsp-java (read-only Java language server)\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <absolute NODE path>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <absolute SERVER path>\n              - --stdio\n            initializationOptions:\n              indexDir: <$DSH>/lsp-data/dsh-lsp-java\n              mavenRepo: <$HOME>/.m2/repository\n            maxDocumentBytes: 4000000\n```\n\n### Case B: the profile already mounts `lsp-stdio` (left over from wiring a language service before)\n\n**Do not insert again**; override `servers.java` by id:\n\n```yaml\n- id: lsp-stdio\n  config:\n    servers:\n      java:\n        command: <absolute NODE path>\n        extensionToLanguage:\n          \".java\": java\n        args:\n          - <absolute SERVER path>\n          - --stdio\n        initializationOptions:\n          indexDir: <$DSH>/lsp-data/dsh-lsp-java\n        maxDocumentBytes: 4000000\n```\n\nDelete **all** old launch flags (`--eula=…`, `--system-path=…`, `--data-sharing=…`, `--log-level=…` and the\nlike) and any `command:` pointing at the old server; keep only the block above — leaving them makes the\nserver fail to start. Keep other language entries under `servers` untouched.\n\n### Path rules\n\n- `command` and `args[0]` must be **absolute paths**: DSH spawns directly, without a shell, so `~` and\n  environment variables are not expanded.\n- `indexDir` is optional; it defaults to `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`. When present it must be\n  absolute and **must not be inside the workspace** (the server refuses, falls back to the default, and warns\n  on stderr).\n- `mavenRepo` is optional (it reads `<localRepository>` from `~/.m2/settings.xml`, then\n  `~/.m2/repository`); set it only when the repository lives elsewhere. Jumping into external dependencies\n  depends on `*-sources.jar`.\n- `maxDocumentBytes: 4000000` is `dsh-lsp-stdio`'s per-file limit; the server itself only parses files up to 2 MB.\n- Indentation is 4 spaces per level; nothing else may consume the `- insert:` item. On Windows forward\n  slashes are safest (`C:/Users/<you>/.dsh/...`); quote values that contain spaces.\n\n## 4. Restart DSH (a full quit)\n\nThe profile patch is read **when the process starts**; closing the window or refreshing the page does not count:\n\n- macOS: `⌘Q` or the \"Quit DeepSeek Harness\" menu item;\n- Windows: right-click the tray icon → Quit, or end the process in Task Manager.\n\nAfter the restart, ask the user to check whether the banner is gone in the **code workspace** (`⌘2` / `Ctrl+2`).\n\n## 5. Verify\n\n1. **User-visible**: open the code workspace; the old \"code navigation is not ready\" banner is gone.\n   Double-clicking a Java method jumps to it; `⌘+click` (Windows `Ctrl+click`) shows implementations/callers;\n   `⌥+click` (Windows `Alt+click`) opens the call chain; a getter on an `@Data` class jumps to its field.\n2. **File level** (confirm yourself):\n   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` and `dsh-lsp-stdio` exist;\n   - `$DSH/profiles/$P/cordis.patch.yml` contains `id: lsp` / `id: lsp-stdio` (or the `lsp-stdio` override),\n     with `command:` pointing at Node and `args[0]` at `dsh-lsp-java.mjs`;\n   - the index was created: `find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` shows `manifest.json`\n     and `index.json.gz`;\n   - **the workspace must not contain** `.project` / `.classpath` / `.settings` or any index files.\n3. **Settings** (confirm once after installing): DSH → Settings → \"Code workspace\" → \"Jar source scan limit\",\n   default **3000** (how many `-sources.jar` files one lookup may scan). When the local repository is very\n   large and a dependency's sources sit far down the list, double-clicking a dependency method says \"this jar\n   has no sources\"; raise the limit (max 20000) at the cost of a slightly slower lookup.\n4. **Logs** (when it is still wrong):\n   - plugin side: `~/.dsh/logs/dsh-ide-window.log` (route failures, LSP errors);\n   - server stderr (kept by `dsh-lsp-stdio`): `initialize root=… indexDir=…`, `indexed N Java files …` or\n     `loaded index: N Java files …`, `Maven sources repository: …`.\n\n## 6. Failure table\n\n| Symptom | Cause | Fix |\n|---|---|---|\n| `spawn … ENOENT` | `command` / `args[0]` is not an absolute path, or the Node path is wrong | rewrite with the real path printed in step 1 |\n| `Cannot find module 'vscode-languageserver'` | the package's runtime dependencies are missing (only `src/` was copied) | `npm install --omit=dev` inside the package directory |\n| Every query comes back empty | the index was not built, or the workspace root is wrong | look for `indexed` / `loaded index` on stderr; confirm the workspace really has `.java` files |\n| External dependencies do not resolve | the local repository lacks `*-sources.jar` | configure `mavenRepo`, or run `mvn dependency:sources` on the dependency |\n| `LSP_FILE_OUTSIDE_WORKSPACE` | the query started from a jar tab | this design only supports \"workspace → jar\"; query from a workspace file |\n| `indexDir … inside the workspace` | `indexDir` points inside the workspace | drop the setting (use the default) or point it outside |\n| `LSP_UNAVAILABLE` | the pipeline packages are not installed in this profile, or the patch line did not take effect | check the profile name and steps 2–3 |\n| `ERR_PNPM_UNEXPECTED_STORE` | the system pnpm was used | use DSH's bundled pnpm from step 2 |\n| pnpm reports 404 / cannot fetch the package | that DSH version's pipeline packages are not published yet | retry with `@latest` and say so in the report |\n| Node version error | older than 20 | use the Node 24 shipped with DSH |\n| The banner is still there after a restart | the app was not fully quit (only the page was refreshed) | `⌘Q` / tray Quit, reopen, then click \"Check again\" |\n\n## 7. Roll back and uninstall\n\n1. Remove the `insert` block or the `lsp-stdio` override from `cordis.patch.yml` and fully restart DSH;\n2. Remove the server: `npm uninstall -g dsh-lsp-java` (for a user-directory install, `rm -rf \"$HOME/.local/lib/dsh-lsp\"`);\n3. Remove the index: `rm -rf ~/.dsh/lsp-data/dsh-lsp-java`;\n4. If `dsh-tool-lsp` was installed and is no longer needed, delete its patch entry and\n   `pnpm remove @deepseek-ai/dsh-tool-lsp`;\n5. `~/.dsh/lsp-bin/` left by the old approach (if present) is no longer referenced and can be deleted —\n   **tell the user before deleting**; to return to the old approach, restore a `cordis.patch.yml.bak-*` backup.\n\n## 8. Boundaries (must be respected)\n\n- Write only under `~/.dsh`: `profiles/`, `lsp-data/`, `logs/`. The user's workspace is read-only.\n- **Never modify the DSH application itself** (`/Applications/DeepSeek Harness.app`, the Windows install\n  directory), and do not touch the user's business repositories or run their builds.\n- Do not bump the user's `package.json` versions, do not `git commit`, do not `npm publish`, do not sudo the\n  system or the npm cache.\n- The install works offline apart from `npm install` and `pnpm add`, which do need the network.\n- When done, state three things: what you did, the current state, and what the user still needs to do.\n" },
@@ -1774,6 +1836,13 @@ const IDE_CSS = `
   outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
   outline-offset: 1px;
 }
+.iw-workarea {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .iw-body {
   display: flex;
   flex: 1 1 auto;
@@ -3182,8 +3251,118 @@ html.iw-select-code .iw-code .iw-vision {
   background: transparent;
   box-shadow: none;
   min-height: 0;
+  /* The hover list floats above the ball, outside this 52px box. */
+  overflow: visible;
 }
 .iw-float-collapsed .iw-float-ball-btn { flex: 0 0 auto; }
+.iw-float-dockwrap { position: relative; width: 44px; height: 44px; }
+/* Coloured window bubbles fan out from the ball's upper-left arc. The radial
+   stays mounted: open/closed is a class, so the spring transition runs both
+   ways instead of the menu popping in and out of the DOM. */
+.iw-float-radial {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  pointer-events: none;
+}
+.iw-float-dock-catch {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 152px;
+  height: 152px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.iw-float-radial.open .iw-float-dock-catch { pointer-events: auto; }
+.iw-float-dock-tile {
+  position: absolute;
+  left: 7px;
+  top: 7px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 72%, #fff 20%);
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary, #5b9dff);
+  box-shadow:
+    0 5px 12px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 30%, transparent),
+    0 0 14px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 30%, transparent);
+  color: #fff;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0, 0) scale(.35) rotate(-24deg);
+  transition:
+    transform .46s cubic-bezier(.18, 1.12, .32, 1),
+    opacity .18s ease;
+  transition-delay: calc((3 - var(--iw-dock-i, 0)) * 22ms);
+}
+.iw-float-radial.open .iw-float-dock-tile {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(var(--iw-dock-x, 0), var(--iw-dock-y, 0)) scale(1) rotate(0);
+  transition-delay: calc(var(--iw-dock-i, 0) * 48ms);
+}
+.iw-float-radial.open .iw-float-dock-tile:hover {
+  transform: translate(var(--iw-dock-x, 0), var(--iw-dock-y, 0)) scale(1.09);
+  filter: brightness(1.06);
+}
+.iw-float-dock-tile.empty {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 13%, var(--dsw-alias-bg-overlay, rgba(30, 32, 36, 0.98)));
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 34%, var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14)));
+  box-shadow:
+    0 4px 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 10%, transparent),
+    0 0 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 12%, transparent);
+  color: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 62%, var(--dsw-alias-label-secondary, #98a0ad));
+  font-size: 17px;
+  cursor: default;
+}
+.iw-float-radial.open .iw-float-dock-tile.empty { opacity: .68; }
+.iw-float-dock-on {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--dsw-alias-brand-primary, #5b9dff);
+}
+.iw-float-dock-key {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 3px);
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14));
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-overlay, rgba(30, 32, 36, 0.98));
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 8.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .16s ease;
+}
+.iw-float-radial.open .iw-float-dock-key { opacity: .9; }
+.iw-float-ball-btn { position: relative; z-index: 71; transition: background .2s ease, color .2s ease, border-color .2s ease; }
+.iw-float-ball-btn.open {
+  background: #f4f4f5;
+  border-color: transparent;
+  color: #52565e;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+}
+.iw-float-ball-x { font-size: 25px; line-height: 1; font-weight: 400; }
 .iw-float-chip {
   max-width: 168px;
   overflow: hidden;
@@ -4784,6 +4963,10 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-overlay .iw-diff-body,
 .iw-overlay .iw-pick-body { flex: 1 1 auto; min-height: 0; }
+.iw-overlay .iw-pop.iw-diff-pop {
+  width: min(1280px, 96vw);
+  max-height: min(82vh, 900px);
+}
 /* 环境选择器比差异视图窄得多：一列「环境名 + 库数」，不要铺满一屏。 */
 .iw-overlay .iw-pop.iw-env-pop { width: min(420px, 92vw); max-height: min(60vh, 480px); }
 .iw-pop-close {
@@ -4808,6 +4991,77 @@ html.iw-select-code .iw-code .iw-vision {
 .iw-diff-line.add { background: rgba(80, 180, 110, 0.16); }
 .iw-diff-line.del { background: rgba(220, 90, 90, 0.16); }
 .iw-diff-line.hunk { color: var(--dsw-alias-label-secondary, #98a0ad); }
+/* IDEA 式并排差异：左右各自横向滚动，行号固定，内容不会串栏。 */
+.iw-diff-columns {
+  flex: 0 0 25px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #2a2e35) 55%, transparent);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 10.5px;
+}
+.iw-diff-column { padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.iw-diff-column + .iw-diff-column { border-left: 1px solid var(--dsw-alias-border-l1, #2c3038); }
+.iw-diff-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 0 8px;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 18px;
+}
+.iw-diff-panes { display: flex; align-items: flex-start; min-width: 0; }
+.iw-diff-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.iw-diff-pane.old { border-right: 1px solid var(--dsw-alias-border-l1, #2c3038); }
+.iw-diff-gutter {
+  flex: 0 0 44px;
+  align-self: stretch;
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #2a2e35) 35%, transparent);
+}
+.iw-diff-no-cell {
+  height: 18px;
+  padding: 0 7px;
+  box-sizing: border-box;
+  text-align: right;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  user-select: none;
+  font-size: 10.5px;
+  line-height: 18px;
+  overflow: hidden;
+}
+.iw-diff-no-cell.del { background: rgba(220, 90, 90, 0.20); }
+.iw-diff-no-cell.add { background: rgba(80, 180, 110, 0.20); }
+.iw-diff-no-cell.mod { background: rgba(91, 156, 246, 0.18); }
+.iw-diff-code-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.iw-diff-code-row {
+  height: 18px;
+  min-width: 100%;
+  width: max-content;
+  padding: 0 9px;
+  box-sizing: border-box;
+  white-space: pre;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  line-height: 18px;
+}
+.iw-diff-code-row.del { background: rgba(220, 90, 90, 0.20); }
+.iw-diff-code-row.add { background: rgba(80, 180, 110, 0.20); }
+.iw-diff-code-row.mod { background: rgba(91, 156, 246, 0.18); }
 .iw-pick-body { overflow: auto; padding: 4px; }
 .iw-pick-row {
   display: flex;
@@ -6268,6 +6522,304 @@ ${IDE_FONT_CSS}
   border-top: 1px solid var(--dsw-alias-border-l1, #2c3038);
 }
 
+
+/* ── Git 窗口（代码工作区底部） ─────────────────────────────────── */
+.iw-gw {
+  --iw-gw-font-size: var(--iw-code-font-size, 12.5px);
+  --iw-gw-line-height: var(--iw-code-line-height, 20px);
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 140px;
+  max-height: 55vh;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--iw-gw-font-size);
+  line-height: 1.45;
+  overflow: hidden;
+}
+.iw-gw-resizer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  cursor: row-resize;
+}
+.iw-gw-resizer:hover { background: var(--dsw-alias-brand-primary, #5b9dff); opacity: .55; }
+.iw-gw-head {
+  flex: 0 0 auto;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 3px 8px;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  min-width: 0;
+}
+.iw-gw-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: var(--iw-gw-font-size);
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+.iw-gw-current {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-weight: 400;
+  font-size: var(--iw-gw-font-size);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.iw-gw-filterchip {
+  min-height: 20px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 7px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: calc(var(--iw-gw-font-size) - 2px);
+  cursor: pointer;
+}
+.iw-gw-filterchip:hover { color: var(--dsw-alias-label-primary, #e6e8ec); border-color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-gw-actions { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.iw-gw-action {
+  min-height: 23px;
+  height: auto;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: var(--iw-gw-font-size);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.iw-gw-action:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2, #2a2e35); color: var(--dsw-alias-label-primary, #e6e8ec); }
+.iw-gw-action:disabled { opacity: .4; cursor: default; }
+.iw-gw-action.danger { color: var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-gw-spacer { flex: 1 1 auto; min-width: 4px; }
+.iw-gw-filter {
+  width: 132px;
+  min-height: 24px;
+  height: auto;
+  padding: 3px 7px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font: inherit;
+  font-size: var(--iw-gw-font-size);
+  outline: none;
+}
+.iw-gw-filter:focus { border-color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-gw-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  cursor: pointer;
+}
+.iw-gw-icon:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); color: var(--dsw-alias-label-primary, #e6e8ec); }
+.iw-gw-body { flex: 1 1 auto; min-height: 0; display: flex; }
+.iw-gw-branches {
+  flex: 0 0 210px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  background: color-mix(in srgb, var(--dsw-alias-bg-layer-1, #212429) 80%, var(--dsw-alias-bg-base, #1b1d21));
+}
+.iw-gw-branches-head {
+  flex: 0 0 26px;
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.iw-gw-branch-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 4px 6px; }
+.iw-gw-group {
+  height: max(24px, calc(var(--iw-gw-line-height) + 4px));
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+  cursor: pointer;
+  user-select: none;
+}
+.iw-gw-branch {
+  height: max(23px, calc(var(--iw-gw-line-height) + 4px));
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 4px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: var(--iw-gw-font-size);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.iw-gw-branch:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
+.iw-gw-branch.active { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 16%, transparent); }
+.iw-gw-branch.current { font-weight: 600; }
+.iw-gw-tick { width: 12px; flex: 0 0 12px; color: var(--dsw-alias-brand-primary, #5b9dff); display: inline-flex; }
+.iw-gw-branch-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.iw-gw-sync { font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: calc(var(--iw-gw-font-size) - 2px); flex: 0 0 auto; }
+.iw-gw-sync.up { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-gw-sync.down { color: var(--dsw-alias-state-business-primary, #61aefe); }
+.iw-gw-log { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.iw-gw-log-head, .iw-gw-row {
+  display: grid;
+  grid-template-columns: var(--iw-gw-graph, 26px) minmax(0, 1fr) 110px 62px;
+  align-items: center;
+  column-gap: 4px;
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.iw-gw-log-head {
+  flex: 0 0 max(26px, calc(var(--iw-gw-line-height) + 6px));
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+  border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
+}
+.iw-gw-log-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.iw-gw-row {
+  height: max(24px, calc(var(--iw-gw-line-height) + 4px));
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1, #2c3038) 45%, transparent);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: var(--iw-gw-font-size);
+  cursor: default;
+  min-width: 0;
+}
+.iw-gw-row:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
+.iw-gw-row.active { background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 18%, transparent); }
+.iw-gw-graphcell { display: flex; align-items: center; overflow: hidden; }
+.iw-gw-graph { flex: 0 0 auto; display: block; }
+.iw-gw-dot { width: 8px; height: 8px; margin-left: 6px; border-radius: 2px; background: #5fb85f; }
+.iw-gw-subject { min-width: 0; display: flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap; }
+.iw-gw-subject > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.iw-gw-ref {
+  flex: 0 0 auto;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #5b9dff) 13%, transparent);
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  font-size: calc(var(--iw-gw-font-size) - 3px);
+  line-height: 15px;
+}
+.iw-gw-ref.remote { color: var(--dsw-alias-label-secondary, #98a0ad); background: var(--dsw-alias-bg-layer-3, #30343c); }
+.iw-gw-ref.head { color: var(--dsw-alias-state-success-primary, #5fb85f); background: color-mix(in srgb, #5fb85f 13%, transparent); }
+.iw-gw-author, .iw-gw-date {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+}
+.iw-gw-empty { padding: 16px 10px; color: var(--dsw-alias-label-secondary, #98a0ad); font-size: var(--iw-gw-font-size); text-align: center; }
+.iw-gw-more {
+  display: block;
+  margin: 6px auto;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  font-size: var(--iw-gw-font-size);
+  cursor: pointer;
+}
+.iw-gw-more:hover { color: var(--dsw-alias-label-primary, #e6e8ec); border-color: var(--dsw-alias-border-l2, #3a3f48); }
+.iw-gw-detail {
+  flex: 0 0 318px;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  padding: 9px 10px;
+  box-sizing: border-box;
+}
+.iw-gw-detail-head {
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: var(--iw-gw-font-size);
+  font-weight: 600;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.iw-gw-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+}
+.iw-gw-hash { font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); cursor: pointer; color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-gw-message {
+  margin-top: 8px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-base, #1b1d21);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  max-height: 82px;
+  overflow: auto;
+}
+.iw-gw-files-head {
+  margin: 10px 0 4px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+}
+.iw-gw-files { display: flex; flex-direction: column; gap: 1px; }
+.iw-gw-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: max(23px, calc(var(--iw-gw-line-height) + 4px));
+  padding: 0 5px;
+  border-radius: 3px;
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-size: var(--iw-gw-font-size);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.iw-gw-file:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
+.iw-gw-status { flex: 0 0 12px; font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-weight: 600; font-size: calc(var(--iw-gw-font-size) - 2px); }
+.iw-gw-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.iw-gw-add { color: #5fb85f; font-size: calc(var(--iw-gw-font-size) - 2px); }
+.iw-gw-del { color: #e0725e; font-size: calc(var(--iw-gw-font-size) - 2px); }
 `
 
 /** Render the stylesheet as a React element so unmounting removes it. */
@@ -6934,14 +7486,27 @@ const IDE_SHORTCUTS = [
     action: 'back',
   },
   {
+    id: 'dsh-ide-window.git-window',
+    kind: 'key',
+    labelKey: 'shortcutGitWindow',
+    aliases: ['git', 'git window', 'history', 'log', 'Git 窗口', '提交历史', '版本'],
+    defaults: {
+      // Shift+1 is the first slot of the floating window fan; later bottom
+      // windows reserve Shift+2, Shift+3 and so on.
+      desktop: { code: 'Digit1', modifiers: ['shift'] },
+      web: { code: 'Digit1', modifiers: ['shift'] },
+    },
+    action: 'git-window',
+  },
+  {
     id: 'dsh-ide-window.float-toggle',
     kind: 'key',
     labelKey: 'shortcutFloatToggle',
     aliases: ['float', 'assistant', 'card', '悬浮', '悬浮框', '助手', '浮窗'],
-    // 两个运行时都用 ⌥+空格：不占字母键，在输入框里也能用
+    // Shift+Space 与右下角悬浮球配套：弹出弧线也统一用 Shift+数字。
     defaults: {
-      desktop: { code: 'Space', modifiers: ['alt'] },
-      web: { code: 'Space', modifiers: ['alt'] },
+      desktop: { code: 'Space', modifiers: ['shift'] },
+      web: { code: 'Space', modifiers: ['shift'] },
     },
     action: 'float-toggle',
   },
@@ -8496,6 +9061,14 @@ function ideCreateStore(refs) {
     git: ideEmptyGit(),
     /** 打开中的 Git 对话框：`{ kind, ... }` 或 null。 */
     gitDialog: null,
+    /** 代码工作区底部的 Git 窗口；默认进入工作区就打开。 */
+    gitWindowOpen: true,
+    /** Git 窗口高度（像素），拖上边缘调整。 */
+    gitWindowHeight: 280,
+    /** Git 窗口当前筛选的分支；空字符串表示全部分支。 */
+    gitWindowBranch: '',
+    /** 写操作后递增，Git 窗口据此重读提交历史。 */
+    gitWindowRev: 0,
     /** Java index progress: `{ status, done, total }`. */
     indexInfo: { status: 'idle', done: 0, total: 0 },
     /**
@@ -9039,7 +9612,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null }) })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 }) })
     restart({ restore: true })
   }
 
@@ -9047,7 +9620,7 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null })
+    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 })
     restart({ restore: true })
   }
 
@@ -9329,6 +9902,7 @@ function ideCreateStore(refs) {
    * 重读。`refreshAll` 会清掉横幅，所以调用方要在这之后再 `setNotice`。
    */
   function afterGitWrite() {
+    patch({ gitWindowRev: (state.gitWindowRev ?? 0) + 1 })
     refreshAll()
     void refreshGit({ force: true })
   }
@@ -10003,6 +10577,12 @@ function ideCreateStore(refs) {
       patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
     },
     setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
+    setGitWindowOpen: (gitWindowOpen) => patch({ gitWindowOpen: gitWindowOpen === true }),
+    toggleGitWindow: () => patch({ gitWindowOpen: state.gitWindowOpen !== true }),
+    setGitWindowHeight: (height) => patch({
+      gitWindowHeight: ideClamp(Number(height) || 280, 140, Math.max(180, Math.floor((Number(globalThis.innerHeight) || 900) * 0.55))),
+    }),
+    setGitWindowBranch: (gitWindowBranch) => patch({ gitWindowBranch: typeof gitWindowBranch === 'string' ? gitWindowBranch : '' }),
     readLines,
     rememberScroll,
     setRevealApplied,
@@ -10863,7 +11443,7 @@ function ideRouteErrorText(tr, result) {
 
 /** Fetch one file's patch and show it in the overlay. */
 function ideShowPatch(store, tr, root, path, base, target) {
-  void ideTreeRoute('patch', { workspaceRoot: root, path, base, target }).then((result) => {
+  void ideTreeRoute('patch', { workspaceRoot: root, path, base, target, context: 1000000 }).then((result) => {
     if (result.ok !== true) {
       store.setNotice(`${tr('treeDiffFailed')}: ${ideRouteErrorText(tr, result)}`)
       return
@@ -10881,6 +11461,8 @@ function ideShowPatch(store, tr, root, path, base, target) {
     store.setTreePopup({
       kind: 'diff',
       title,
+      base: typeof value.base === 'string' ? value.base : base,
+      target: typeof value.target === 'string' ? value.target : target,
       text: typeof value.text === 'string' ? value.text : '',
       truncated: value.truncated === true,
     })
@@ -11033,6 +11615,116 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
   ])
 }
 
+/**
+ * Split a unified diff into side-by-side rows.
+ *
+ * Deleted and added runs are paired by position so a line that changed keeps
+ * its old and new text on the same row; leftovers get an empty cell. Hunk
+ * headers stay as separators. Metadata headers (`diff --git`, `---`, `+++`,
+ * `index`) are consumed by the line-number walk and never rendered.
+ */
+function idePatchRows(text) {
+  const rows = []
+  let oldNo = 0
+  let newNo = 0
+  let deleted = []
+  let added = []
+  const flush = () => {
+    const count = Math.max(deleted.length, added.length)
+    for (let index = 0; index < count; index += 1) {
+      const left = deleted[index] ?? null
+      const right = added[index] ?? null
+      rows.push({
+        kind: left !== null && right !== null ? 'mod' : (left !== null ? 'del' : 'add'),
+        left,
+        right,
+      })
+    }
+    deleted = []
+    added = []
+  }
+  for (const raw of String(text ?? '').split('\n')) {
+    if (raw.startsWith('diff --git ') || raw.startsWith('--- ') || raw.startsWith('+++ ') || raw.startsWith('index ')) continue
+    if (raw.startsWith('@@')) {
+      flush()
+      const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw)
+      if (match !== null) {
+        oldNo = Number(match[1])
+        newNo = Number(match[2])
+      }
+      rows.push({ kind: 'hunk', text: raw })
+      continue
+    }
+    if (raw.startsWith('\\ No newline')) continue
+    if (raw.startsWith('-')) {
+      if (added.length > 0) flush()
+      deleted.push({ no: oldNo, text: raw.slice(1) })
+      oldNo += 1
+      continue
+    }
+    if (raw.startsWith('+')) {
+      added.push({ no: newNo, text: raw.slice(1) })
+      newNo += 1
+      continue
+    }
+    if (raw.startsWith(' ')) {
+      flush()
+      const line = raw.slice(1)
+      rows.push({
+        kind: 'context',
+        left: { no: oldNo, text: line },
+        right: { no: newNo, text: line },
+      })
+      oldNo += 1
+      newNo += 1
+    }
+  }
+  flush()
+  return rows
+}
+
+/** One side's tone for a row: deletions red, additions green, modifications blue. */
+function ideDiffTone(row, side) {
+  if (row.kind === 'mod') return 'mod'
+  if (row.kind === 'del' && side === 'old') return 'del'
+  if (row.kind === 'add' && side === 'new') return 'add'
+  return ''
+}
+
+/** Side-by-side diff body used by both the file tree and the Git window. */
+function IdePatchDiff({ popup, tr }) {
+  // Hunk headers are noise once the whole file is shown; the coloured rows and
+  // aligned line numbers already say where the change is.
+  const rows = idePatchRows(popup.text).filter((row) => row.kind !== 'hunk')
+  const lang = ideLangOf(popup.path)
+  if (rows.length === 0) return h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
+  const pane = (side) => {
+    const gutter = []
+    const code = []
+    const key = side === 'old' ? 'left' : 'right'
+    rows.forEach((row, index) => {
+      const cell = row[key]
+      const tone = ideDiffTone(row, side)
+      gutter.push(h('div', {
+        key: index,
+        className: `iw-diff-no-cell${tone === '' ? '' : ` ${tone}`}`,
+      }, cell === null || cell === undefined ? '' : String(cell.no)))
+      code.push(h('div', {
+        key: index,
+        className: `iw-diff-code-row${tone === '' ? '' : ` ${tone}`}`,
+      }, cell === null || cell === undefined || cell.text === ''
+        ? ' '
+        : ideConflictRuns(ideTokenize(cell.text, lang))))
+    })
+    return h('div', { key: side, className: `iw-diff-pane ${side}` }, [
+      h('div', { key: 'gutter', className: 'iw-diff-gutter' }, gutter),
+      h('div', { key: 'code', className: 'iw-diff-code-scroll' }, code),
+    ])
+  }
+  return h('div', { key: 'body', className: 'iw-diff-grid' },
+    h('div', { key: 'panes', className: 'iw-diff-panes' }, [pane('old'), pane('new')]))
+}
+
 /** The difference view and the revision pickers used by the tree menu. */
 function IdeTreePopup({ store, state, tr }) {
   const popup = state.treePopup
@@ -11066,16 +11758,26 @@ function IdeTreePopup({ store, state, tr }) {
     h('button', { key: 'x', type: 'button', className: 'iw-pop-close', title: tr('close'), onClick: close }, '\u00d7'),
   ])
   if (popup.kind === 'diff') {
-    const lines = String(popup.text ?? '').split('\n')
-    return card([
+    return h('div', {
+      key: 'backdrop',
+      className: 'iw-overlay',
+      onPointerDown: close,
+      onContextMenu: (event) => {
+        event.preventDefault()
+        close()
+      },
+    }, h('div', {
+      key: 'card',
+      className: 'iw-pop iw-diff-pop',
+      onPointerDown: (event) => event.stopPropagation(),
+    }, [
       head(`${popup.title}${popup.truncated === true ? ` · ${tr('treeTruncated')}` : ''}`),
-      h('div', { key: 'body', className: 'iw-diff-body' }, lines.length === 1 && lines[0] === ''
-        ? h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
-        : lines.map((line, index) => h('div', {
-          key: index,
-          className: `iw-diff-line${line.startsWith('+') ? ' add' : line.startsWith('-') ? ' del' : line.startsWith('@@') ? ' hunk' : ''}`,
-        }, line === '' ? ' ' : line))),
-    ])
+      h('div', { key: 'columns', className: 'iw-diff-columns' }, [
+        h('span', { key: 'old', className: 'iw-diff-column' }, `${tr('diffOld')}  ${popup.base ?? ''}`),
+        h('span', { key: 'new', className: 'iw-diff-column' }, `${tr('diffNew')}  ${popup.target === '' || popup.target === undefined ? tr('diffWorkingTree') : popup.target}`),
+      ]),
+      h(IdePatchDiff, { key: 'diff', popup, tr }),
+    ]))
   }
   const pick = (row) => {
     close()
@@ -14049,20 +14751,23 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       state,
       onClose: () => store.setLspPrompt(null),
     }),
-    h('div', { key: 'body', className: 'iw-body' }, [
-      state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
-      state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
-      h('div', { key: 'editor', className: 'iw-editor' }, [
-        h(IdeTabStrip, { key: 'tabs', store, state, tr, onBackToChat }),
-        tab === undefined
-          ? null
-          : h(IdeCrumbs, {
-            key: 'crumbs',
-            // A jar tab has no workspace path: show where it really came from.
-            path: tab.kind === 'jar' ? `${tab.dir}/${tab.name}` : tab.path,
-          }),
-        content,
+    h('div', { key: 'workarea', className: 'iw-workarea' }, [
+      h('div', { key: 'body', className: 'iw-body' }, [
+        state.treeVisible ? h(IdeTree, { key: 'tree', store, state, tr }) : null,
+        state.treeVisible ? h(IdeResizer, { key: 'resize', store, state, tr }) : null,
+        h('div', { key: 'editor', className: 'iw-editor' }, [
+          h(IdeTabStrip, { key: 'tabs', store, state, tr, onBackToChat }),
+          tab === undefined
+            ? null
+            : h(IdeCrumbs, {
+              key: 'crumbs',
+              // A jar tab has no workspace path: show where it really came from.
+              path: tab.kind === 'jar' ? `${tab.dir}/${tab.name}` : tab.path,
+            }),
+          content,
+        ]),
       ]),
+      h(IdeGitWindowSlot, { key: 'gitwindow', store, state, tr }),
     ]),
     h(IdeStatusBar, { key: 'status', store, state, tab, tr }),
     state.paletteOpen
@@ -14702,6 +15407,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
       return
     }
     store.setGitInfo(result.value.info)
+    store.setGitWindowBranch(result.value.branch)
     store.afterGitWrite()
     onClose()
     store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
@@ -14881,6 +15587,8 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     const row = entry.row
     const current = row.current === true
     const openMenu = (element) => {
+      // Git 窗口跟着分支操作走：打开哪一行分支的菜单，就把历史切到那个分支。
+      store.setGitWindowBranch(row.name)
       setBranchMenu({ row, ...menuAnchor(element) })
     }
     const detail = row.kind === 'local' && row.upstream !== '' ? row.upstream : ''
@@ -16777,6 +17485,439 @@ function IdeGitConflictEditorDialog({ store, state, tr, onClose }) {
     ]),
     h(IdeGitError, { key: 'err', error, tr }),
   ])
+}
+
+// ---- 43-git-window.js ----------------------------------------------------
+/**
+ * Git 窗口：代码工作区底部的提交历史 / 分支 / 提交详情。
+ *
+ * 这是原文 dsh-git-window 工具窗的轻量融合版：只读数据走 /dsh-ide/git 的
+ * history / commit-detail；签出、更新、提交、推送、合并、解决冲突全部复用
+ * 42-git 的同一组对话框，写权限也继续由宿主 GIT_READ_ACTIONS 与会话模式控制。
+ */
+
+/** 分支图的车道颜色，按提交哈希稳定分配。 */
+const IDE_GIT_GRAPH_COLORS = [
+  '#5b9cf6', '#5fb85f', '#d6a04a', '#c76b9a', '#57c3c9',
+  '#a98bf0', '#e0725e', '#8fbc5a', '#c9a3e8', '#79b8d1',
+]
+
+/** 经典「每个车道等一个提交」的图分配算法。 */
+function ideGitGraph(commits) {
+  const waiting = []
+  const colors = new Map()
+  let colorCursor = 0
+  const colorOf = (hash) => {
+    if (hash === undefined) return undefined
+    let color = colors.get(hash)
+    if (color === undefined) {
+      color = IDE_GIT_GRAPH_COLORS[colorCursor % IDE_GIT_GRAPH_COLORS.length]
+      colorCursor += 1
+      colors.set(hash, color)
+    }
+    return color
+  }
+  const rows = []
+  let lanes = 1
+  for (const commit of commits) {
+    let lane = waiting.indexOf(commit.hash)
+    if (lane < 0) {
+      lane = waiting.indexOf(undefined)
+      if (lane < 0) lane = waiting.length
+    }
+    const before = waiting.slice()
+    const beforeColors = before.map((hash) => colorOf(hash))
+    const color = colorOf(commit.hash)
+    const parents = Array.isArray(commit.parents) ? commit.parents : []
+    waiting[lane] = parents[0]
+    for (let index = 1; index < parents.length; index += 1) {
+      if (waiting.indexOf(parents[index]) >= 0) continue
+      let slot = waiting.indexOf(undefined)
+      if (slot < 0) slot = waiting.length
+      waiting[slot] = parents[index]
+    }
+    const seen = new Map()
+    for (let index = 0; index < waiting.length; index += 1) {
+      const hash = waiting[index]
+      if (hash === undefined) continue
+      if (seen.has(hash)) waiting[index] = undefined
+      else seen.set(hash, index)
+    }
+    while (waiting.length > 0 && waiting[waiting.length - 1] === undefined) waiting.pop()
+    const after = waiting.slice()
+    const afterColors = after.map((hash) => colorOf(hash))
+    const parentLanes = []
+    for (const parent of parents) {
+      const slot = after.indexOf(parent)
+      if (slot >= 0) parentLanes.push(slot)
+    }
+    lanes = Math.max(lanes, lane + 1, before.length, after.length)
+    rows.push({ hash: commit.hash, lane, before, beforeColors, after, afterColors, parentLanes, color })
+  }
+  return { rows, lanes }
+}
+
+function IdeGitGraphCell({ row, lanes }) {
+  const step = 13
+  const pad = 7
+  const height = 24
+  const middle = 12
+  const x = (lane) => pad + lane * step
+  const width = Math.max(lanes * step + pad, 26)
+  const children = []
+  row.before.forEach((hash, lane) => {
+    if (hash === undefined) return
+    children.push(h('line', {
+      key: `b${lane}`, x1: x(lane), y1: 0, x2: x(lane), y2: middle,
+      stroke: row.beforeColors[lane] ?? row.color, strokeWidth: 2, strokeLinecap: 'round',
+    }))
+  })
+  row.after.forEach((hash, lane) => {
+    if (hash === undefined) return
+    children.push(h('line', {
+      key: `a${lane}`, x1: x(lane), y1: middle, x2: x(lane), y2: height,
+      stroke: row.afterColors[lane] ?? row.color, strokeWidth: 2, strokeLinecap: 'round',
+    }))
+  })
+  row.parentLanes.forEach((lane, index) => {
+    if (lane === row.lane) return
+    children.push(h('line', {
+      key: `p${index}`, x1: x(row.lane), y1: middle, x2: x(lane), y2: height,
+      stroke: row.color, strokeWidth: 2, strokeLinecap: 'round',
+    }))
+  })
+  children.push(h('circle', {
+    key: 'dot', cx: x(row.lane), cy: middle, r: 4, fill: row.color,
+    stroke: 'var(--dsw-alias-bg-base, #1b1d21)', strokeWidth: 1.5,
+  }))
+  return h('svg', { className: 'iw-gw-graph', width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': true }, children)
+}
+
+function ideGitWindowDate(seconds) {
+  const value = Number(seconds) || 0
+  if (value === 0) return ''
+  const date = new Date(value * 1000)
+  const now = new Date()
+  const pad = (number) => (number < 10 ? `0${number}` : String(number))
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return date.toDateString() === now.toDateString()
+    ? clock
+    : `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+function ideGitWindowFullDate(seconds) {
+  const value = Number(seconds) || 0
+  if (value === 0) return ''
+  const date = new Date(value * 1000)
+  const pad = (number) => (number < 10 ? `0${number}` : String(number))
+  return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+function IdeGitFileStatus({ status }) {
+  const color = status === 'A' || status === 'U' || status === '?'
+    ? '#5fb85f'
+    : status === 'D'
+      ? '#e0725e'
+      : status === 'R' || status === 'C'
+        ? '#a98bf0'
+        : '#5b9cf6'
+  return h('span', { className: 'iw-gw-status', style: { color } }, status)
+}
+
+/** 底部 Git 窗口。 */
+function IdeGitWindow({ store, state, tr }) {
+  const root = state.rootPath
+  const branch = typeof state.gitWindowBranch === 'string' ? state.gitWindowBranch : ''
+  const rev = Number(state.gitWindowRev) || 0
+  const [commits, setCommits] = useState([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [detail, setDetail] = useState(null)
+  const [detailLoading, setDetailLoading] = useState(false)
+  const [collapsed, setCollapsed] = useState({ local: false, remote: true })
+
+  useEffect(() => {
+    if (root === '') return undefined
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    setSelected(null)
+    setDetail(null)
+    void ideGitRequest(root, 'history', { ref: branch, limit: 120, skip: 0 }).then((result) => {
+      if (cancelled) return
+      setLoading(false)
+      if (result.ok !== true) {
+        setCommits([])
+        setHasMore(false)
+        setError(ideGitErrorText(result, tr))
+        return
+      }
+      setCommits(Array.isArray(result.value?.commits) ? result.value.commits : [])
+      setHasMore(result.value?.hasMore === true)
+    })
+    return () => { cancelled = true }
+  }, [root, branch, rev, tr])
+
+  useEffect(() => {
+    if (selected === null || selected.kind !== 'commit' || root === '') {
+      setDetail(null)
+      return undefined
+    }
+    let cancelled = false
+    setDetailLoading(true)
+    void ideGitRequest(root, 'commit-detail', { hash: selected.hash }).then((result) => {
+      if (cancelled) return
+      setDetailLoading(false)
+      setDetail(result.ok === true ? result.value : null)
+      if (result.ok !== true) setError(ideGitErrorText(result, tr))
+    })
+    return () => { cancelled = true }
+  }, [selected, root, rev, tr])
+
+  const graph = useMemo(() => ideGitGraph(commits), [commits])
+  const git = state.git ?? ideEmptyGit()
+  const currentBranch = git.branch ?? ''
+  const worktree = selected?.kind === 'worktree'
+  const localBranches = (git.branches ?? []).filter((row) => row.kind === 'local')
+  const remoteBranches = (git.branches ?? []).filter((row) => row.kind === 'remote' && !row.name.endsWith('/HEAD'))
+  const needle = filter.trim().toLowerCase()
+  const visible = needle === ''
+    ? commits
+    : commits.filter((commit) => (
+      String(commit.subject ?? '').toLowerCase().includes(needle)
+      || String(commit.author ?? '').toLowerCase().includes(needle)
+      || String(commit.hash ?? '').toLowerCase().includes(needle)
+    ))
+  const files = worktree
+    ? (git.files ?? []).map((file) => ({ path: file.path, status: file.status?.[0] ?? 'M' }))
+    : (detail?.files ?? [])
+  const dialog = (kind) => { if (git.repo === true) store.setGitDialog({ kind }) }
+
+  const loadMore = async () => {
+    if (loading) return
+    setLoading(true)
+    const result = await ideGitRequest(root, 'history', { ref: branch, limit: 120, skip: commits.length })
+    setLoading(false)
+    if (result.ok !== true) {
+      setError(ideGitErrorText(result, tr))
+      return
+    }
+    const next = Array.isArray(result.value?.commits) ? result.value.commits : []
+    setCommits((existing) => [...existing, ...next])
+    setHasMore(result.value?.hasMore === true)
+  }
+
+  const beginResize = (event) => {
+    event.preventDefault()
+    const startY = event.clientY
+    const startHeight = state.gitWindowHeight
+    const move = (moveEvent) => store.setGitWindowHeight(startHeight - (moveEvent.clientY - startY))
+    const up = () => {
+      document.removeEventListener('mousemove', move)
+      document.removeEventListener('mouseup', up)
+    }
+    document.addEventListener('mousemove', move)
+    document.addEventListener('mouseup', up)
+  }
+
+  const branchRow = (row) => h('div', {
+    key: `${row.kind}:${row.name}`,
+    className: `iw-gw-branch${row.name === branch ? ' active' : ''}${row.current === true ? ' current' : ''}`,
+    title: row.name,
+    onClick: () => store.setGitWindowBranch(row.name === branch ? '' : row.name),
+  }, [
+    h('span', { key: 'tick', className: 'iw-gw-tick' }, row.current === true ? h(IdeCheckIcon, { size: 10 }) : null),
+    h('span', { key: 'name', className: 'iw-gw-branch-name' }, row.name),
+    row.ahead > 0 ? h('span', { key: 'ahead', className: 'iw-gw-sync up' }, `↑${row.ahead}`) : null,
+    row.behind > 0 ? h('span', { key: 'behind', className: 'iw-gw-sync down' }, `↓${row.behind}`) : null,
+  ])
+
+  const fileRow = (file) => h('div', {
+    key: `${file.oldPath ?? ''}:${file.path}`,
+    className: 'iw-gw-file',
+    title: file.oldPath === undefined ? file.path : `${file.oldPath} → ${file.path}`,
+    onClick: () => {
+      const base = worktree ? 'HEAD' : (detail?.parents?.length > 0 ? `${detail.hash}^1` : `${detail?.hash ?? ''}^`)
+      ideShowPatch(store, tr, root, file.path, base, worktree ? '' : (detail?.hash ?? ''))
+    },
+  }, [
+    h(IdeGitFileStatus, { key: 's', status: file.status }),
+    h('span', { key: 'p', className: 'iw-gw-file-name' }, file.path.slice(file.path.lastIndexOf('/') + 1)),
+    typeof file.additions === 'number' && file.additions > 0 ? h('span', { key: 'a', className: 'iw-gw-add' }, `+${file.additions}`) : null,
+    typeof file.deletions === 'number' && file.deletions > 0 ? h('span', { key: 'd', className: 'iw-gw-del' }, `-${file.deletions}`) : null,
+  ])
+
+  return h('div', {
+    className: 'iw-gw',
+    style: { height: `${state.gitWindowHeight}px` },
+    'aria-label': tr('gitWindowTitle'),
+  }, [
+    h('div', { key: 'resize', className: 'iw-gw-resizer', onMouseDown: beginResize, title: tr('gitWindowResize') }),
+    h('div', { key: 'head', className: 'iw-gw-head' }, [
+      h('span', { key: 'title', className: 'iw-gw-title' }, [
+        h(IdeBranchIcon, { key: 'icon', size: 13 }),
+        h('span', { key: 'text' }, tr('gitWindowTitle')),
+        currentBranch === '' ? null : h('span', { key: 'branch', className: 'iw-gw-current' }, currentBranch),
+        branch !== '' && branch !== currentBranch
+          ? h('button', {
+            key: 'filterchip',
+            type: 'button',
+            className: 'iw-gw-filterchip',
+            title: tr('gitWindowClearFilter'),
+            onClick: () => store.setGitWindowBranch(''),
+          }, `${branch} ×`)
+          : null,
+      ]),
+      h('div', { key: 'actions', className: 'iw-gw-actions' }, [
+        h('button', { key: 'update', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.upstream === '' || git.detached === true, onClick: () => dialog('update') }, tr('gitWindowUpdate')),
+        h('button', { key: 'commit', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.dirty === 0, onClick: () => dialog('commit') }, tr('gitWindowCommit')),
+        h('button', { key: 'push', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.detached === true || (git.upstream !== '' && git.ahead === 0), onClick: () => dialog('push') }, tr('gitWindowPush')),
+        h('button', { key: 'merge', type: 'button', className: 'iw-gw-action', disabled: git.repo !== true || git.detached === true, onClick: () => dialog('merge') }, tr('gitWindowMerge')),
+        git.conflictCount > 0
+          ? h('button', { key: 'conflicts', type: 'button', className: 'iw-gw-action danger', onClick: () => dialog('conflicts') }, tr('gitConflictFiles', { count: git.conflictCount }))
+          : (git.merging === true || git.rebasing === true
+            ? h('button', { key: 'finish', type: 'button', className: 'iw-gw-action', onClick: () => dialog('conflicts') }, tr('gitFinishMerge'))
+            : null),
+      ]),
+      h('div', { key: 'spacer', className: 'iw-gw-spacer' }),
+      h('input', {
+        key: 'filter',
+        className: 'iw-gw-filter',
+        type: 'text',
+        value: filter,
+        placeholder: tr('gitWindowFilter'),
+        spellCheck: false,
+        onChange: (event) => setFilter(event.target.value),
+      }),
+      h('button', {
+        key: 'refresh',
+        type: 'button',
+        className: 'iw-gw-icon',
+        title: tr('gitRefresh'),
+        'aria-label': tr('gitRefresh'),
+        onClick: () => store.afterGitWrite(),
+      }, h(IdeRefreshIcon, { size: 13 })),
+      h('button', {
+        key: 'close',
+        type: 'button',
+        className: 'iw-gw-icon',
+        title: tr('gitWindowClose'),
+        'aria-label': tr('gitWindowClose'),
+        onClick: () => store.setGitWindowOpen(false),
+      }, h(IdeCloseIcon, { size: 11 })),
+    ]),
+    h('div', { key: 'body', className: 'iw-gw-body' }, [
+      h('div', { key: 'branches', className: 'iw-gw-branches' }, [
+        h('div', { key: 'head', className: 'iw-gw-branches-head' }, tr('gitWindowBranches')),
+        h('div', { key: 'scroll', className: 'iw-gw-branch-scroll' }, [
+          h('div', {
+            key: 'all',
+            className: `iw-gw-branch${branch === '' ? ' active' : ''}`,
+            onClick: () => store.setGitWindowBranch(''),
+          }, [h('span', { key: 'name', className: 'iw-gw-branch-name' }, tr('gitWindowAll'))]),
+          h('div', {
+            key: 'local',
+            className: 'iw-gw-group',
+            onClick: () => setCollapsed({ ...collapsed, local: !collapsed.local }),
+          }, `${collapsed.local ? '▸' : '▾'} ${tr('gitLocal')} (${localBranches.length})`),
+          collapsed.local ? null : localBranches.map(branchRow),
+          h('div', {
+            key: 'remote',
+            className: 'iw-gw-group',
+            onClick: () => setCollapsed({ ...collapsed, remote: !collapsed.remote }),
+          }, `${collapsed.remote ? '▸' : '▾'} ${tr('gitRemote')} (${remoteBranches.length})`),
+          collapsed.remote ? null : remoteBranches.map(branchRow),
+        ]),
+      ]),
+      h('div', { key: 'log', className: 'iw-gw-log' }, [
+        h('div', {
+          key: 'head',
+          className: 'iw-gw-log-head',
+          style: { '--iw-gw-graph': `${Math.max(26, graph.lanes * 13 + 14)}px` },
+        }, [
+          h('span', { key: 'g' }, ''),
+          h('span', { key: 's' }, tr('gitWindowSubject')),
+          h('span', { key: 'a' }, tr('gitWindowAuthor')),
+          h('span', { key: 'd' }, tr('gitWindowDate')),
+        ]),
+        h('div', { key: 'scroll', className: 'iw-gw-log-scroll' }, [
+          git.dirty > 0 ? h('div', {
+            key: 'worktree',
+            className: `iw-gw-row${worktree ? ' active' : ''}`,
+            style: { '--iw-gw-graph': '26px' },
+            onClick: () => setSelected({ kind: 'worktree' }),
+          }, [
+            h('span', { key: 'g', className: 'iw-gw-dot' }),
+            h('span', { key: 's', className: 'iw-gw-subject' }, `${tr('gitWindowLocalChanges')} (${git.dirty})`),
+            h('span', { key: 'a' }, ''),
+            h('span', { key: 'd' }, ''),
+          ]) : null,
+          visible.length === 0 && loading === false
+            ? h('div', { key: 'empty', className: 'iw-gw-empty' }, error || tr('gitWindowNoCommits'))
+            : null,
+          visible.map((commit) => h('div', {
+            key: commit.hash,
+            className: `iw-gw-row${selected?.kind === 'commit' && selected.hash === commit.hash ? ' active' : ''}`,
+            style: { '--iw-gw-graph': `${Math.max(26, graph.lanes * 13 + 14)}px` },
+            title: `${commit.hash}\n${commit.author}`,
+            onClick: () => setSelected({ kind: 'commit', hash: commit.hash }),
+          }, [
+            h('span', { key: 'g', className: 'iw-gw-graphcell' }, h(IdeGitGraphCell, {
+              row: graph.rows[commits.indexOf(commit)] ?? { lane: 0, before: [], beforeColors: [], after: [], afterColors: [], parentLanes: [], color: '#5b9cf6' },
+              lanes: graph.lanes,
+            })),
+            h('span', { key: 's', className: 'iw-gw-subject' }, [
+              ...(commit.refs ?? []).slice(0, 3).map((ref) => h('span', {
+                key: ref,
+                className: `iw-gw-ref${ref.includes('/') ? ' remote' : ''}${ref.startsWith('HEAD') ? ' head' : ''}`,
+              }, ref.replace(/^HEAD -> /, ''))),
+              h('span', { key: 't' }, commit.subject),
+            ]),
+            h('span', { key: 'a', className: 'iw-gw-author' }, commit.author),
+            h('span', { key: 'd', className: 'iw-gw-date' }, ideGitWindowDate(commit.authorTime)),
+          ])),
+          loading ? h('div', { key: 'loading', className: 'iw-gw-empty' }, tr('gitWindowLoading')) : null,
+          hasMore && loading === false ? h('button', {
+            key: 'more', type: 'button', className: 'iw-gw-more', onClick: () => void loadMore(),
+          }, tr('gitWindowLoadMore')) : null,
+        ]),
+      ]),
+      h('div', { key: 'detail', className: 'iw-gw-detail' }, [
+        h('div', { key: 'head', className: 'iw-gw-detail-head' }, worktree
+          ? tr('gitWindowLocalChanges')
+          : (detail?.subject ?? tr('gitWindowSelectCommit'))),
+        worktree || detail === null ? null : h('div', { key: 'meta', className: 'iw-gw-detail-meta' }, [
+          h('span', {
+            key: 'hash',
+            className: 'iw-gw-hash',
+            title: tr('gitWindowCopyHash'),
+            onClick: () => {
+              void globalThis.navigator?.clipboard?.writeText(detail.hash).catch(() => undefined)
+              store.setNotice(tr('gitWindowCopied'))
+            },
+          }, String(detail.hash).slice(0, 7)),
+          h('span', { key: 'author' }, detail.author),
+          h('span', { key: 'time' }, ideGitWindowFullDate(detail.authorTime)),
+        ]),
+        worktree || detail?.body === undefined || detail.body === '' ? null : h('div', { key: 'body', className: 'iw-gw-message' }, detail.body),
+        h('div', { key: 'files-head', className: 'iw-gw-files-head' }, tr('gitWindowFiles', { count: files.length })),
+        h('div', { key: 'files', className: 'iw-gw-files' }, [
+          detailLoading ? h('div', { key: 'loading', className: 'iw-gw-empty' }, tr('gitWindowLoading')) : null,
+          files.length === 0 && detailLoading === false ? h('div', { key: 'none', className: 'iw-gw-empty' }, tr('gitWindowNoFiles')) : null,
+          ...files.map(fileRow),
+        ]),
+      ]),
+    ]),
+  ])
+}
+
+/** 工具栏和快捷键共用的 Git 窗口开关。 */
+function IdeGitWindowSlot({ store, state, tr }) {
+  if (state.gitWindowOpen !== true || state.rootPath === '') return null
+  return h(IdeGitWindow, { store, state, tr })
 }
 
 // ---- 45-tracker.js -------------------------------------------------------
@@ -24091,7 +25232,7 @@ const IDE_FLOAT_IME_SETTLE_MS = 80
 /** Collapsed card: a 44px ball plus the 4px padding the shell adds. */
 const IDE_FLOAT_BALL = 52
 /** Gap between the collapsed ball and the window corner. */
-const IDE_FLOAT_BALL_INSET = 20
+const IDE_FLOAT_BALL_INSET = 44
 /** Re-ask delays after a turn, while its summary is still being recorded. */
 // A turn's summary is written after the reply lands, and a long turn can take
 // tens of seconds to get there: keep asking instead of showing an older turn.
@@ -26629,7 +27770,7 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
   ])
 }
 
-function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale }) {
+function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale, openPanel }) {
   const tr = ideTranslateOf({ t, translate })
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [binding, setBinding] = useState(null)
@@ -26672,6 +27813,26 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   // The label of a selection the Host accepted but has not projected yet.
   const [picked, setPicked] = useState(null)
   const [menu, setMenu] = useState('')
+  // 缩略球悬停时的底部窗口列表；收起状态下才用。
+  const [dockHover, setDockHover] = useState(false)
+  useEffect(() => {
+    if (!dockHover) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setDockHover(false)
+    }
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => globalThis.removeEventListener('keydown', onKey, true)
+  }, [dockHover])
+  // The orange Git bubble shows its live binding; rebinding it in Settings
+  // updates the cap without touching the fan.
+  const gitCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.git-window')
+  const gitBinding = state.shortcutBindings?.['dsh-ide-window.git-window']
+    ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
+  const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
+    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
   const [face, setFace] = useState('chat')
   // Which workspace the session menu has expanded: `undefined` means 「open the
@@ -28106,18 +29267,89 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     // window resize can never leave it stranded mid-screen.
     // 收起来时审批不会自己跳出来，球上点一个告警点，别让人错过要批的东西。
     const waiting = ideFloatPendingApprovals(entries)
-    return shell([h('button', {
+    const ball = h('button', {
       key: 'b',
       type: 'button',
-      className: 'iw-float-ball-btn',
-      onClick: () => store.setFloatCollapsed(false),
-      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
-      'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      className: `iw-float-ball-btn${dockHover ? ' open' : ''}`,
+      onClick: () => {
+        if (dockHover) {
+          setDockHover(false)
+          return
+        }
+        store.setFloatCollapsed(false)
+      },
+      title: dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      'aria-label': dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      'aria-haspopup': 'menu',
+      'aria-expanded': dockHover,
+    }, dockHover
+      ? h('span', { key: 'close', className: 'iw-float-ball-x', 'aria-hidden': 'true' }, '\u00d7')
+      : [
+        // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
+        tr('floatBallLabel'),
+        waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
+      ])
+    // 悬停时四颗彩色圆点从球心沿左上弧线弹开。上方那颗接 Git 窗口；
+    // 其余三颗是空位，等有第二个底部窗口再用。圆点始终挂载，靠 open 类
+    // 和错开的 spring transition 做「弹出 / 收回」，不会突然闪现。
+    const gitOpen = state.gitWindowOpen === true
+    // The tile is a switch, not a one-way open: an open Git window closes.
+    const toggleGit = () => {
+      setDockHover(false)
+      if (gitOpen) {
+        store.setGitWindowOpen(false)
+        return
+      }
+      store.setGitWindowOpen(true)
+      openPanel?.()
+    }
+    const emptyTile = (key, className, x, y, index) => h('span', {
+      key,
+      className: `iw-float-dock-tile ${className} empty`,
+      style: {
+        '--iw-dock-x': `${x}px`,
+        '--iw-dock-y': `${y}px`,
+        '--iw-dock-i': String(index),
+      },
+      title: tr('bottomWindowsEmpty'),
+      'aria-hidden': 'true',
+    }, '+')
+    const dock = h('div', {
+      key: 'dock',
+      className: `iw-float-radial${dockHover ? ' open' : ''}`,
+      role: 'group',
+      'aria-label': tr('bottomWindows'),
+      'aria-hidden': dockHover ? undefined : 'true',
     }, [
-      // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
-      tr('floatBallLabel'),
-      waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
-    ])], 'iw-float-collapsed', { width: IDE_FLOAT_BALL, height: IDE_FLOAT_BALL })
+      h('span', { key: 'catch', className: 'iw-float-dock-catch', 'aria-hidden': 'true' }),
+      h('button', {
+        key: 'git',
+        type: 'button',
+        tabIndex: dockHover ? 0 : -1,
+        className: `iw-float-dock-tile git${gitOpen ? ' active' : ''}`,
+        style: {
+          '--iw-dock-x': '0px',
+          '--iw-dock-y': '-45px',
+          '--iw-dock-i': '0',
+        },
+        onClick: toggleGit,
+        title: gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+        'aria-label': gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+      }, [
+        h(IdeBranchIcon, { key: 'ic', size: 15 }),
+        gitOpen ? h('span', { key: 'on', className: 'iw-float-dock-on', 'aria-hidden': 'true' }) : null,
+        gitBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, gitBindingLabel),
+      ]),
+      emptyTile('upper-left', 'upper-left', -32, -32, 1),
+      emptyTile('left', 'left', -45, 0, 2),
+      emptyTile('lower-left', 'lower-left', -32, 30, 3),
+    ])
+    return shell([h('div', {
+      key: 'dockwrap',
+      className: 'iw-float-dockwrap',
+      onMouseEnter: () => setDockHover(true),
+      onMouseLeave: () => setDockHover(false),
+    }, [dock, ball])], 'iw-float-collapsed', { width: IDE_FLOAT_BALL, height: IDE_FLOAT_BALL })
   }
 
   return shell([
@@ -29452,6 +30684,7 @@ function apply(ctx) {
   function openPanel() {
     workspaceUsed = true
     store.setNotice('')
+    store.setGitWindowOpen(true)
     selectPanel(IDE_PANEL_ID)
   }
   /**
@@ -29584,8 +30817,9 @@ function apply(ctx) {
     if (immersive) return () => {}
     immersive = true
     workspaceUsed = true
-    // Switching to the code workspace brings the assistant card with it.
+    // Switching to the code workspace brings the assistant card and Git window with it.
     store.setFloatOpen(true)
+    store.setGitWindowOpen(true)
     hideSidebar()
     // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
     // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
@@ -29815,6 +31049,14 @@ function apply(ctx) {
         if (!ideShortcutAllowedInInput(binding, command.action, editable)) continue
         event.preventDefault()
         if (command.action === 'toggle') openPanel()
+        else if (command.action === 'git-window') {
+          // 不在代码工作区时先回到工作区并打开；在工作区里是纯开关。
+          if (immersive) store.toggleGitWindow()
+          else {
+            store.setGitWindowOpen(true)
+            openPanel()
+          }
+        }
         else if (command.action === 'float-toggle') toggleFloat()
         else if (command.action === 'back') selectPanel(null)
         else if (command.action === 'screenshot') void startScreenshot()
@@ -29826,7 +31068,7 @@ function apply(ctx) {
   }
 
   /**
-   * ⌥+空格：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
+   * Shift+Space：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
    */
   function toggleFloat() {
     const look = store.getState()
@@ -29931,6 +31173,8 @@ function apply(ctx) {
       theme: floatThemeObservable,
       locale: ctx.get('locale'),
       translate,
+      // 缩略球悬停列表里的 Git 窗口入口：切回代码工作区并展开窗口。
+      openPanel,
       // The float's `/` and `@` menus read the same catalog and the same file
       // listing the conversation's own composer does: one source of truth.
       commandList: async (sessionId) => {

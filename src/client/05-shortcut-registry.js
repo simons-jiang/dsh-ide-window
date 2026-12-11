@@ -68,14 +68,27 @@ const IDE_SHORTCUTS = [
     action: 'back',
   },
   {
+    id: 'dsh-ide-window.git-window',
+    kind: 'key',
+    labelKey: 'shortcutGitWindow',
+    aliases: ['git', 'git window', 'history', 'log', 'Git 窗口', '提交历史', '版本'],
+    defaults: {
+      // Shift+1 is the first slot of the floating window fan; later bottom
+      // windows reserve Shift+2, Shift+3 and so on.
+      desktop: { code: 'Digit1', modifiers: ['shift'] },
+      web: { code: 'Digit1', modifiers: ['shift'] },
+    },
+    action: 'git-window',
+  },
+  {
     id: 'dsh-ide-window.float-toggle',
     kind: 'key',
     labelKey: 'shortcutFloatToggle',
     aliases: ['float', 'assistant', 'card', '悬浮', '悬浮框', '助手', '浮窗'],
-    // 两个运行时都用 ⌥+空格：不占字母键，在输入框里也能用
+    // Shift+Space 与右下角悬浮球配套：弹出弧线也统一用 Shift+数字。
     defaults: {
-      desktop: { code: 'Space', modifiers: ['alt'] },
-      web: { code: 'Space', modifiers: ['alt'] },
+      desktop: { code: 'Space', modifiers: ['shift'] },
+      web: { code: 'Space', modifiers: ['shift'] },
     },
     action: 'float-toggle',
   },

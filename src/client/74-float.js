@@ -33,7 +33,7 @@ const IDE_FLOAT_IME_SETTLE_MS = 80
 /** Collapsed card: a 44px ball plus the 4px padding the shell adds. */
 const IDE_FLOAT_BALL = 52
 /** Gap between the collapsed ball and the window corner. */
-const IDE_FLOAT_BALL_INSET = 20
+const IDE_FLOAT_BALL_INSET = 44
 /** Re-ask delays after a turn, while its summary is still being recorded. */
 // A turn's summary is written after the reply lands, and a long turn can take
 // tens of seconds to get there: keep asking instead of showing an older turn.
@@ -2571,7 +2571,7 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
   ])
 }
 
-function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale }) {
+function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale, openPanel }) {
   const tr = ideTranslateOf({ t, translate })
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [binding, setBinding] = useState(null)
@@ -2614,6 +2614,26 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   // The label of a selection the Host accepted but has not projected yet.
   const [picked, setPicked] = useState(null)
   const [menu, setMenu] = useState('')
+  // 缩略球悬停时的底部窗口列表；收起状态下才用。
+  const [dockHover, setDockHover] = useState(false)
+  useEffect(() => {
+    if (!dockHover) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setDockHover(false)
+    }
+    globalThis.addEventListener('keydown', onKey, true)
+    return () => globalThis.removeEventListener('keydown', onKey, true)
+  }, [dockHover])
+  // The orange Git bubble shows its live binding; rebinding it in Settings
+  // updates the cap without touching the fan.
+  const gitCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.git-window')
+  const gitBinding = state.shortcutBindings?.['dsh-ide-window.git-window']
+    ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
+  const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
+    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
   const [face, setFace] = useState('chat')
   // Which workspace the session menu has expanded: `undefined` means 「open the
@@ -4048,18 +4068,89 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     // window resize can never leave it stranded mid-screen.
     // 收起来时审批不会自己跳出来，球上点一个告警点，别让人错过要批的东西。
     const waiting = ideFloatPendingApprovals(entries)
-    return shell([h('button', {
+    const ball = h('button', {
       key: 'b',
       type: 'button',
-      className: 'iw-float-ball-btn',
-      onClick: () => store.setFloatCollapsed(false),
-      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
-      'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      className: `iw-float-ball-btn${dockHover ? ' open' : ''}`,
+      onClick: () => {
+        if (dockHover) {
+          setDockHover(false)
+          return
+        }
+        store.setFloatCollapsed(false)
+      },
+      title: dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      'aria-label': dockHover ? tr('bottomWindowsClose') : (waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand')),
+      'aria-haspopup': 'menu',
+      'aria-expanded': dockHover,
+    }, dockHover
+      ? h('span', { key: 'close', className: 'iw-float-ball-x', 'aria-hidden': 'true' }, '\u00d7')
+      : [
+        // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
+        tr('floatBallLabel'),
+        waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
+      ])
+    // 悬停时四颗彩色圆点从球心沿左上弧线弹开。上方那颗接 Git 窗口；
+    // 其余三颗是空位，等有第二个底部窗口再用。圆点始终挂载，靠 open 类
+    // 和错开的 spring transition 做「弹出 / 收回」，不会突然闪现。
+    const gitOpen = state.gitWindowOpen === true
+    // The tile is a switch, not a one-way open: an open Git window closes.
+    const toggleGit = () => {
+      setDockHover(false)
+      if (gitOpen) {
+        store.setGitWindowOpen(false)
+        return
+      }
+      store.setGitWindowOpen(true)
+      openPanel?.()
+    }
+    const emptyTile = (key, className, x, y, index) => h('span', {
+      key,
+      className: `iw-float-dock-tile ${className} empty`,
+      style: {
+        '--iw-dock-x': `${x}px`,
+        '--iw-dock-y': `${y}px`,
+        '--iw-dock-i': String(index),
+      },
+      title: tr('bottomWindowsEmpty'),
+      'aria-hidden': 'true',
+    }, '+')
+    const dock = h('div', {
+      key: 'dock',
+      className: `iw-float-radial${dockHover ? ' open' : ''}`,
+      role: 'group',
+      'aria-label': tr('bottomWindows'),
+      'aria-hidden': dockHover ? undefined : 'true',
     }, [
-      // 收起后的球是这个插件的「对话」入口，不是通用 AI 标识。
-      tr('floatBallLabel'),
-      waiting > 0 ? h('span', { key: 'dot', className: 'iw-float-ball-dot' }) : null,
-    ])], 'iw-float-collapsed', { width: IDE_FLOAT_BALL, height: IDE_FLOAT_BALL })
+      h('span', { key: 'catch', className: 'iw-float-dock-catch', 'aria-hidden': 'true' }),
+      h('button', {
+        key: 'git',
+        type: 'button',
+        tabIndex: dockHover ? 0 : -1,
+        className: `iw-float-dock-tile git${gitOpen ? ' active' : ''}`,
+        style: {
+          '--iw-dock-x': '0px',
+          '--iw-dock-y': '-45px',
+          '--iw-dock-i': '0',
+        },
+        onClick: toggleGit,
+        title: gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+        'aria-label': gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+      }, [
+        h(IdeBranchIcon, { key: 'ic', size: 15 }),
+        gitOpen ? h('span', { key: 'on', className: 'iw-float-dock-on', 'aria-hidden': 'true' }) : null,
+        gitBindingLabel === '' ? null : h('span', { key: 'key', className: 'iw-float-dock-key', 'aria-hidden': 'true' }, gitBindingLabel),
+      ]),
+      emptyTile('upper-left', 'upper-left', -32, -32, 1),
+      emptyTile('left', 'left', -45, 0, 2),
+      emptyTile('lower-left', 'lower-left', -32, 30, 3),
+    ])
+    return shell([h('div', {
+      key: 'dockwrap',
+      className: 'iw-float-dockwrap',
+      onMouseEnter: () => setDockHover(true),
+      onMouseLeave: () => setDockHover(false),
+    }, [dock, ball])], 'iw-float-collapsed', { width: IDE_FLOAT_BALL, height: IDE_FLOAT_BALL })
   }
 
   return shell([

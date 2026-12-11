@@ -69,7 +69,7 @@ const WRITE_ROUTES = new Set([ROUTE_LSP_UPDATE])
  * Session is refused even though the route itself talks to the workspace and
  * not to the host.
  */
-const GIT_READ_ACTIONS = new Set(['info', 'conflicts', 'conflict'])
+const GIT_READ_ACTIONS = new Set(['info', 'conflicts', 'conflict', 'history', 'commit-detail'])
 
 /** Where this file lives: the themes sit next to it, not in the profile. */
 const PLUGIN_ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -925,15 +925,17 @@ export async function patchWorkspace(payload) {
   if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
   const base = typeof payload?.base === 'string' && payload.base.trim() !== '' ? payload.base.trim() : 'HEAD'
   const target = typeof payload?.target === 'string' && payload.target.trim() !== '' ? payload.target.trim() : ''
+  // 差异窗口要像 IDEA 一样连续展示整份文件；调用方按需放大上下文。
+  const context = Math.min(Math.max(Number(payload?.context) || 3, 0), 1000000)
   const tracked = await runCommand('git', ['ls-files', '--error-unmatch', '--', rel], root)
   if (tracked.code !== 0) return { untracked: true, base, target, text: '', truncated: false }
   let diff = await runCommand('git', [
-    'diff', '--no-color', '--no-ext-diff', '-U3', base,
+    'diff', '--no-color', '--no-ext-diff', `-U${context}`, base,
     ...(target === '' ? [] : [target]),
     '--', rel,
   ], root)
   if (diff.code !== 0 && target !== '') {
-    diff = await runCommand('git', ['show', '--format=', '--no-color', '--patch', target, '--', rel], root)
+    diff = await runCommand('git', ['show', '--format=', '--no-color', `--unified=${context}`, '--patch', target, '--', rel], root)
   }
   if (diff.code !== 0) throw new RouteError(500, 'diff-failed', diff.stderr.trim() || 'git diff failed')
   const text = diff.stdout
@@ -1266,6 +1268,112 @@ async function gitBranchName(root, value) {
     throw new RouteError(400, 'git-invalid-branch-name', 'the branch name is not valid', '', { name })
   }
   return name
+}
+
+/** Git 窗口的历史页大小。 */
+const MAX_GIT_HISTORY = 300
+
+/**
+ * 把 `git log` 的 `%x1f` 记录解析成提交行。
+ *
+ * 提交图需要完整的父提交列表；`%D` 把分支和标签放在同一行，客户端按
+ * `, ` 切开显示徽标，不依赖 git 的本地化输出。
+ */
+export function parseGitHistory(text) {
+  const commits = []
+  for (const raw of String(text ?? '').split('\x1e')) {
+    const record = raw.replace(/^[\n\r]+/, '').replace(/[\n\r]+$/, '')
+    if (record === '') continue
+    const fields = record.split('\x1f')
+    if (fields.length < 6) continue
+    commits.push({
+      hash: fields[0],
+      parents: fields[1] === '' ? [] : fields[1].split(' '),
+      author: fields[2],
+      authorTime: Number(fields[3]) || 0,
+      refs: fields[4] === '' ? [] : fields[4].split(', ').filter((ref) => ref !== ''),
+      subject: fields[5],
+    })
+  }
+  return commits
+}
+
+/** 一页提交历史；`ref` 为空时看所有分支。 */
+async function gitHistory(root, payload) {
+  const limit = Math.min(Math.max(Number(payload?.limit) || 120, 1), MAX_GIT_HISTORY)
+  const skip = Math.max(Number(payload?.skip) || 0, 0)
+  const asked = typeof payload?.ref === 'string' ? payload.ref.trim() : ''
+  if (asked !== '') {
+    const resolved = await runCommand('git', ['rev-parse', '--verify', '--quiet', `${asked}^{commit}`], root)
+    if (resolved.code !== 0) {
+      throw new RouteError(400, 'git-unknown-ref', 'the requested ref does not exist', '', { ref: asked })
+    }
+  }
+  const args = [
+    'log', '--no-color', '--decorate=short', '--date-order',
+    `--max-count=${limit + 1}`, `--skip=${skip}`,
+    '--pretty=format:%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1e',
+  ]
+  args.push(asked === '' ? '--all' : asked)
+  const result = await runCommand('git', args, root)
+  if (result.code !== 0) {
+    if (asked === '' && /does not have any commits yet|bad default revision/i.test(`${result.stderr}${result.stdout}`)) {
+      return { commits: [], hasMore: false, skip, limit }
+    }
+    throw gitFailure('history', result, { ref: asked })
+  }
+  const commits = parseGitHistory(result.stdout)
+  const hasMore = commits.length > limit
+  if (hasMore) commits.length = limit
+  return { commits, hasMore, skip, limit }
+}
+
+/** 一个提交的说明与改动文件。 */
+async function gitCommitDetail(root, payload) {
+  const hash = typeof payload?.hash === 'string' ? payload.hash.trim() : ''
+  if (!/^[0-9a-f]{4,40}$/i.test(hash)) {
+    throw new RouteError(400, 'invalid-arguments', 'a commit hash is required')
+  }
+  const shown = await runCommand('git', [
+    'show', '-s', '--no-color', '--decorate=short',
+    '--format=%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1f%b', hash, '--',
+  ], root)
+  if (shown.code !== 0) throw gitFailure('commit-detail', shown, { hash })
+  const fields = shown.stdout.split('\x1f')
+  if (fields.length < 7) throw new RouteError(404, 'git-commit-not-found', 'the commit was not found', '', { hash })
+  const parents = fields[1] === '' ? [] : fields[1].split(' ')
+  const nameArgs = parents.length === 0
+    ? ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--name-status', '-z', hash]
+    : ['diff', '--name-status', '-M', '-z', '--no-color', `${hash}^1`, hash]
+  const names = await runCommand('git', nameArgs, root)
+  if (names.code !== 0) throw gitFailure('commit-detail', names, { hash })
+  const records = names.stdout.split('\0')
+  const files = []
+  for (let index = 0; index < records.length; index += 1) {
+    const status = records[index]
+    if (status === '' || /^[0-9]+$/.test(status)) continue
+    const letter = status[0]
+    const first = records[index + 1]
+    if (first === undefined) break
+    const second = letter === 'R' || letter === 'C' ? records[index + 2] : undefined
+    index += letter === 'R' || letter === 'C' ? 2 : 1
+    files.push({
+      path: letter === 'R' || letter === 'C' ? second : first,
+      oldPath: letter === 'R' || letter === 'C' ? first : undefined,
+      status: letter,
+    })
+  }
+  files.sort((left, right) => left.path.localeCompare(right.path))
+  return {
+    hash: fields[0],
+    parents,
+    author: fields[2],
+    authorTime: Number(fields[3]) || 0,
+    refs: fields[4] === '' ? [] : fields[4].split(', ').filter((ref) => ref !== ''),
+    subject: fields[5],
+    body: fields.slice(6).join('\x1f').replace(/\s+$/, ''),
+    files,
+  }
 }
 
 /**
@@ -1807,6 +1915,10 @@ export async function gitCommand(payload) {
       return gitFetch(root)
     case 'conflicts':
       return gitConflicts(root)
+    case 'history':
+      return gitHistory(root, payload)
+    case 'commit-detail':
+      return gitCommitDetail(root, payload)
     case 'conflict':
       return gitConflict(root, payload)
     case 'resolve':

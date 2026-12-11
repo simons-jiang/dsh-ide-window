@@ -2249,20 +2249,39 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(store.getState().tabMenu === null, 'the menu closes')
 }
 
+// ---- side-by-side diff rows -------------------------------------------------
+{
+  const patchRows = new Function(`${grabSource('idePatchRows', '20-tree.js')}\nreturn idePatchRows`)()
+  const rows = patchRows('diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n same\n')
+  check(rows.length === 3, 'a hunk and its two lines become three rows', JSON.stringify(rows))
+  check(rows[0].kind === 'hunk', 'the hunk header is kept as a separator')
+  check(rows[1].kind === 'mod', 'a paired deletion/addition is a modified row')
+  check(rows[1].left.text === 'old' && rows[1].right.text === 'new' && rows[1].left.no === 1 && rows[1].right.no === 1,
+    'the two sides keep their old/new line numbers', JSON.stringify(rows[1]))
+  check(rows[2].kind === 'context', 'an unchanged line stays context')
+  const added = patchRows('@@ -0,0 +1,1 @@\n+brand new\n')
+  check(added[1].kind === 'add', 'a pure addition has an empty old side')
+  check(added[1].left === null && added[1].right.text === 'brand new', 'the new side keeps the text', JSON.stringify(added[1]))
+}
+
 // ---- the single shortcut registry ------------------------------------------
 {
   const registry = new Function(`${grabSource('IDE_SHORTCUTS', '05-shortcut-registry.js')}\nreturn IDE_SHORTCUTS`)()
-  check(Array.isArray(registry) && registry.length === 12, 'the registry holds every code-workspace shortcut', String(registry?.length))
+  check(Array.isArray(registry) && registry.length === 13, 'the registry holds every code-workspace shortcut', String(registry?.length))
   const kinds = registry.map((entry) => entry.kind)
-  check(kinds.filter((kind) => kind === 'key').length === 8,
-    'eight keyboard commands (toggle, back, float, ⌘P, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
+  check(kinds.filter((kind) => kind === 'key').length === 9,
+    'nine keyboard commands (toggle, back, float, Git window, ⌘P, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
+  const gitWindow = registry.find((entry) => entry.action === 'git-window')
+  check(gitWindow?.kind === 'key' && gitWindow?.defaults?.desktop?.code === 'Digit1'
+    && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'shift',
+  'Shift+1 toggles the Git window', JSON.stringify(gitWindow?.defaults))
   const findInFile = registry.find((entry) => entry.action === 'find-in-file')
   check(findInFile?.kind === 'key' && findInFile?.defaults?.desktop?.code === 'KeyF'
     && findInFile?.defaults?.web?.code === 'KeyF', '⌘F/Ctrl+F 文件内查找 in a bindable key', JSON.stringify(findInFile?.defaults))
   const floatToggle = registry.find((entry) => entry.action === 'float-toggle')
   check(floatToggle?.kind === 'key' && floatToggle?.defaults?.desktop?.code === 'Space'
-    && floatToggle?.defaults?.desktop?.modifiers?.join(',') === 'alt',
-  '⌥+空格叫出悬浮框 is a bindable key', JSON.stringify(floatToggle?.defaults))
+    && floatToggle?.defaults?.desktop?.modifiers?.join(',') === 'shift',
+  'Shift+Space toggles the floating assistant', JSON.stringify(floatToggle?.defaults))
   const copyReference = registry.find((entry) => entry.action === 'copy-reference')
   check(copyReference?.kind === 'key' && copyReference?.defaults?.desktop?.code === 'KeyC',
     '复制引用回对话 is a bindable key', JSON.stringify(copyReference?.defaults))

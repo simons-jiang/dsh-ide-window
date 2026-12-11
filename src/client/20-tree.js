@@ -483,7 +483,7 @@ function ideRouteErrorText(tr, result) {
 
 /** Fetch one file's patch and show it in the overlay. */
 function ideShowPatch(store, tr, root, path, base, target) {
-  void ideTreeRoute('patch', { workspaceRoot: root, path, base, target }).then((result) => {
+  void ideTreeRoute('patch', { workspaceRoot: root, path, base, target, context: 1000000 }).then((result) => {
     if (result.ok !== true) {
       store.setNotice(`${tr('treeDiffFailed')}: ${ideRouteErrorText(tr, result)}`)
       return
@@ -501,6 +501,8 @@ function ideShowPatch(store, tr, root, path, base, target) {
     store.setTreePopup({
       kind: 'diff',
       title,
+      base: typeof value.base === 'string' ? value.base : base,
+      target: typeof value.target === 'string' ? value.target : target,
       text: typeof value.text === 'string' ? value.text : '',
       truncated: value.truncated === true,
     })
@@ -653,6 +655,116 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
   ])
 }
 
+/**
+ * Split a unified diff into side-by-side rows.
+ *
+ * Deleted and added runs are paired by position so a line that changed keeps
+ * its old and new text on the same row; leftovers get an empty cell. Hunk
+ * headers stay as separators. Metadata headers (`diff --git`, `---`, `+++`,
+ * `index`) are consumed by the line-number walk and never rendered.
+ */
+function idePatchRows(text) {
+  const rows = []
+  let oldNo = 0
+  let newNo = 0
+  let deleted = []
+  let added = []
+  const flush = () => {
+    const count = Math.max(deleted.length, added.length)
+    for (let index = 0; index < count; index += 1) {
+      const left = deleted[index] ?? null
+      const right = added[index] ?? null
+      rows.push({
+        kind: left !== null && right !== null ? 'mod' : (left !== null ? 'del' : 'add'),
+        left,
+        right,
+      })
+    }
+    deleted = []
+    added = []
+  }
+  for (const raw of String(text ?? '').split('\n')) {
+    if (raw.startsWith('diff --git ') || raw.startsWith('--- ') || raw.startsWith('+++ ') || raw.startsWith('index ')) continue
+    if (raw.startsWith('@@')) {
+      flush()
+      const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw)
+      if (match !== null) {
+        oldNo = Number(match[1])
+        newNo = Number(match[2])
+      }
+      rows.push({ kind: 'hunk', text: raw })
+      continue
+    }
+    if (raw.startsWith('\\ No newline')) continue
+    if (raw.startsWith('-')) {
+      if (added.length > 0) flush()
+      deleted.push({ no: oldNo, text: raw.slice(1) })
+      oldNo += 1
+      continue
+    }
+    if (raw.startsWith('+')) {
+      added.push({ no: newNo, text: raw.slice(1) })
+      newNo += 1
+      continue
+    }
+    if (raw.startsWith(' ')) {
+      flush()
+      const line = raw.slice(1)
+      rows.push({
+        kind: 'context',
+        left: { no: oldNo, text: line },
+        right: { no: newNo, text: line },
+      })
+      oldNo += 1
+      newNo += 1
+    }
+  }
+  flush()
+  return rows
+}
+
+/** One side's tone for a row: deletions red, additions green, modifications blue. */
+function ideDiffTone(row, side) {
+  if (row.kind === 'mod') return 'mod'
+  if (row.kind === 'del' && side === 'old') return 'del'
+  if (row.kind === 'add' && side === 'new') return 'add'
+  return ''
+}
+
+/** Side-by-side diff body used by both the file tree and the Git window. */
+function IdePatchDiff({ popup, tr }) {
+  // Hunk headers are noise once the whole file is shown; the coloured rows and
+  // aligned line numbers already say where the change is.
+  const rows = idePatchRows(popup.text).filter((row) => row.kind !== 'hunk')
+  const lang = ideLangOf(popup.path)
+  if (rows.length === 0) return h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
+  const pane = (side) => {
+    const gutter = []
+    const code = []
+    const key = side === 'old' ? 'left' : 'right'
+    rows.forEach((row, index) => {
+      const cell = row[key]
+      const tone = ideDiffTone(row, side)
+      gutter.push(h('div', {
+        key: index,
+        className: `iw-diff-no-cell${tone === '' ? '' : ` ${tone}`}`,
+      }, cell === null || cell === undefined ? '' : String(cell.no)))
+      code.push(h('div', {
+        key: index,
+        className: `iw-diff-code-row${tone === '' ? '' : ` ${tone}`}`,
+      }, cell === null || cell === undefined || cell.text === ''
+        ? ' '
+        : ideConflictRuns(ideTokenize(cell.text, lang))))
+    })
+    return h('div', { key: side, className: `iw-diff-pane ${side}` }, [
+      h('div', { key: 'gutter', className: 'iw-diff-gutter' }, gutter),
+      h('div', { key: 'code', className: 'iw-diff-code-scroll' }, code),
+    ])
+  }
+  return h('div', { key: 'body', className: 'iw-diff-grid' },
+    h('div', { key: 'panes', className: 'iw-diff-panes' }, [pane('old'), pane('new')]))
+}
+
 /** The difference view and the revision pickers used by the tree menu. */
 function IdeTreePopup({ store, state, tr }) {
   const popup = state.treePopup
@@ -686,16 +798,26 @@ function IdeTreePopup({ store, state, tr }) {
     h('button', { key: 'x', type: 'button', className: 'iw-pop-close', title: tr('close'), onClick: close }, '\u00d7'),
   ])
   if (popup.kind === 'diff') {
-    const lines = String(popup.text ?? '').split('\n')
-    return card([
+    return h('div', {
+      key: 'backdrop',
+      className: 'iw-overlay',
+      onPointerDown: close,
+      onContextMenu: (event) => {
+        event.preventDefault()
+        close()
+      },
+    }, h('div', {
+      key: 'card',
+      className: 'iw-pop iw-diff-pop',
+      onPointerDown: (event) => event.stopPropagation(),
+    }, [
       head(`${popup.title}${popup.truncated === true ? ` · ${tr('treeTruncated')}` : ''}`),
-      h('div', { key: 'body', className: 'iw-diff-body' }, lines.length === 1 && lines[0] === ''
-        ? h('div', { key: 'empty', className: 'iw-hint' }, tr('treeNoDiff'))
-        : lines.map((line, index) => h('div', {
-          key: index,
-          className: `iw-diff-line${line.startsWith('+') ? ' add' : line.startsWith('-') ? ' del' : line.startsWith('@@') ? ' hunk' : ''}`,
-        }, line === '' ? ' ' : line))),
-    ])
+      h('div', { key: 'columns', className: 'iw-diff-columns' }, [
+        h('span', { key: 'old', className: 'iw-diff-column' }, `${tr('diffOld')}  ${popup.base ?? ''}`),
+        h('span', { key: 'new', className: 'iw-diff-column' }, `${tr('diffNew')}  ${popup.target === '' || popup.target === undefined ? tr('diffWorkingTree') : popup.target}`),
+      ]),
+      h(IdePatchDiff, { key: 'diff', popup, tr }),
+    ]))
   }
   const pick = (row) => {
     close()
