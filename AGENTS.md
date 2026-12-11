@@ -60,7 +60,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `10-core.js` | store（`useSyncExternalStore` 订阅）、偏好持久化、标签页/历史/视图状态、字体行高换算 `ideCodeLineHeightPx` |
 | `15-drag.js` | **弹窗拖动**：全局监听 `.iw-pop-head` / `.iw-palette-handle` / `.iw-setup-title`，`transform` 移动 + 视口夹取 |
 | `12-theme.js` | **配色主题**：注册表（29 套）、`<link id="iw-theme-link">` 切换、状态栏切换器；主题同时提供 9 个语法色变量（含形参色 `--iw-syn-param`）与 10 个括号层级色 `--iw-br-0..9`；对外发布主题（见 3.6） |
-| `20-tree.js` | 文件树（展开、筛选、拖宽、`⌘P` 定位） |
+| `20-tree.js` | 文件树（展开、筛选、拖宽、Esc 清空筛选） |
 | `30-code.js` | 代码视图（行渲染、符号点击、跳转、右键菜单挂载） |
 | `40-panel.js` | 面板骨架（工具栏、消息 toast、布局、字号 CSS 变量） |
 | `41-merge.js` | **三方合并模型**：base→本地/远程的行级 hunk、重叠 change 归冲突组、按「接受/忽略」决策拼结果；纯函数，`test/merge.mjs` 覆盖 |
@@ -484,7 +484,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **Search Everywhere 的「API」分类**：查 Spring 接口端点——先用 rg 找含 `@GetMapping/@PostMapping/@PutMapping/@DeleteMapping/@PatchMapping/@RequestMapping` 的 Java 文件，再逐文件解析（`ideApiEndpointsOf`：类上的 `@RequestMapping` 当前缀，方法注解的路径可数组、可换行、可用相对路径，`@RequestMapping` 读 `method = RequestMethod.X`），路径与方法名都参与匹配；结果行是 `POST /web/v1/after-sale/page`，副标题 `Controller#方法`，回车跳到**方法声明行**（`ideApiRank` 让路径完全相等的排最前）。`所有` 视图里 API 排在「类」之后。**Feign 客户端也算端点**：`@FeignClient(path = "…")` 的 `path` 并进前缀（`name`/`value` 是服务名，不是路径），与类级 `@RequestMapping` 叠加；这类行副标题带 `· Feign`，方便区分「提供方」和「调用方」。
 - **Search Everywhere 的分类名**：`符号` 这一页改叫「方法」（tab 文案 `paletteTab_symbol`），行内标签按实际类型显示 类 / 方法 / 字段 / API（`entry.symbolKind`）；分类顺序：所有 / 类 / API / 方法 / 文件 / 文本 / 操作。
 - **Search Everywhere**：双击 Shift / 工具栏放大镜 / 快捷键打开，七分类（所有 / 类 / API / 方法 / 文件 / 文本 / 操作），**默认「所有」**——`类` = 文件即类（`ideFqnOf` 出全限定名）；`符号` = 声明形状的 ripgrep 前缀搜索（`ideSymbolPattern`：类/接口/枚举/record、字段、方法、常量、`function/const/def`），**是文本启发式不是符号索引**，局部变量可能混入；`所有` = 类 → 符号 → 文件（非源码）→ 文本（**含源码文件**，仅去掉与符号行完全相同的行）→ 操作；**结果按匹配度排序**（符号 `ideSymbolRank`、文件 `ideFileRank`、文本 `ideMatchRank`、命令 `ideActionRank`）
-- 样式用 DSH 菜单 token；`⌘P` 聚焦文件树筛选框
+- 样式用 DSH 菜单 token；文件树筛选框没有被任何快捷键占用（**不要**再加 `⌘P`：窗口级派发器在文件树没挂载时也会吃掉它，表现为「按了没反应」），只能点输入框
 
 ### 4.3.1 文件内查找
 
@@ -496,7 +496,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - 命中用**深色底**：`.iw-find-hit`（半透明品牌色压黑），`.current` 更重并带一圈描边；底图用 `color-mix` 派生，不给 10 套主题各加变量
 - **命中不破坏语法色**：`ideFindSegments(runs, hits)` 只按命中边界切段、`cls` 保持原样，命中信息另放 `find` 字段；`ideSymbolOfRun` 仍能认出标识符，⌘+单击/双击照常
 - 纯函数都在 `10-core.js`：`ideFindMatcher`（编译查询，非正则时转义元字符，零宽匹配手动推进防止死循环）、`ideFindScan`（逐行扫、给整份文件编号）、`ideFindSegments`（切段）；`test/harness.mjs` 有 8 条用例
-- 快捷键走登记处 `find-in-file`，由 `IdeCodeView` 自己派发（和文件树的 `⌘P` 一个路子，改键即时生效），不看面板是否可见
+- 快捷键走登记处 `find-in-file`，由 `IdeCodeView` 自己派发（改键即时生效），不看面板是否可见
 - **右键也能查找**：源码上右键（有选中文本时）或符号上右键，菜单里都有「在文件中查找」，查询取当前选中文本 / 符号名；菜单用 `store.setFindRequest({ query })` 通知代码视图，代码视图读到就打开查找条并清空请求（一次性）。选中文本在 `contextmenu` 那一刻读出来随菜单带上——菜单打开后再读选区已经没了
 - **Esc 一定能关**：查找条开着时在 window 上挂一个**捕获阶段**的 keydown 监听；焦点跑到 ↑/↓ 按钮上时输入框自己的 keydown 收不到 Esc（踩过）
 - **hooks 必须全部在提前 return 之前**：`IdeCodeView` 在「空文件 / 加载中」时会 `return` 一个占位，之后再加 `useMemo` 就会让加载态与就绪态的 hook 数量不一致，React 抛 #310，**整个面板崩掉、表现为「进不去代码工作区」**（这次就踩了）。`test/harness.mjs` 有两条源码顺序断言锁住这件事；加新 hook 一律放在 `const lines` 那一带
@@ -621,7 +621,6 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 | `dsh-ide-window.git-window` | key | `Shift+1`——打开/关闭底部 Git 窗口；悬浮球弧线里第 1 个窗口 |
 | `dsh-ide-window.terminal` | key | `Shift+2`——打开/收起悬浮卡的终端；悬浮球弧线里第 2 颗圆钮 |
 | `code-workspace.search-everywhere` | sequence | 双击 `Shift`（窗口 400ms） |
-| `code-workspace.file-search` | key | `⌘P` |
 | `code-workspace.find-in-file` | key | `⌘F`（Windows `Ctrl+F`）——当前文件内查找 |
 | `code-workspace.screenshot` | key | `⌘⇧S`（Windows `Ctrl+Shift+S`） |
 | `code-workspace.copy-reference-to-chat` | key | 桌面 `⌘⇧C`；Web `⌘⌥C`（`Ctrl+Shift+C` 是浏览器审查元素） |

@@ -114,17 +114,6 @@ const IDE_SHORTCUTS = [
     action: 'palette',
   },
   {
-    id: 'code-workspace.file-search',
-    kind: 'key',
-    labelKey: 'shortcutFileSearch',
-    // Panel-local: it focuses the tree's filter box, so the tree dispatches it.
-    defaults: {
-      desktop: { code: 'KeyP', modifiers: ['primary'] },
-      web: { code: 'KeyP', modifiers: ['primary'] },
-    },
-    action: 'focus-filter',
-  },
-  {
     id: 'code-workspace.find-in-file',
     kind: 'key',
     labelKey: 'shortcutFindInFile',

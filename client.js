@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
     "liveOff": "Live refresh is off",
     "updated": "Updated",
     "openTabHint": "Click a file to open it on the right",
-    "searchPlaceholder": "Search files (⌘P / Ctrl+P)",
+    "searchPlaceholder": "Search files",
     "noMatch": "No matching files",
     "treeWidthHint": "Drag to resize the file tree",
     "toggleChat": "Show/hide the conversation",
@@ -168,7 +168,7 @@ window.__ModuleLoader__.load({
     "gestureSectionHint": "Every shortcut of this plugin, viewable and editable here (kept out of DSH's own list)",
     "gestureEdit": "View",
     "gestureClose": "Close",
-    "gestureHint": "Click “Modify” and press the new key combination (Esc cancels); gestures are chosen from the dropdown (⌘ and Ctrl are distinct on macOS); double Shift and ⌘P are fixed panel behaviours.",
+    "gestureHint": "Click “Modify” and press the new key combination (Esc cancels); gestures are chosen from the dropdown (⌘ and Ctrl are distinct on macOS); double Shift is a fixed panel behaviour.",
     "gestureDefinition": "Go to definition",
     "gestureUsages": "Show implementations / callers",
     "gestureDouble": "Double click",
@@ -177,7 +177,6 @@ window.__ModuleLoader__.load({
     "gestureConflict": "Already taken",
     "gestureTaken": "Used by the other action",
     "shortcutSearchEverywhere": "Open search everywhere",
-    "shortcutFileSearch": "Focus the file filter",
     "ksUnbound": "Unbound",
     "gestureEditInDsh": "Edit it in Settings → General → Edit shortcuts",
     "ksRecording": "Press keys…",
@@ -972,7 +971,7 @@ window.__ModuleLoader__.load({
     "liveOff": "实时刷新已关闭",
     "updated": "已更新",
     "openTabHint": "点击文件在右侧打开",
-    "searchPlaceholder": "搜索文件名（⌘P / Ctrl+P）",
+    "searchPlaceholder": "搜索文件名",
     "noMatch": "没有匹配的文件",
     "treeWidthHint": "拖动调整文件树宽度",
     "toggleChat": "显示/隐藏对话",
@@ -1035,7 +1034,7 @@ window.__ModuleLoader__.load({
     "gestureSectionHint": "本插件的全部快捷键，就在这里查看与修改（不占用 DSH 自己的快捷键列表）",
     "gestureEdit": "查看",
     "gestureClose": "关闭",
-    "gestureHint": "键盘命令点「修改」后直接按新组合键（Esc 取消）；手势用下拉选择（macOS 上 ⌘ 与 Ctrl 分开）；双击 Shift 与 ⌘P 为面板内固定行为",
+    "gestureHint": "键盘命令点「修改」后直接按新组合键（Esc 取消）；手势用下拉选择（macOS 上 ⌘ 与 Ctrl 分开）；双击 Shift 为面板内固定行为",
     "gestureDefinition": "转到定义",
     "gestureUsages": "查看实现 / 调用方",
     "gestureDouble": "双击",
@@ -1044,7 +1043,6 @@ window.__ModuleLoader__.load({
     "gestureConflict": "该组合已被占用",
     "gestureTaken": "已被另一个动作占用",
     "shortcutSearchEverywhere": "打开搜索无处不在",
-    "shortcutFileSearch": "定位文件搜索框",
     "ksUnbound": "未绑定",
     "gestureEditInDsh": "在 设置 → 通用设置 → 编辑快捷键 中修改",
     "ksRecording": "请按键…",
@@ -7603,17 +7601,6 @@ const IDE_SHORTCUTS = [
     action: 'palette',
   },
   {
-    id: 'code-workspace.file-search',
-    kind: 'key',
-    labelKey: 'shortcutFileSearch',
-    // Panel-local: it focuses the tree's filter box, so the tree dispatches it.
-    defaults: {
-      desktop: { code: 'KeyP', modifiers: ['primary'] },
-      web: { code: 'KeyP', modifiers: ['primary'] },
-    },
-    action: 'focus-filter',
-  },
-  {
     id: 'code-workspace.find-in-file',
     kind: 'key',
     labelKey: 'shortcutFindInFile',
@@ -11375,27 +11362,16 @@ function IdeTree({ store, state, tr }) {
     }
   }, [state.revealFile, state.dirs])
 
-  // ⌘P / Ctrl+P focuses the search box the way a file finder does; Escape
-  // returns to the tree without touching the open tabs.
-  // The binding for the filter box is user-configurable: read it at dispatch time so
-  // a rebind takes effect without remounting the tree.
-  const filterCommand = IDE_SHORTCUTS.find((entry) => entry.action === 'focus-filter')
+  // Escape clears the filter box while it holds focus, without touching the open
+  // tabs. There is deliberately **no** shortcut that jumps to the box: such a
+  // binding lives in the window-level dispatcher, which fires even when the tree
+  // is not mounted (then it swallows the key and does nothing), so clicking the
+  // input is the only way in.
   useEffect(() => {
     const onKey = (event) => {
-      const stored = store.getState().shortcutBindings?.[filterCommand?.id]
-      const binding = stored ?? (filterCommand === undefined
-        ? { code: 'KeyP', modifiers: ['primary'] }
-        : ideShortcutDefault(filterCommand, ideRuntimeContext.runtime))
-      if (!ideBindingMatches(binding, event, ideRuntimeContext.platform)) return
-      {
-        event.preventDefault()
-        inputRef.current?.focus()
-        inputRef.current?.select()
-        return
-      }
-      if (event.key === 'Escape' && globalThis.document?.activeElement === inputRef.current) {
-        store.setFilter('')
-      }
+      if (event.key !== 'Escape') return
+      if (globalThis.document?.activeElement !== inputRef.current) return
+      store.setFilter('')
     }
     globalThis.addEventListener('keydown', onKey)
     return () => globalThis.removeEventListener('keydown', onKey)

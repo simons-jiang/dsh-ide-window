@@ -2369,10 +2369,10 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 // ---- the single shortcut registry ------------------------------------------
 {
   const registry = new Function(`${grabSource('IDE_SHORTCUTS', '05-shortcut-registry.js')}\nreturn IDE_SHORTCUTS`)()
-  check(Array.isArray(registry) && registry.length === 14, 'the registry holds every code-workspace shortcut', String(registry?.length))
+  check(Array.isArray(registry) && registry.length === 13, 'the registry holds every code-workspace shortcut', String(registry?.length))
   const kinds = registry.map((entry) => entry.kind)
-  check(kinds.filter((kind) => kind === 'key').length === 10,
-    'ten keyboard commands (toggle, back, float, Git window, terminal, ⌘P, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
+  check(kinds.filter((kind) => kind === 'key').length === 9,
+    'nine keyboard commands (toggle, back, float, Git window, terminal, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
   const gitWindow = registry.find((entry) => entry.action === 'git-window')
   check(gitWindow?.kind === 'key' && gitWindow?.defaults?.desktop?.code === 'Digit1'
     && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'shift',
@@ -2427,9 +2427,9 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     'double Shift is declared in the registry', JSON.stringify(sequence?.defaults?.desktop))
   check(sequence?.kind === 'sequence', 'double Shift is recordable', String(sequence?.kind))
 
-  const fileSearch = registry.find((entry) => entry.action === 'focus-filter')
-  check(fileSearch?.kind === 'key' && fileSearch?.defaults?.desktop?.code === 'KeyP',
-    '⌘P is an editable binding', JSON.stringify(fileSearch?.defaults?.desktop))
+  // 搜索框定位不再占用 ⌘P：窗口级派发器在文件树没挂载时也会吃掉这个键，
+  // 用户看到的只是「按了没反应」。入口改成直接点输入框。
+  check(registry.every((entry) => entry.action !== 'focus-filter'), 'no shortcut claims the file filter box')
 
   const hit = new Function(`${grabSource('ideSequenceHit', '05-shortcut-registry.js')}\nreturn ideSequenceHit`)()
   check(hit({ key: '', at: 0 }, { key: 'Shift' }, { key: 'Shift' }, 400).hit === false, 'one press does not fire the sequence')

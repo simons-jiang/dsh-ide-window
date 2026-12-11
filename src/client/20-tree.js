@@ -262,27 +262,16 @@ function IdeTree({ store, state, tr }) {
     }
   }, [state.revealFile, state.dirs])
 
-  // ⌘P / Ctrl+P focuses the search box the way a file finder does; Escape
-  // returns to the tree without touching the open tabs.
-  // The binding for the filter box is user-configurable: read it at dispatch time so
-  // a rebind takes effect without remounting the tree.
-  const filterCommand = IDE_SHORTCUTS.find((entry) => entry.action === 'focus-filter')
+  // Escape clears the filter box while it holds focus, without touching the open
+  // tabs. There is deliberately **no** shortcut that jumps to the box: such a
+  // binding lives in the window-level dispatcher, which fires even when the tree
+  // is not mounted (then it swallows the key and does nothing), so clicking the
+  // input is the only way in.
   useEffect(() => {
     const onKey = (event) => {
-      const stored = store.getState().shortcutBindings?.[filterCommand?.id]
-      const binding = stored ?? (filterCommand === undefined
-        ? { code: 'KeyP', modifiers: ['primary'] }
-        : ideShortcutDefault(filterCommand, ideRuntimeContext.runtime))
-      if (!ideBindingMatches(binding, event, ideRuntimeContext.platform)) return
-      {
-        event.preventDefault()
-        inputRef.current?.focus()
-        inputRef.current?.select()
-        return
-      }
-      if (event.key === 'Escape' && globalThis.document?.activeElement === inputRef.current) {
-        store.setFilter('')
-      }
+      if (event.key !== 'Escape') return
+      if (globalThis.document?.activeElement !== inputRef.current) return
+      store.setFilter('')
     }
     globalThis.addEventListener('keydown', onKey)
     return () => globalThis.removeEventListener('keydown', onKey)
