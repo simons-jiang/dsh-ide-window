@@ -2232,7 +2232,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     ? h('div', { key: 'md', className: 'iw-md', ref: holdScroll, tabIndex: 0 }, h('div', {
       key: 'body',
       className: 'iw-md-body',
-    }, h(IdeFloatMarkdown, { text: tab.text, tr })))
+    }, h(IdeFloatMarkdown, { text: tab.text, tr, store })))
     : null
   const findBar = findOpen && markdownView === null && tab.status === 'ready'
     ? h(IdeFindBar, {

@@ -3083,6 +3083,54 @@ function floatTranscriptSource() {
     }
   }
 
+  // 悬浮卡的消息渲染函数拿不到 IdeFloatingAsk 的 props：`openInWorkspace` 必须
+  // 从 io 里传进来。直接引用会抛 ReferenceError，而那一行在**渲染时**执行，
+  // 于是每条消息都被兜底的 catch 换成纯文本（markdown 全变原样，用户实测）。
+  {
+    const floatSource = readFileSync(new URL('../src/client/74-float.js', import.meta.url), 'utf8')
+    check(/const \{[^}]*openInWorkspace[^}]*\} = io/.test(floatSource),
+      'ideFloatRow takes openInWorkspace from io instead of referencing the prop directly')
+    check(/ideFloatRow\(row, tr, \{[^}]*openInWorkspace/.test(floatSource),
+      'the row renderer passes openInWorkspace down to ideFloatRow')
+  }
+
+  // DSH 自己产出的引用是 `[名字](</带空格的绝对路径>)`：目标被尖括号包住。
+  // 不认这种写法时，整条链接会退化成一段原始 markdown 文本（用户实测）。
+  {
+    const savedDocument = globalThis.document
+    globalThis.document = { baseURI: 'http://127.0.0.1:57999/' }
+    try {
+      const lib = new Function('h', 'useState', [
+        grabSource('ideFloatSafeUrl', '74-float.js'),
+        grabSource('ideFloatFileUrl', '74-float.js'),
+        grabSource('ideFloatLinkTarget', '74-float.js'),
+        grabSource('IDE_FLOAT_BINARY_EXT', '74-float.js'),
+        grabSource('ideFloatOpensInWorkspace', '74-float.js'),
+        grabSource('ideFloatLinkClick', '74-float.js'),
+        grabSource('IdeFloatImage', '74-float.js'),
+        grabSource('ideFloatInline', '74-float.js'),
+        'return { inlineOf: ideFloatInline, workspaceOf: ideFloatOpensInWorkspace }',
+      ].join('\n'))(
+        (type, props, ...children) => ({ type, props, children }),
+        (initial) => [initial, () => {}],
+      )
+      // 真实的写法带尖括号且路径里有空格（DSH 安装目录就叫 DeepSeek Harness.app）。
+      const angle = lib.inlineOf('[参考文档](</Applications/DeepSeek Harness.app/README.md>)', 'b', (key) => key)[0]
+      check(angle?.type === 'a' && angle.props.href.includes('api/file?path=%2FApplications%2FDeepSeek%20Harness.app%2FREADME.md'),
+        'a link target in angle brackets with spaces still renders as a link', String(angle?.props?.href))
+      check(lib.workspaceOf('/ws/src/main/A.java') === true, 'a source file opens in the workspace')
+      check(lib.workspaceOf('/ws/notes.md') === true, 'a markdown file opens in the workspace')
+      check(lib.workspaceOf('/ws/Makefile') === true, 'a file without extension counts as text')
+      check(lib.workspaceOf('/tmp/shot.png') === false, 'an image goes to the browser')
+      check(lib.workspaceOf('/tmp/pack.zip') === false, 'an archive goes to the browser')
+      check(lib.workspaceOf('https://x/a.java') === false && lib.workspaceOf('mailto:a@b.c') === false,
+        'a url never goes through the workspace')
+      check(lib.workspaceOf('src/A.java') === false, 'a relative target stays on the file route')
+    } finally {
+      globalThis.document = savedDocument
+    }
+  }
+
   const approvalOutcomeOf = new Function(`${grabSource('ideFloatApprovalOutcome', '74-float.js')}\nreturn ideFloatApprovalOutcome`)()
   const approvalTr = (key) => key
   check(approvalOutcomeOf('allowed-once', approvalTr) === 'floatApprovalAllowed', 'an allowed approval says so')

@@ -373,7 +373,10 @@ function ideFloatApprovalOutcome(outcome, tr) {
 }
 
 function ideFloatRow(row, tr, io) {
-  const { setViewing, store, pictures } = io
+  // openInWorkspace 必须从 io 里取：它是 IdeFloatingAsk 的 prop，不在这个
+  // 模块的作用域里，直接引用会抛 ReferenceError——那一行在渲染时就执行，
+  // 整个消息因此被下面的 catch 兜底成纯文本（用户实测：markdown 全变原样）。
+  const { setViewing, store, pictures, openInWorkspace, openFile } = io
   // Compact (the default) is about WHICH rows show, not about cutting the text:
   // the answer keeps its full markdown. Your own message is the exception — it
   // renders as plain pre-wrapped text, because the markdown renderer collapses
@@ -484,7 +487,7 @@ function ideFloatRow(row, tr, io) {
   // Shaped like the conversation: the user side is a right-aligned bubble with
   // a clock and a copy button under it, the assistant side is plain full-width
   // markdown. No "you"/"assistant" captions.
-  const body = row.text === '' ? null : h(IdeFloatMarkdown, { key: 'text', text: row.text, tr })
+  const body = row.text === '' ? null : h(IdeFloatMarkdown, { key: 'text', text: row.text, tr, store, openFile: openFile ?? openInWorkspace })
   const pics = row.images === undefined || row.images.length === 0 ? null : h('div', { key: 'pics', className: 'iw-float-pics' }, row.images.map((image, index) => {
     const url = pictures[image.attachmentId] ?? ''
     // 还没读到用骨架，读失败用一行提示（`''` 是「试过了、失败」的标记）。
@@ -1789,6 +1792,64 @@ function ideFloatFileUrl(path) {
   }
 }
 
+/**
+ * 点悬浮卡里的引用链接：代码 / 文本交给代码工作区，其余留在浏览器。
+ *
+ * 只有真的在工作区里开出来了才拦住默认行为；打不开（不在当前工作区、读不到）
+ * 就让它走原来的 file 路由，新标签打开，至少能看到内容。
+ */
+function ideFloatLinkClick(event, target, options) {
+  if (!ideFloatOpensInWorkspace(target)) return
+  const openFile = options === null || options === undefined ? undefined : options.openFile
+  const store = options === null || options === undefined ? undefined : options.store
+  // 工作区内的文件走 openAt（会切面板、定位到文件）；工作区外的（插件 README
+  // 这类）退回 openExternal——Electron 里 target=_blank 常被直接拦掉，点了会
+  // 像是没反应，所以能进代码工作区就别放给浏览器。
+  const opened = typeof openFile === 'function'
+    ? openFile(target) === true
+    : (typeof store?.openAt === 'function' ? store.openAt(target) === true : false)
+  const openedExternal = opened || (typeof store?.openExternal === 'function' ? store.openExternal(target) === true : false)
+  if (!openedExternal) return
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+/**
+ * 链接目标去掉尖括号。CommonMark 允许 `[名字](<带空格的地址>)`，DSH 自己
+ * 产出的引用就是这种写法——不认它，整条链接会退化成一段原始 markdown 文本。
+ */
+function ideFloatLinkTarget(raw) {
+  const text = String(raw ?? '').trim()
+  if (text.startsWith('<') && text.endsWith('>')) return text.slice(1, -1).trim()
+  return text
+}
+
+/** 工作区里打开只会是一堆乱码的类型：这些交给浏览器。 */
+const IDE_FLOAT_BINARY_EXT = new Set([
+  'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'tif', 'tiff', 'avif',
+  'pdf', 'zip', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar',
+  'jar', 'war', 'class', 'pyc', 'o', 'a', 'so', 'dylib', 'dll', 'exe', 'bin',
+  'mp3', 'mp4', 'mov', 'avi', 'mkv', 'wav', 'flac', 'ogg', 'webm',
+  'woff', 'woff2', 'ttf', 'otf', 'eot',
+])
+
+/**
+ * 这个链接目标该不该用代码工作区打开。
+ *
+ * 只看「是不是本机绝对路径」和「扩展名像不像文本」——真正的准入由 openAt 决定：
+ * 不在当前工作区里的文件它返回 false，调用方再退回浏览器。
+ */
+function ideFloatOpensInWorkspace(path) {
+  const text = ideFloatLinkTarget(path)
+  if (text === '') return false
+  if (/^[a-z][a-z0-9+.-]*:/i.test(text)) return false
+  if (!/^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(text)) return false
+  const name = text.split(/[\\/]/).pop() ?? ''
+  const dot = name.lastIndexOf('.')
+  if (dot <= 0) return true
+  return IDE_FLOAT_BINARY_EXT.has(name.slice(dot + 1).toLowerCase()) === false
+}
+
 /** mermaid 的几种写法：info string 可能直接是 diagram 关键字（```flowchart TD）。 */
 const IDE_MERMAID_KINDS = [
   'mermaid', 'flowchart', 'graph', 'sequencediagram', 'classdiagram', 'statediagram',
@@ -1942,12 +2003,12 @@ function IdeFloatImage(props) {
 }
 
 /** One inline markdown run: code, bold, emphasis, strike, links, images, autolinks. */
-function ideFloatInline(text, prefix = '', tr) {
+function ideFloatInline(text, prefix = '', tr, options) {
   const nodes = []
   const pattern = new RegExp([
     '`+[^`]*`+', // inline code, any number of backticks
-    '!\\[[^\\]\\n]*\\]\\([^)\\s]+\\)', // image
-    '\\[[^\\]\\n]+\\]\\([^)\\s]+\\)', // link
+    '!\\[[^\\]\\n]*\\]\\((?:<[^>\\n]+>|[^)\\s]+)\\)', // image（目标可用尖括号包住带空格的路径）
+    '\\[[^\\]\\n]+\\]\\((?:<[^>\\n]+>|[^)\\s]+)\\)', // link
     '<https?://[^>\\s]+>', // autolink
     '\\*\\*[^*\\n]+?\\*\\*', // strong
     '__[^_\\n]+?__',
@@ -1977,24 +2038,34 @@ function ideFloatInline(text, prefix = '', tr) {
       const ticks = /^`+/.exec(token)[0].length
       nodes.push(h('code', { key, className: 'iw-float-md-code' }, token.slice(ticks, -ticks).replace(/^ | $/g, '')))
     } else if (token.startsWith('![')) {
-      const image = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(token)
-      const localImage = image === null ? '' : ideFloatFileUrl(image[2])
-      const src = localImage !== '' ? localImage : image === null ? '' : ideFloatSafeUrl(image[2], true)
+      const image = /^!\[([^\]]*)\]\((?:<([^>\n]+)>|([^)\s]+))\)$/.exec(token)
+      const imageTarget = image === null ? '' : (image[2] ?? image[3] ?? '')
+      const localImage = imageTarget === '' ? '' : ideFloatFileUrl(imageTarget)
+      const src = localImage !== '' ? localImage : imageTarget === '' ? '' : ideFloatSafeUrl(imageTarget, true)
       if (src === '') pushText(image === null ? token : image[1])
       else nodes.push(h(IdeFloatImage, {
         key,
         src,
         alt: image[1],
         // 本地路径的图才可能「文件没了」；网络图加载失败也给同一句提示。
-        path: image[2],
+        path: imageTarget,
         tr: typeof tr === 'function' ? tr : (key) => key,
       }))
     } else if (token.startsWith('[')) {
-      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(token)
-      const localLink = link === null ? '' : ideFloatFileUrl(link[2])
-      const href = localLink !== '' ? localLink : link === null ? '' : ideFloatSafeUrl(link[2])
+      const link = /^\[([^\]]+)\]\((?:<([^>\n]+)>|([^)\s]+))\)$/.exec(token)
+      const target = link === null ? '' : (link[2] ?? link[3] ?? '')
+      const localLink = target === '' ? '' : ideFloatFileUrl(target)
+      const href = localLink !== '' ? localLink : target === '' ? '' : ideFloatSafeUrl(target)
       if (href === '') pushText(link === null ? token : link[1])
-      else nodes.push(h('a', { key, className: 'iw-float-md-link', href, target: '_blank', rel: 'noreferrer' }, link[1]))
+      else nodes.push(h('a', {
+        key,
+        className: 'iw-float-md-link',
+        href,
+        target: '_blank',
+        rel: 'noreferrer',
+        // 代码 / 文本用代码工作区打开；其余（网页、图片、压缩包）保持浏览器。
+        onClick: (event) => ideFloatLinkClick(event, target, options),
+      }, link[1]))
     } else if (token.startsWith('<http')) {
       const url = token.slice(1, -1)
       nodes.push(h('a', { key, className: 'iw-float-md-link', href: url, target: '_blank', rel: 'noreferrer' }, url))
@@ -2240,8 +2311,9 @@ function IdeFloatCodeBlock({ code, lang, tr }) {
 }
 
 /** Assistant text rendered like the conversation: code, tables, lists, links and images. */
-function IdeFloatMarkdown({ text, tr }) {
+function IdeFloatMarkdown({ text, tr, store, openFile }) {
   const blocks = useMemo(() => ideFloatMarkdownBlocks(text), [text])
+  const inlineOptions = { store, openFile }
   const cellClass = (align) => (align === '' || align === undefined ? undefined : `iw-float-md-${align}`)
   return h('div', { className: 'iw-float-md' }, blocks.map((block, index) => {
     const key = `b${index}`
@@ -2249,19 +2321,19 @@ function IdeFloatMarkdown({ text, tr }) {
       if (ideIsMermaidFence(block.lang, block.text)) return h(IdeFloatMermaid, { key, code: block.text, tr })
       return h(IdeFloatCodeBlock, { key, code: block.text, lang: block.lang, tr })
     }
-    if (block.type === 'heading') return h('div', { key, className: `iw-float-md-h iw-float-md-h${block.level}` }, ideFloatInline(block.text, key, tr))
+    if (block.type === 'heading') return h('div', { key, className: `iw-float-md-h iw-float-md-h${block.level}` }, ideFloatInline(block.text, key, tr, inlineOptions))
     if (block.type === 'hr') return h('div', { key, className: 'iw-float-md-hr' })
-    if (block.type === 'quote') return h('blockquote', { key, className: 'iw-float-md-quote' }, ideFloatInline(block.text, key, tr))
+    if (block.type === 'quote') return h('blockquote', { key, className: 'iw-float-md-quote' }, ideFloatInline(block.text, key, tr, inlineOptions))
     if (block.type === 'table') {
       return h('div', { key, className: 'iw-float-md-tablewrap' }, h('table', { key: 't', className: 'iw-float-md-table' }, [
         h('thead', { key: 'head' }, h('tr', { key: 'row' }, block.head.map((cell, column) => h('th', {
           key: `c${column}`,
           className: cellClass(block.align[column]),
-        }, ideFloatInline(cell, `${key}h${column}`, tr))))),
+        }, ideFloatInline(cell, `${key}h${column}`, tr, inlineOptions))))),
         h('tbody', { key: 'body' }, block.rows.map((row, rowIndex) => h('tr', { key: `r${rowIndex}` }, block.head.map((_, column) => h('td', {
           key: `c${column}`,
           className: cellClass(block.align[column]),
-        }, ideFloatInline(row[column] ?? '', `${key}r${rowIndex}c${column}`, tr)))))),
+        }, ideFloatInline(row[column] ?? '', `${key}r${rowIndex}c${column}`, tr, inlineOptions)))))),
       ]))
     }
     if (block.type === 'ul' || block.type === 'ol') {
@@ -2275,10 +2347,10 @@ function IdeFloatMarkdown({ text, tr }) {
         item.task === null || item.task === undefined
           ? null
           : h('span', { key: 'check', className: 'iw-float-md-check' }, item.task === true ? '☑' : '☐'),
-        ...ideFloatInline(item.text.replace(/\n/g, ' '), `${key}l${itemIndex}`, tr),
+        ...ideFloatInline(item.text.replace(/\n/g, ' '), `${key}l${itemIndex}`, tr, inlineOptions),
       ])))
     }
-    return h('p', { key, className: 'iw-float-md-p' }, ideFloatInline(block.text, key, tr))
+    return h('p', { key, className: 'iw-float-md-p' }, ideFloatInline(block.text, key, tr, inlineOptions))
   }))
 }
 
@@ -2572,6 +2644,19 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
 }
 
 function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale, openPanel }) {
+  /**
+   * 点悬浮卡里的引用链接：先按工作区文件开，开不了再按绝对路径开（外部文件）。
+   * **开出来以后一定要切到代码工作区**——用户常常在对话页点它，标签在面板里
+   * 开了却看不到，看起来就是「点了没反应」。
+   */
+  const openFromLink = (path) => {
+    if (path === '') return false
+    if (typeof openInWorkspace === 'function' && openInWorkspace(path) === true) return true
+    if (typeof store.openExternal !== 'function' || store.openExternal(path) !== true) return false
+    store.setNotice('')
+    if (typeof openPanel === 'function') openPanel()
+    return true
+  }
   const tr = ideTranslateOf({ t, translate })
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const [binding, setBinding] = useState(null)
@@ -4318,7 +4403,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         // One malformed event must not take the whole card down: a throw inside
         // this map unmounts the overlay, and the user just sees the card vanish.
         try {
-          return ideFloatRow(row, tr, { setViewing, store, pictures, goToChat: () => goToChat(sessionId), running, detail: state.floatEvents === true })
+          return ideFloatRow(row, tr, { setViewing, store, pictures, openInWorkspace, openFile: openFromLink, goToChat: () => goToChat(sessionId), running, detail: state.floatEvents === true })
         } catch (error) {
           ideLogRecord('warn', 'float', 'row render failed', { key: row.key, error: String(error) })
           return h('div', { key: row.key, className: 'iw-float-row iw-float-assistant' }, String(row.text ?? ''))
@@ -4329,7 +4414,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     // conversation is printing — no separate 「正在输出」 step.
     streamRow === null
       ? null
-      : h('div', { key: 'stream', className: 'iw-float-row iw-float-assistant iw-float-streaming' }, [h(IdeFloatMarkdown, { key: 'md', text: streamRow.text, tr })]),
+      : h('div', { key: 'stream', className: 'iw-float-row iw-float-assistant iw-float-streaming' }, [h(IdeFloatMarkdown, { key: 'md', text: streamRow.text, tr, store, openFile: openInWorkspace })]),
     live === null
       ? null
       : h('div', { key: 'live', className: 'iw-float-step live iw-float-live' }, [

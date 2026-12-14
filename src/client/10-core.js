@@ -308,8 +308,11 @@ function ideWriteViewMap(map) {
 function ideAbs(root, path) {
   const base = idePlatform.toPosix(root)
   if (path === '' || path === undefined || path === null) return base
-  if (base === '') return idePlatform.toPosix(path)
-  return `${base.replace(/\/+$/, '')}/${idePlatform.toPosix(path).replace(/^\/+/, '')}`
+  const posix = idePlatform.toPosix(path)
+  // 工作区外的「外部文件」标签用绝对路径当 tab.path：原样返回，别拼到根下面。
+  if (/^(?:\/|[A-Za-z]:\/)/.test(posix)) return posix
+  if (base === '') return posix
+  return `${base.replace(/\/+$/, '')}/${posix.replace(/^\/+/, '')}`
 }
 
 /**
@@ -1497,6 +1500,9 @@ function ideCreateStore(refs) {
   async function loadTabChanges(path, version) {
     const root = state.rootPath
     if (root === '' || typeof path !== 'string') return
+    // 工作区外的文件（openExternal 打开的）不参与 VCS：问 /dsh-ide/diff 只会
+    // 拿到 400 invalid-scope，色带本来就是空的。
+    if (/^(?:\/|[A-Za-z]:\/)/.test(path)) return
     const found = await ideDiffQuery(root, path)
     if (disposed) return
     const tab = state.tabs.find((entry) => entry.path === path)
@@ -2240,6 +2246,22 @@ function ideCreateStore(refs) {
   }
 
   /**
+   * 打开工作区外的文件：绝对路径直接当标签路径，内容走同一条读取路径。
+   *
+   * 悬浮卡里引用的插件文档（`/Applications/DeepSeek Harness.app/…/README.zh.md`）
+   * 不在工作区里，`openAt` 会拒绝；这些文件仍然该在代码工作区里读，而不是
+   * 弹一个浏览器标签（Electron 下 target=_blank 常常直接被拦掉，看起来就是
+   * 「点了没反应」）。文件树里不会出现它，VCS 色带自然为空。
+   */
+  function openExternal(path, line) {
+    const posix = idePlatform.toPosix(path)
+    if (!/^(?:\/|[A-Za-z]:\/)/.test(posix)) return false
+    recordHistory()
+    openFile(posix, { line })
+    return true
+  }
+
+  /**
    * Scroll an already-open jar-source tab to one line.
    *
    * `openAt` speaks workspace paths only, so a definition that lands inside the
@@ -2903,6 +2925,7 @@ function ideCreateStore(refs) {
     setRevealApplied,
     openFile,
     openAt,
+    openExternal,
     closeTab,
     closeOthers,
     closeToRight,
