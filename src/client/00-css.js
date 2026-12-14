@@ -3490,6 +3490,27 @@ html.iw-select-code .iw-code .iw-vision {
 }
 /* 第一次进入时的语言选择：先选主语言，再给对应的安装引导。 */
 .iw-setup-choose { margin: 2px 0 16px; }
+.iw-setup-detected {
+  margin: 2px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-medium, 8px);
+  background: var(--dsw-specific-menu, rgba(255, 255, 255, 0.03));
+}
+.iw-setup-detected.warn { border-color: rgba(224, 163, 92, 0.55); }
+.iw-setup-detectedtitle { margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.iw-setup-detecteddsh { margin-bottom: 6px; font-size: 12px; color: var(--dsw-alias-label-secondary, #98a0ad); }
+.iw-setup-detectedlist { margin: 0; padding: 0; list-style: none; }
+.iw-setup-detectedlist li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.iw-setup-detectedname { color: var(--dsw-alias-label-secondary, #98a0ad); }
+.iw-setup-detectedver { font-variant-numeric: tabular-nums; }
+.iw-setup-detectedhint { margin: 8px 0 0; font-size: 12px; color: #e0a35c; }
 .iw-setup-choosetitle { margin-bottom: 4px; font-size: 13.5px; font-weight: 600; }
 .iw-setup-choosehint { margin: 0 0 10px; color: var(--dsw-alias-label-secondary, #98a0ad); }
 .iw-setup-select {

@@ -192,7 +192,37 @@ let ideSetupDismissed = false
  * written for an AI assistant: the user pastes it into any assistant (DSH's own
  * conversation included) and that one probes the machine, installs, and verifies.
  */
-function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
+/**
+ * 弹窗顶部的「检测结果」：DSH 侧三件套装没装、版本与 DSH 是否一致。
+ *
+ * 0.3.0 起 LSP 是可选组合，「装过语言服务器」不等于「DSH 侧挂上了」。只写
+ * 「未就绪」会让人以为要重装语言服务器，所以把探测到的版本摆出来。
+ */
+function IdeSetupDetected(pipeline, tr) {
+  if (pipeline === null || pipeline === undefined) return null
+  const rows = Array.isArray(pipeline.packages) ? pipeline.packages : []
+  const missingAll = rows.length > 0 && rows.every((row) => row.version === '')
+  const warn = pipeline.stale === true || missingAll
+  return h('div', { key: 'detected', className: `iw-setup-detected${warn ? ' warn' : ''}` }, [
+    h('div', { key: 'title', className: 'iw-setup-detectedtitle' }, tr('setupDetectedTitle')),
+    pipeline.dsh === ''
+      ? h('div', { key: 'dsh', className: 'iw-setup-detecteddsh' }, tr('setupDetectedDshUnknown'))
+      : h('div', { key: 'dsh', className: 'iw-setup-detecteddsh' }, tr('setupDetectedDsh', { version: pipeline.dsh })),
+    h('ul', { key: 'list', className: 'iw-setup-detectedlist' }, rows.map((row) => h('li', { key: row.name }, [
+      h('span', { key: 'n', className: 'iw-setup-detectedname' }, row.name),
+      h('span', { key: 'v', className: 'iw-setup-detectedver' }, row.version === '' ? tr('setupDetectedMissing') : row.version),
+    ]))),
+    pipeline.stale === true
+      ? h('p', { key: 'hint', className: 'iw-setup-detectedhint' }, tr('setupDetectedStale'))
+      : missingAll
+        ? h('p', { key: 'hint', className: 'iw-setup-detectedhint' }, tr('setupDetectedMissingAll'))
+        : pipeline.mounted === true
+          ? null
+          : h('p', { key: 'hint', className: 'iw-setup-detectedhint' }, tr('setupDetectedRestart')),
+  ])
+}
+
+function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store, pipeline }) {
   // 结果就地显示在按钮下面：横幅在对话框背后，用户看不到。
   const [copyState, setCopyState] = useState('')
   // 剪贴板有可能「报成功但没写进去」（窗口没焦点时 execCommand 会这样），
@@ -370,6 +400,7 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store }) {
   }, [
     h('div', { key: 'title', className: 'iw-setup-title' }, tr('setupTitle')),
     h('div', { key: 'body', className: 'iw-setup-body' }, h('p', { key: 'p' }, tr('setupBody'))),
+    IdeSetupDetected(pipeline, tr),
     chooser,
     lang === '' ? null
       : lang === 'other'
@@ -467,10 +498,13 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   const [setupOpen, setSetupOpen] = useState(false)
   const [setupBusy, setSetupBusy] = useState(false)
   const [setupStill, setSetupStill] = useState(false)
+  // 宿主回报的三件套版本：弹窗据此说清「没装」还是「装了但版本不对」。
+  const [setupPipeline, setSetupPipeline] = useState(null)
   useEffect(() => {
     let cancelled = false
     void ideDoctorQuery().then((found) => {
       if (found.ok === true && found.mavenRepo !== '') store.setMavenRepoDetected(found.mavenRepo, found.mavenRepoExists === true)
+      if (found.ok === true && found.lspPipeline !== undefined) setSetupPipeline(found.lspPipeline)
       if (cancelled || found.ok !== true || found.lsp === true) return
       if (!ideSetupDismissed) setSetupOpen(true)
     })
@@ -481,6 +515,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     setSetupStill(false)
     void ideDoctorQuery().then((found) => {
       setSetupBusy(false)
+      if (found.ok === true && found.lspPipeline !== undefined) setSetupPipeline(found.lspPipeline)
       if (found.ok === true && found.lsp === true) {
         setSetupOpen(false)
         store.setNotice(tr('setupReady'))
@@ -757,6 +792,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       open: setupOpen,
       busy: setupBusy,
       still: setupStill,
+      pipeline: setupPipeline,
       onCheck: checkSetup,
       onClose: closeSetup,
     }),

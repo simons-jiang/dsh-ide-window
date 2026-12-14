@@ -3162,6 +3162,97 @@ export async function kindsWorkspace(payload) {
  * The setup guide keys off this: a profile without `@deepseek-ai/dsh-lsp` can
  * still browse files, but nothing can navigate.
  */
+/**
+ * DSH 侧的 LSP 管道包。
+ *
+ * 客户端只需要前两个（seam + 提供方）；`dsh-tool-lsp` 是给模型的 `lsp` 工具，
+ * 一起报出来，用户照着引导一次装齐。这三个包的版本必须与运行中的 DSH 相同
+ * ——它们的 peer 依赖钉在具体的 `@deepseek-ai/dsh-llm` 与 cordis 上，差一个
+ * 版本就装载失败，表现只是「代码导航未就绪」。
+ */
+export const LSP_PIPELINE_PACKAGES = [
+  '@deepseek-ai/dsh-lsp',
+  '@deepseek-ai/dsh-lsp-stdio',
+  '@deepseek-ai/dsh-tool-lsp',
+]
+
+/** 读一个 package.json，坏文件与不存在都回 undefined。 */
+function manifestOf(path) {
+  try {
+    const parsed = JSON.parse(readFileSync(path, 'utf8'))
+    return typeof parsed === 'object' && parsed !== null ? parsed : undefined
+  } catch (error) {
+    void error
+    return undefined
+  }
+}
+
+/** 一个路径是不是装着 DSH 的目录（`@deepseek-ai/dsh*` 的清单在这里）。 */
+function isDshDirectory(path) {
+  const manifest = manifestOf(join(path, 'package.json'))
+  return typeof manifest?.name === 'string' && manifest.name.startsWith('@deepseek-ai/dsh')
+}
+
+/**
+ * 从宿主进程参数里认出「DSH 安装目录」与「profile 目录」。
+ *
+ * 桌面版的参数是：
+ *   …/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/index.js
+ *   …/app.asar/dsh
+ *   ~/.dsh/profiles/desktop
+ * 所以按「哪个参数自己带 `@deepseek-ai/dsh*` 清单」认安装目录，按「哪个参数在
+ * profiles 下」认 profile。认不出就回空串——宁可只报「检测不到」，不要猜一个
+ * 路径出来骗人。
+ *
+ * @returns `{ dshDir, profileDir }`，认不出的那份是 `''`。
+ */
+export function dshLayoutOf(argv) {
+  let dshDir = ''
+  let profileDir = ''
+  for (const raw of Array.isArray(argv) ? argv : []) {
+    if (typeof raw !== 'string' || raw === '') continue
+    if (dshDir === '' && isAbsolute(raw) && isDshDirectory(raw)) {
+      dshDir = raw
+      continue
+    }
+    // profile 目录不含 DSH 的清单，只能按位置认：`…/profiles/<name>`。
+    if (profileDir === '' && isAbsolute(raw) && basename(dirname(raw)) === 'profiles' && existsSync(raw)) {
+      profileDir = raw
+    }
+  }
+  return { dshDir, profileDir }
+}
+
+/**
+ * 三件套的安装版本 + 运行中的 DSH 版本。
+ *
+ * `mounted` 是权威结果（seam 真的挂上了）；`stale` 只在两个版本都读到、
+ * 且至少一个不一致时为真，供界面说清「装了但版本不对」而不是笼统的「未就绪」。
+ */
+export function lspPipelineReport(ctx, argv = process.argv) {
+  let mounted = false
+  try {
+    mounted = ctx.get('lsp') !== undefined
+  } catch (error) {
+    void error
+    mounted = false
+  }
+  const { dshDir, profileDir } = dshLayoutOf(argv)
+  const dsh = dshDir === '' ? '' : String(manifestOf(join(dshDir, 'package.json'))?.version ?? '')
+  const packages = LSP_PIPELINE_PACKAGES.map((name) => ({
+    name,
+    version: profileDir === '' ? '' : String(manifestOf(join(profileDir, 'node_modules', name, 'package.json'))?.version ?? ''),
+  }))
+  const installed = packages.filter((entry) => entry.version !== '')
+  return {
+    mounted,
+    dsh,
+    profile: profileDir,
+    packages,
+    stale: dsh !== '' && installed.some((entry) => entry.version !== dsh),
+  }
+}
+
 export function doctorReport(ctx) {
   // The detected repository is what the reader needs to confirm in settings, so
   // report whether that path is actually there instead of only its name.
@@ -3176,9 +3267,9 @@ export function doctorReport(ctx) {
   // path it resolved to is how a "搜不到东西" report becomes a one-line answer.
   const ripgrep = resolveRipgrep() ?? ''
   try {
-    return { lsp: ctx.get('lsp') !== undefined, mavenRepo, mavenRepoExists, ripgrep }
+    return { lsp: ctx.get('lsp') !== undefined, mavenRepo, mavenRepoExists, ripgrep, lspPipeline: lspPipelineReport(ctx) }
   } catch (error) {
-    return { lsp: false, mavenRepo, mavenRepoExists, ripgrep }
+    return { lsp: false, mavenRepo, mavenRepoExists, ripgrep, lspPipeline: { mounted: false, dsh: '', profile: '', packages: [], stale: false } }
   }
 }
 

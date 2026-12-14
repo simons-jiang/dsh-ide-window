@@ -6,7 +6,7 @@ Hand this guide to any AI assistant (pasting it into a DSH conversation works to
 ## 0. Probe first
 
 1. Find the DSH profile directory: `$DSH_HOME/profiles/` (`~/.dsh/profiles` by default). The one with
-   `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio` installed is the target;
+   `dsh-ide-window` is the target (look at each profile's `package.json`);
 2. back up the configuration: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`;
 3. do not modify the DSH application itself.
 
@@ -17,6 +17,9 @@ Edit `<profile>/cordis.patch.yml` and remove the entries under `config.servers` 
 
 - Leave other `servers.*` entries untouched;
 - if `servers` becomes empty, the whole `dsh-lsp-stdio` block may stay (DSH accepts an empty map).
+- **Do not remove the pipeline packages with it**: `@deepseek-ai/dsh-lsp` / `@deepseek-ai/dsh-lsp-stdio` are shared
+  DSH-side pieces and cost nothing while unused; remove them (and the `lsp` / `lsp-stdio` rows in
+  `cordis.patch.yml`) only when you want code navigation gone entirely.
 
 ## 2. Restart DSH
 

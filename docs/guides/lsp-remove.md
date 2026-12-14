@@ -4,7 +4,7 @@
 
 ## 0. 先探测
 
-1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有 `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标；
+1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），**装着 `dsh-ide-window` 的那个**就是目标（看各 profile 的 `package.json`）；
 2. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`；
 3. 不要修改 DSH 本体。
 
@@ -14,6 +14,7 @@
 
 - 其它 `servers.*` 条目保持不动；
 - 如果删完 `servers` 空了，整个 `dsh-lsp-stdio` 段可以保留（DSH 允许空表）。
+- **管道包不要跟着删**：`@deepseek-ai/dsh-lsp` / `@deepseek-ai/dsh-lsp-stdio` 是 DSH 侧的公共件，留着不给任何语言服务加负担；只有在你想彻底清掉代码导航时才一并移除（并从 `cordis.patch.yml` 里删掉 `lsp` / `lsp-stdio` 两行）。
 
 ## 2. 重启 DSH
 

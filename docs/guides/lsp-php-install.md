@@ -7,8 +7,8 @@
 
 ## 0. 先探测（不要跳过）
 
-1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），装有
-   `dsh-ide-window` 与 `@deepseek-ai/dsh-lsp-stdio` 的那个就是目标。
+1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），**装着
+   `dsh-ide-window` 的那个**就是目标（看各 profile 的 `package.json`）。
 2. 记下两个路径：
    - **node**：DSH 正在用的 node 绝对路径（`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`）；
    - **npm 全局包目录**：`npm root -g` 的输出（macOS 常见 `/opt/homebrew/lib/node_modules`，
@@ -16,6 +16,10 @@
 3. 检查是否已装：`npm ls -g dsh-lsp-php --depth=0`。
 4. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。
 5. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）。
+
+> **先对齐管道包**：`@deepseek-ai/dsh-lsp` 与 `@deepseek-ai/dsh-lsp-stdio` 必须与运行中的 DSH 同版本
+> （`node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp/package.json').version"`）。DSH 升级
+> 不会带着它们升；不一致或缺失时，先按「语言服务安装引导」第 1 步对齐，再往下做。
 
 ## 1. 安装服务器
 

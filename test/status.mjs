@@ -10,7 +10,7 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, dshLayoutOf, lspPipelineReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine } from '../index.js'
 import { macPlatform, windowsPlatform, platform } from '../platform/index.js'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -121,6 +121,55 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
   check(doctorReport({ get: () => undefined }).lsp === false, 'no LSP seam means not ready')
   check(doctorReport({ get: () => ({}) }).lsp === true, 'a mounted LSP seam means ready')
   check(doctorReport({ get: () => { throw new Error('no inject') } }).lsp === false, 'a throwing ctx is not ready')
+}
+
+// ---- LSP 管道包探测 --------------------------------------------------------
+// 0.3.0 起 DSH 不再内置 LSP 三件套；它们必须与 DSH 同版本，否则装载失败、只显示「未就绪」。
+{
+  const stage = mkdtempSync(join(tmpdir(), 'iw-lsp-'))
+  const dshDir = join(stage, 'app.asar', 'dsh')
+  const profileDir = join(stage, 'profiles', 'desktop')
+  mkdirSync(join(dshDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib'), { recursive: true })
+  writeFileSync(join(dshDir, 'package.json'), JSON.stringify({
+    name: '@deepseek-ai/dsh-desktop-runtime', version: '0.3.0-rc.1',
+  }))
+  const putPackage = (name, version) => {
+    const dir = join(profileDir, 'node_modules', ...name.split('/'))
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version }))
+  }
+  putPackage('@deepseek-ai/dsh-lsp', '0.2.2-rc.5')
+
+  const entry = join(dshDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js')
+  const layout = dshLayoutOf(['/usr/local/bin/node', '--expose-internals', entry, dshDir, profileDir])
+  check(layout.dshDir === dshDir, 'layout: the install directory is the one carrying the DSH manifest', layout.dshDir)
+  check(layout.profileDir === profileDir, 'layout: the profile is the argument under profiles/', layout.profileDir)
+  const stray = dshLayoutOf([join(stage, 'nowhere'), join(stage, 'app.asar', 'renderer')])
+  check(stray.dshDir === '' && stray.profileDir === '', 'layout: unknown arguments yield empty strings, not a guess',
+    JSON.stringify(stray))
+
+  const staleReport = lspPipelineReport({ get: (name) => (name === 'lsp' ? {} : undefined) }, [entry, dshDir, profileDir])
+  check(staleReport.mounted === true, 'pipeline: a mounted seam is reported as mounted')
+  check(staleReport.dsh === '0.3.0-rc.1', 'pipeline: the running DSH version comes from the install manifest', staleReport.dsh)
+  check(staleReport.packages.find((entryPkg) => entryPkg.name === '@deepseek-ai/dsh-lsp')?.version === '0.2.2-rc.5',
+    'pipeline: an installed package reports its version')
+  check(staleReport.packages.find((entryPkg) => entryPkg.name === '@deepseek-ai/dsh-lsp-stdio')?.version === '',
+    'pipeline: a missing package reports an empty version')
+  check(staleReport.stale === true, 'pipeline: a version that differs from DSH is stale')
+
+  putPackage('@deepseek-ai/dsh-lsp', '0.3.0-rc.1')
+  putPackage('@deepseek-ai/dsh-lsp-stdio', '0.3.0-rc.1')
+  putPackage('@deepseek-ai/dsh-tool-lsp', '0.3.0-rc.1')
+  const freshReport = lspPipelineReport({ get: () => ({}) }, [entry, dshDir, profileDir])
+  check(freshReport.stale === false, 'pipeline: matching versions are not stale')
+
+  const blind = lspPipelineReport({ get: () => undefined }, ['node'])
+  check(blind.dsh === '' && blind.stale === false && blind.mounted === false,
+    'pipeline: without a layout nothing is claimed stale', JSON.stringify(blind))
+  check(doctorReport({ get: () => undefined }).lspPipeline?.mounted === false,
+    'doctor: the pipeline verdict travels with the doctor report')
+
+  rmSync(stage, { recursive: true, force: true })
 }
 
 // ---- Java declaration kinds ------------------------------------------------

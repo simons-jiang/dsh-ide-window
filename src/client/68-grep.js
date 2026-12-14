@@ -247,6 +247,31 @@ async function ideDoctorQuery() {
     lsp: parsed.value?.lsp === true,
     mavenRepo: typeof parsed.value?.mavenRepo === 'string' ? parsed.value.mavenRepo : '',
     mavenRepoExists: parsed.value?.mavenRepoExists === true,
+    lspPipeline: ideLspPipelineOf(parsed.value?.lspPipeline),
+  }
+}
+
+/**
+ * 宿主回报的「LSP 管道包」探测结果。
+ *
+ * 弹窗靠它区分「没装」「装了但版本和 DSH 对不上」，而不是一律说「未就绪」。
+ * 形状不认识时回 `undefined`，界面退回老文案。
+ *
+ * @returns `{ mounted, dsh, profile, stale, packages }` 或 undefined
+ */
+function ideLspPipelineOf(value) {
+  if (typeof value !== 'object' || value === null) return undefined
+  const packages = Array.isArray(value.packages)
+    ? value.packages
+      .filter((entry) => typeof entry?.name === 'string' && entry.name !== '')
+      .map((entry) => ({ name: entry.name, version: typeof entry.version === 'string' ? entry.version : '' }))
+    : []
+  return {
+    mounted: value.mounted === true,
+    dsh: typeof value.dsh === 'string' ? value.dsh : '',
+    profile: typeof value.profile === 'string' ? value.profile : '',
+    stale: value.stale === true,
+    packages,
   }
 }
 

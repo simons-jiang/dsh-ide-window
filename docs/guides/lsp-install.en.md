@@ -1,24 +1,73 @@
 # For an AI assistant: install the "{{LANGUAGE}}" language service in DSH
 
 Hand this guide to any AI assistant (pasting it into a DSH conversation works too). It will do
-"install the server → wire it into DSH → restart → verify" on this machine.
+"align the pipeline packages → install the server → wire it into DSH → restart → verify" on this machine.
 
 ## 0. Probe first (do not skip)
 
 1. Find the DSH profile directory: `$DSH_HOME/profiles/` (`~/.dsh/profiles` by default). The profile that has
-   `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio` installed is the target (look at each profile's `package.json`).
-2. Note the two paths step 2 needs:
+   **`dsh-ide-window`** is the target (look at each profile's `package.json`).
+2. **Note the running DSH version** — step 1 needs it, and it must match exactly:
+   - inside DSH, call `cordis_inspect` with `{ platform: "host", provider: "Runtime", method: "getVersion" }`;
+   - otherwise read the installation: `CFBundleShortVersionString` in
+     `/Applications/DeepSeek Harness.app/Contents/Info.plist` on macOS, or the exe's `ProductVersion` on Windows.
+3. Note the two paths step 2 needs:
    - **node**: the absolute path of the Node DSH is using (`node -v` must be >= 22.22.2; the bundled runtime
      lives at `~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`);
    - **global npm package directory**: the output of `npm root -g` (commonly
      `/opt/homebrew/lib/node_modules` or `/usr/local/lib/node_modules` on macOS, `%APPDATA%\npm\node_modules`
      on Windows). Note it is **not** `npm prefix -g` — that is its parent directory.
-3. Check whether the server is already installed: `{{PROBE}}`.
-4. Back up the configuration: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.
-5. Do not modify the DSH application itself (`/Applications/DeepSeek Harness.app` is read-only); writes go only
+4. Check whether the server is already installed: `{{PROBE}}`.
+5. Back up the configuration: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.
+6. Do not modify the DSH application itself (`/Applications/DeepSeek Harness.app` is read-only); writes go only
    into the profile directory and the user directory.
 
-## 1. Install the server
+## 1. Align the DSH-side LSP pipeline packages
+
+Code navigation is a stack of three packages, and **they must match the running DSH exactly**: their peer
+dependencies are pinned to a specific `@deepseek-ai/dsh-llm` and `cordis`, so a version mismatch fails to load
+silently and all you see is "code navigation is not ready".
+
+| Package | Role |
+|---|---|
+| `@deepseek-ai/dsh-lsp` | provides `ctx.lsp` (the seam) |
+| `@deepseek-ai/dsh-lsp-stdio` | starts language servers over stdio |
+| `@deepseek-ai/dsh-tool-lsp` | the model-facing `lsp` tool (agent calls only, not the panel) |
+
+They never ship inside DSH itself: on 0.2.x this plugin's earlier install scripts added them, and from 0.3.0 you
+install them yourself. **Either way a DSH upgrade does not upgrade them** — "I already installed the LSP" yet it
+still says not ready is almost always this.
+
+See what is installed now:
+
+```bash
+node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp/package.json').version"
+node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp-stdio/package.json').version"
+```
+
+- both equal the DSH version from step 0 → skip this section;
+- missing, or a different version → install them at the DSH version inside the profile:
+
+```bash
+cd <profile>
+pnpm add @deepseek-ai/dsh-lsp@<DSH version> @deepseek-ai/dsh-lsp-stdio@<DSH version>
+# add @deepseek-ai/dsh-tool-lsp@<DSH version> when the model should also get the lsp tool
+```
+
+Then make sure `cordis.patch.yml` has the `lsp` and `lsp-stdio` rows (**add them when absent; when present, do not
+insert a duplicate — just add config to the existing row**):
+
+```yaml
+- insert:
+    - id: lsp
+      name: "@deepseek-ai/dsh-lsp"
+    - id: lsp-stdio
+      name: "@deepseek-ai/dsh-lsp-stdio"
+      config:
+        servers: {}
+```
+
+## 2. Install the server
 
 ```bash
 {{INSTALL}}
@@ -31,10 +80,10 @@ user-level method).
   with the server. The typical case is `typescript`: 7.x is the native (Go) build and does not contain
   `lib/tsserver.js`, which is the only entry `typescript-language-server` accepts — installing 7.x fails at
   startup (`Could not find a valid TypeScript installation`). That is why this guide pins `@6`.
-- After installing, `ls` the entry file named in step 2's `args` and confirm it exists: **global binaries live in
+- After installing, `ls` the entry file named in step 3's `args` and confirm it exists: **global binaries live in
   `<npm prefix -g>/bin`, package directories in `npm root -g`** — they are not the same thing, do not mix them.
 
-## 2. Wire it into dsh-lsp-stdio
+## 3. Wire it into dsh-lsp-stdio
 
 Edit `<profile>/cordis.patch.yml` and add the entry below under `config.servers` of
 `@deepseek-ai/dsh-lsp-stdio` (**add it beside existing servers, do not overwrite them**):
@@ -56,9 +105,9 @@ Rules:
 - do not add `.java` to `extensionToLanguage` — Java is owned by `dsh-lsp-java`;
 - make sure the YAML still parses (spaces for indentation, no tabs).
 
-## 3. Self-test before restarting (do not skip)
+## 4. Self-test before restarting (do not skip)
 
-The Host reads the configuration at startup only, so **first** start the server once in place with the step-2
+The Host reads the configuration at startup only, so **first** start the server once in place with the step-3
 `command` + `args` and send it a JSON-RPC `initialize`; only a response containing `"capabilities"` on stdout
 means the wiring is right:
 
@@ -78,18 +127,20 @@ through logs:
 - `Cannot find module …` / `unknown option …` → a path or flag in `args` does not match the installed version
   (most often `npm prefix -g` is one `lib/node_modules` level short).
 
-## 4. Restart DSH
+## 5. Restart DSH
 
-Fully quit (`⌘Q` / tray Quit) and reopen — the Host configuration is read once at startup.
+Fully quit (`⌘Q` / tray Quit) and reopen — the Host configuration is read once at startup, and step 1's pipeline
+packages only take effect after a restart.
 
-## 5. Verify
+## 6. Verify
 
 1. Open a {{EXT_HINT}} file and double-click a method or type name: it should jump, and the banner shows
    `→ file:line`;
 2. Settings → "Code workspace" → "Language servers": this row should become "connected" (the status is learned
    from a successful query, so jump once and come back);
 3. If it fails: look at `~/.dsh/logs/dsh-ide-window.log` and the DSH startup log. The usual causes are a wrong
-   `command` path, a deleted `initializationOptions`, or a YAML conflict.
+   `command` path, a deleted `initializationOptions`, or a YAML conflict; if the dialog reports pipeline versions
+   that differ from DSH, go back to step 1.
 
 ## Notes
 
@@ -97,7 +148,7 @@ Fully quit (`⌘Q` / tray Quit) and reopen — the Host configuration is read on
 
 ## Uninstall (when needed)
 
-Remove the entry added in step 2, restart DSH, then run:
+Remove the entry added in step 3, restart DSH, then run:
 
 ```bash
 {{REMOVE}}

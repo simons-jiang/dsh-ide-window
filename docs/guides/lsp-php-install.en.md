@@ -9,7 +9,7 @@ definition, references, implementation and hover. It is pure Node: **no PHP runt
 ## 0. Probe first (do not skip)
 
 1. Find the DSH profile directory: `$DSH_HOME/profiles/` (default `~/.dsh/profiles`). The target is the
-   profile that contains `dsh-ide-window` and `@deepseek-ai/dsh-lsp-stdio`.
+   profile that contains **`dsh-ide-window`** (look at each profile's `package.json`).
 2. Record two paths:
    - **node**: the absolute path of the Node DSH is using
      (`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`);
@@ -19,6 +19,11 @@ definition, references, implementation and hover. It is pure Node: **no PHP runt
 3. Check whether it is already installed: `npm ls -g dsh-lsp-php --depth=0`.
 4. Back up the config: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.
 5. Never modify the DSH application bundle (`/Applications/DeepSeek Harness.app` is read-only).
+
+> **Align the pipeline packages first**: `@deepseek-ai/dsh-lsp` and `@deepseek-ai/dsh-lsp-stdio` must match the
+> running DSH version (`node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp/package.json').version"`).
+> A DSH upgrade does not upgrade them; when they are missing or differ, align them with step 1 of the language
+> service install guide before going on.
 
 ## 1. Install the server
 
