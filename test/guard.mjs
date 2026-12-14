@@ -87,6 +87,14 @@ const anonymous = fakeCtx({})
 const deniedAnonymous = accessRefusal(anonymous, fakeRequest)
 check(deniedAnonymous?.status === 403 && deniedAnonymous?.code === 'unauthenticated', '没有连接服务时拒绝，而不是放行', String(deniedAnonymous?.code))
 
+// DSH 0.3.0 删掉了 connection.requestRejection：认证改由 webServer.authorize()
+// 在进入 handler 之前完成，能确认这一点时不应再自己拦一遍。
+const serverAdmits = fakeCtx({ webServer: { authorize: () => ({ kind: 'allow' }) } })
+check(accessRefusal(serverAdmits, fakeRequest) === undefined, '服务器自己做准入时放行（0.3.0 起）', 'allowed')
+const serverWithoutAdmission = fakeCtx({ webServer: { register: () => () => {} } })
+check(accessRefusal(serverWithoutAdmission, fakeRequest)?.code === 'unauthenticated',
+  '服务器没有准入能力时仍然 fail-closed', String(accessRefusal(serverWithoutAdmission, fakeRequest)?.code))
+
 const rejecting = fakeCtx({ connection: { requestRejection: () => 401 } })
 const deniedRejected = accessRefusal(rejecting, fakeRequest)
 check(deniedRejected?.status === 401 && deniedRejected?.code === 'unauthenticated', '连接服务拒绝时按 401 拒绝', String(deniedRejected?.status))

@@ -1,6 +1,6 @@
 {
   "name": "dsh-ide-window",
-  "version": "0.5.23",
+  "version": "0.5.24",
   "description": "Code workspace for DeepSeek Harness: a centre panel with a workspace file tree, editor tabs and live-updating source; the left navigation column hides while it is open.",
   "type": "module",
   "icon": "icon.svg",
@@ -62,7 +62,7 @@
     "code"
   ],
   "engines": {
-    "dsh": "^0.2.2-rc.3"
+    "dsh": ">=0.2.2-rc.3"
   },
   "author": "simons-jiang",
   "repository": {

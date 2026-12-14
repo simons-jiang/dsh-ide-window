@@ -3365,9 +3365,17 @@ export function sessionScopeOf(ctx, sessionId) {
 /**
  * Whether a request may be served at all.
  *
- * Fail-closed: a profile without the connection service cannot verify the
- * browser Session, so its requests are refused instead of being treated as
- * local trust. A live Peer answers 401/403 through `requestRejection`.
+ * Two host generations answer this differently:
+ *
+ * - Up to DSH 0.2.x the connection service verified the browser Session here,
+ *   and a live Peer answered 401/403 through `requestRejection`;
+ * - From DSH 0.3.0 that service is gone: `webServer.authorize()` runs the
+ *   route's `auth` policy (`"required"` when omitted) **before** the handler,
+ *   so a request that reaches this code already carries an admitted Peer.
+ *
+ * Keep the old check when it exists, and otherwise allow only when the server
+ * demonstrably does its own admission. A profile with neither capability stays
+ * fail-closed rather than being treated as local trust.
  */
 export function accessRefusal(ctx, request) {
   let connection
@@ -3378,6 +3386,14 @@ export function accessRefusal(ctx, request) {
     connection = undefined
   }
   if (connection === undefined || typeof connection.requestRejection !== 'function') {
+    let webServer
+    try {
+      webServer = ctx.get('webServer')
+    } catch (error) {
+      void error
+      webServer = undefined
+    }
+    if (typeof webServer?.authorize === 'function') return undefined
     return new RouteError(403, 'unauthenticated', 'the host connection cannot verify this request')
   }
   const rejection = connection.requestRejection(request)
