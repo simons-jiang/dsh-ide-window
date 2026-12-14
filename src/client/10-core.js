@@ -1240,10 +1240,24 @@ function ideCreateStore(refs) {
     git: ideEmptyGit(),
     /** 打开中的 Git 对话框：`{ kind, ... }` 或 null。 */
     gitDialog: null,
-    /** 代码工作区底部的 Git 窗口；默认进入工作区就打开。 */
+    /**
+     * 代码工作区底部的 Git 窗口当前是否展开（运行时状态，不持久化）。
+     *
+     * 进工作区时的初值由下面那个偏好决定，见 `gitWindowDefault`。
+     */
     gitWindowOpen: true,
+    /**
+     * 打开代码工作区时**默认**展开 Git 窗口吗（设置里的一项，默认开）。
+     *
+     * 和 `gitWindowOpen` 分开：这个记的是「默认」，`⌥1` 之类的临时开合只改
+     * 运行时状态，不会把设置悄悄变成另一个值。
+     */
+    gitWindowDefault: prefs.gitWindowDefault !== false,
     /** Git 窗口高度（像素），拖上边缘调整。 */
     gitWindowHeight: 280,
+    /** Git 窗口左右两栏的宽度（像素），拖两者之间的分隔条调整。 */
+    gitWindowLeftWidth: Number.isFinite(prefs.gitWindowLeftWidth) ? prefs.gitWindowLeftWidth : 210,
+    gitWindowRightWidth: Number.isFinite(prefs.gitWindowRightWidth) ? prefs.gitWindowRightWidth : 318,
     /**
      * Git 窗口是否脱离代码工作区，成为一个独立浮窗。
      *
@@ -1864,7 +1878,7 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 }) })
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 }) })
     restart({ restore: true })
   }
 
@@ -1872,7 +1886,7 @@ function ideCreateStore(refs) {
   function setRoot(rootPath) {
     const nextRoot = typeof rootPath === 'string' ? idePlatform.toPosix(rootPath).replace(/\/+$/, '') : ''
     if (nextRoot === '' || state.rootPath === nextRoot) return
-    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: true, gitWindowBranch: '', gitWindowRev: 0 })
+    patch({ rootPath: nextRoot, ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 })
     restart({ restore: true })
   }
 
@@ -2829,11 +2843,47 @@ function ideCreateStore(refs) {
       patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
     },
     setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
-    setGitWindowOpen: (gitWindowOpen) => patch({ gitWindowOpen: gitWindowOpen === true }),
-    toggleGitWindow: () => patch({ gitWindowOpen: state.gitWindowOpen !== true }),
+    setGitWindowOpen: (gitWindowOpen) => {
+      const next = gitWindowOpen === true
+      if (next === state.gitWindowOpen) return
+      patch({ gitWindowOpen: next })
+    },
+    toggleGitWindow: () => {
+      const next = state.gitWindowOpen !== true
+      patch({ gitWindowOpen: next })
+    },
+    /**
+     * 设置里的「显示 Git 窗口」：记的是**默认值**，选中后立即生效。
+     *
+     * 改这个不只是写偏好——当前窗口跟着开/关，用户点完马上看到结果。
+     */
+    setGitWindowDefault: (value) => {
+      const next = value === true
+      ideWritePrefs({ gitWindowDefault: next })
+      patch({ gitWindowDefault: next, gitWindowOpen: next })
+    },
     setGitWindowHeight: (height) => patch({
       gitWindowHeight: ideClamp(Number(height) || 280, 140, Math.max(180, Math.floor((Number(globalThis.innerHeight) || 900) * 0.55))),
     }),
+    /**
+     * 左右两栏的宽度（像素）：拖动分隔条调整，记住上次拖到的位置。
+     *
+     * 上限只做一个宽松的绝对范围（120–900），真正的边界由拖拽时的容器宽度
+     * 决定——中间那栏必须留够放提交图的地方；CSS 那侧还有一层 `min(…, %)`
+     * 兜底，窗口变窄时两栏会自己收缩，不会把中栏挤没。
+     */
+    setGitWindowLeftWidth: (width) => {
+      const next = ideClamp(Number(width) || 210, 120, 900)
+      if (next === state.gitWindowLeftWidth) return
+      ideWritePrefs({ gitWindowLeftWidth: next })
+      patch({ gitWindowLeftWidth: next })
+    },
+    setGitWindowRightWidth: (width) => {
+      const next = ideClamp(Number(width) || 318, 160, 900)
+      if (next === state.gitWindowRightWidth) return
+      ideWritePrefs({ gitWindowRightWidth: next })
+      patch({ gitWindowRightWidth: next })
+    },
     /**
      * 把 Git 窗口固定在窗口底部（持久化）：切到对话或别的面板时它仍然在，
      * 形状始终是贴着底边的一条，不是浮窗。

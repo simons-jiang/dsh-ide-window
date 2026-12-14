@@ -4115,6 +4115,12 @@ ${IDE_FONT_CSS}
   border-color: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 34%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-state-business-primary, #61aefe) 12%, transparent);
 }
+/* 提交行上的「有 N 个文件待提交」胶囊：和 ↑N / ↓N 同一套形状，颜色用提醒色。 */
+.iw-git-sync-badge.changes {
+  color: var(--dsw-alias-state-warning-primary, #d8a634);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d8a634) 34%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d8a634) 12%, transparent);
+}
 .iw-git-row-detail {
   flex: 0 0 auto;
   max-width: 45%;
@@ -4980,6 +4986,36 @@ ${IDE_FONT_CSS}
   cursor: pointer;
 }
 .iw-gw-icon:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); color: var(--dsw-alias-label-primary, #e6e8ec); }
+/* 操作结果条：就在标题右边那块空白里，占用 spacer 的位置（不额外占一行）。
+   最多两行——成功的句子通常一行放得下，失败的 git 原文截断后 hover 看全文。 */
+.iw-gw-flash {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
+  border-radius: var(--dsw-radius-2, 6px);
+  background: var(--dsw-alias-bg-layer-2, #2a2e35);
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: calc(var(--iw-gw-font-size) - 1px);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.iw-gw-flash.success {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary, #2fa79a) 55%, transparent);
+  color: var(--dsw-alias-state-success-primary, #2fa79a);
+}
+.iw-gw-flash.error {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 55%, transparent);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+.iw-gw-flash.warning {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warning-primary, #d8a634) 55%, transparent);
+  color: var(--dsw-alias-state-warning-primary, #d8a634);
+}
 /* 已脱离：图标亮起来，告诉用户再点一次是收回来。 */
 .iw-gw-icon.on {
   background: var(--dsw-alias-bg-layer-2, #2a2e35);
@@ -4987,7 +5023,7 @@ ${IDE_FONT_CSS}
 }
 .iw-gw-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .iw-gw-branches {
-  flex: 0 0 210px;
+  flex: 0 0 min(var(--iw-gw-left, 210px), 42%);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -5035,6 +5071,15 @@ ${IDE_FONT_CSS}
 .iw-gw-sync { font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: calc(var(--iw-gw-font-size) - 2px); flex: 0 0 auto; }
 .iw-gw-sync.up { color: var(--dsw-alias-brand-primary, #5b9dff); }
 .iw-gw-sync.down { color: var(--dsw-alias-state-business-primary, #61aefe); }
+.iw-gw-split {
+  flex: 0 0 6px;
+  margin: 0 -3px;
+  position: relative;
+  z-index: 3;
+  cursor: col-resize;
+  background: transparent;
+}
+.iw-gw-split:hover { background: var(--dsw-alias-brand-primary, #5b9dff); opacity: .55; }
 .iw-gw-log { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .iw-gw-log-head, .iw-gw-row {
   display: grid;
@@ -5102,7 +5147,7 @@ ${IDE_FONT_CSS}
 }
 .iw-gw-more:hover { color: var(--dsw-alias-label-primary, #e6e8ec); border-color: var(--dsw-alias-border-l2, #3a3f48); }
 .iw-gw-detail {
-  flex: 0 0 318px;
+  flex: 0 0 min(var(--iw-gw-right, 318px), 48%);
   min-width: 0;
   min-height: 0;
   overflow: auto;

@@ -787,6 +787,18 @@ function IdeWorkspaceSettingsSection(props) {
   // 一条常驻底栏，切到对话 / 数据窗口 / 别的面板都还在。这是一个长期模式，所以
   // 放在设置里，而不是做成窗口头部一个顺手就能点到的按钮。
   const gitBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    // 是否显示 Git 窗口：关掉之后打开代码工作区不再自动展开它（随时可用快捷键叫出来）。
+    h('div', { key: 'open', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsGitWindowOpen')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.gitWindowDefault !== false ? ' on' : ''}`,
+        title: tr('settingsGitWindowOpenHint'),
+        onClick: () => store.setGitWindowDefault(state.gitWindowDefault === false),
+      }, state.gitWindowDefault !== false ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    h('div', { key: 'openhint', className: 'iw-gesture-hint' }, tr('settingsGitWindowOpenHint')),
     h('div', { key: 'detach', className: 'iw-settings-item' }, [
       h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsGitDetach')),
       h('button', {

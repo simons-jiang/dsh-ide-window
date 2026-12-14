@@ -226,10 +226,38 @@ function IdeGitWindow({ store, state, tr, detached }) {
     ? (git.files ?? []).map((file) => ({ path: file.path, status: file.status?.[0] ?? 'M' }))
     : (detail?.files ?? [])
   const dialog = (kind) => { if (git.repo === true) store.setGitDialog({ kind }) }
+  const targetBranch = contextMenu?.branch ?? ''
+
+  /**
+   * 签出分支：本地分支直接切；远程分支由宿主自动建一个跟踪它的本地分支。
+   * 结果照例走通知（窗口头部那条），失败时把 git 原文一并带出来。
+   */
+  const checkoutBranch = async (name) => {
+    if (name === '' || name === currentBranch) return
+    const result = await ideGitRequest(root, 'switch', { name })
+    if (result.ok !== true) {
+      store.setNotice(ideGitErrorText(result, tr))
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitWindowBranch(result.value.branch)
+    store.afterGitWrite()
+    store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
+  }
 
   // The header no longer carries Git write actions; they live in the window's
   // context menu so the title, filter and close button keep the full width.
   const menuItems = [
+    // 只在右键落在具体分支行上时出现；当前分支没什么可签出的。
+    ...(targetBranch !== '' && targetBranch !== currentBranch
+      ? [{
+        key: 'checkout',
+        icon: IdeBranchIcon,
+        label: tr('gitWindowCheckoutBranch', { branch: targetBranch }),
+        disabled: git.repo !== true,
+        run: () => void checkoutBranch(targetBranch),
+      }]
+      : []),
     {
       key: 'update',
       icon: IdePullIcon,
@@ -283,7 +311,10 @@ function IdeGitWindow({ store, state, tr, detached }) {
     if (event.target?.closest?.('input, textarea') !== null) return
     event.preventDefault()
     event.stopPropagation()
-    setContextMenu({ x: event.clientX, y: event.clientY })
+    // 右键落在某个分支行上时记住它，菜单里才有「签出」这一项；
+    // 落在空白处就是通用的那几项。
+    const row = event.target?.closest?.('[data-branch]')
+    setContextMenu({ x: event.clientX, y: event.clientY, branch: row?.getAttribute('data-branch') ?? '' })
   }
 
   const loadMore = async () => {
@@ -313,10 +344,58 @@ function IdeGitWindow({ store, state, tr, detached }) {
     document.addEventListener('mouseup', up)
   }
 
+  /**
+   * 拖动三栏之间的分隔条：分支树宽度、提交详情宽度。
+   *
+   * 中线不是等分的——中间那栏要放提交图与说明，所以两侧各拖到「中栏还剩
+   * 320px」为止；再往外的上限交给 CSS 的 min(…, %) 兜底，窗口缩小时两栏
+   * 自己收窄，不会把提交信息挤成一列字。
+   */
+  const beginSplit = (side) => (event) => {
+    event.preventDefault()
+    const startX = event.clientX
+    const startLeft = Number(state.gitWindowLeftWidth) || 210
+    const startRight = Number(state.gitWindowRightWidth) || 318
+    const total = event.currentTarget.parentElement?.getBoundingClientRect().width ?? 0
+    // 中间那栏至少留 320px；多算 4px 抵消两栏各自的 1px 分隔线与像素取整。
+    const reserved = 324
+    const move = (moveEvent) => {
+      const dx = moveEvent.clientX - startX
+      if (side === 'left') {
+        const max = Math.max(160, total - startRight - reserved)
+        store.setGitWindowLeftWidth(startLeft + dx > max ? max : startLeft + dx)
+      } else {
+        const max = Math.max(200, total - startLeft - reserved)
+        const next = startRight - dx
+        store.setGitWindowRightWidth(next > max ? max : next)
+      }
+    }
+    const up = () => {
+      document.removeEventListener('mousemove', move)
+      document.removeEventListener('mouseup', up)
+      document.body.style.cursor = ''
+    }
+    document.body.style.cursor = 'col-resize'
+    document.addEventListener('mousemove', move)
+    document.addEventListener('mouseup', up)
+  }
+
+  /** 三栏之间的分隔条；左右各一条，样式相同。 */
+  const splitter = (side) => h('div', {
+    key: `split-${side}`,
+    className: 'iw-gw-split',
+    role: 'separator',
+    'aria-orientation': 'vertical',
+    title: tr(side === 'left' ? 'gitWindowSplitLeft' : 'gitWindowSplitRight'),
+    onMouseDown: beginSplit(side),
+  })
+
   const branchRow = (row) => h('div', {
     key: `${row.kind}:${row.name}`,
     className: `iw-gw-branch${row.name === branch ? ' active' : ''}${row.current === true ? ' current' : ''}`,
     title: row.name,
+    // 右键菜单靠它认出「要签出哪个分支」。
+    'data-branch': row.name,
     onClick: () => store.setGitWindowBranch(row.name === branch ? '' : row.name),
   }, [
     h('span', { key: 'tick', className: 'iw-gw-tick' }, row.current === true ? h(IdeCheckIcon, { size: 10 }) : null),
@@ -341,7 +420,11 @@ function IdeGitWindow({ store, state, tr, detached }) {
   ])
 
   // 浮窗可能被拖到面板外，那时菜单得按视口定位，否则会被 `.iw-root` 的矩形夹回去。
-  const menuPlacement = useMenuPlacement(contextMenu?.x ?? 0, contextMenu?.y ?? 0, 190, floating)
+  // 菜单宽度按最长那一项估：加了「签出 <分支名>」之后 190px 常常不够，
+  // 估算偏小会让靠近右边缘的菜单被误判成放得下、结果被裁掉。
+  const menuWidth = Math.min(340, Math.max(190,
+    menuItems.reduce((max, item) => Math.max(max, String(item.label).length), 0) * 9 + 52))
+  const menuPlacement = useMenuPlacement(contextMenu?.x ?? 0, contextMenu?.y ?? 0, menuWidth, floating)
   const menu = contextMenu === null ? null : h('div', {
     key: 'menu',
     ref: menuPlacement.ref,
@@ -374,7 +457,6 @@ function IdeGitWindow({ store, state, tr, detached }) {
     className: floating ? 'iw-gw iw-gw-detached' : 'iw-gw',
     style: floating ? undefined : { height: `${state.gitWindowHeight}px` },
     'aria-label': tr('gitWindowTitle'),
-    onContextMenu: openContextMenu,
   }, [
     // 停靠和底栏都保留这条抓手：两种形态改的是同一个高度。
     h('div', { key: 'resize', className: 'iw-gw-resizer', onMouseDown: beginResize, title: tr('gitWindowResize') }),
@@ -393,7 +475,17 @@ function IdeGitWindow({ store, state, tr, detached }) {
           }, `${branch} ×`)
           : null,
       ]),
-      h('div', { key: 'spacer', className: 'iw-gw-spacer' }),
+      // 操作结果就地显示在标题右边那块空白里：更新 / 提交 / 推送 / 合并成没成功、
+      // 失败原因是什么。面板的状态栏 toast 在脱离态下根本不在页面上，用户点完
+      // 按钮会以为没反应。没有消息时换回 spacer，把工具栏推到右边。
+      state.liveNotice === ''
+        ? h('div', { key: 'spacer', className: 'iw-gw-spacer' })
+        : h('div', {
+          key: 'flash',
+          className: `iw-gw-flash ${state.noticeTone}`,
+          role: 'status',
+          title: state.liveNotice,
+        }, state.liveNotice),
       h('input', {
         key: 'filter',
         className: 'iw-gw-filter',
@@ -422,8 +514,21 @@ function IdeGitWindow({ store, state, tr, detached }) {
         onClick: () => store.setGitWindowOpen(false),
       }, h(IdeCloseIcon, { size: 11 })),
     ]),
-    h('div', { key: 'body', className: 'iw-gw-body' }, [
-      h('div', { key: 'branches', className: 'iw-gw-branches' }, [
+    h('div', {
+      key: 'body',
+      className: 'iw-gw-body',
+      style: {
+        '--iw-gw-left': `${Number(state.gitWindowLeftWidth) || 210}px`,
+        '--iw-gw-right': `${Number(state.gitWindowRightWidth) || 318}px`,
+      },
+    }, [
+      h('div', {
+        key: 'branches',
+        className: 'iw-gw-branches',
+        // 右键菜单只挂在分支树上：提交列表里右键是选文字 / 复制提交信息的场景，
+        // 弹一屏 Git 操作会挡住内容（用户要求）。
+        onContextMenu: openContextMenu,
+      }, [
         h('div', { key: 'head', className: 'iw-gw-branches-head' }, tr('gitWindowBranches')),
         h('div', { key: 'scroll', className: 'iw-gw-branch-scroll' }, [
           h('div', {
@@ -445,6 +550,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
           collapsed.remote ? null : remoteBranches.map(branchRow),
         ]),
       ]),
+      splitter('left'),
       h('div', { key: 'log', className: 'iw-gw-log' }, [
         h('div', {
           key: 'head',
@@ -498,6 +604,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
           }, tr('gitWindowLoadMore')) : null,
         ]),
       ]),
+      splitter('right'),
       h('div', { key: 'detail', className: 'iw-gw-detail' }, [
         h('div', { key: 'head', className: 'iw-gw-detail-head' }, worktree
           ? tr('gitWindowLocalChanges')
@@ -583,14 +690,16 @@ function IdeGitWindowOverlay({ store, t, translate }) {
     }
   }, [visible, height])
 
-  // 关掉窗口（⌥1）时一起收起；固定状态本身留着，下次打开还在这条底栏上。
-  if (!visible) return null
-
-  // 差异 / 历史 / 选择器弹层只由面板（40-panel）渲染。脱离后在对话页点底栏里
-  // 的文件，面板不在，就没人画那个弹层了——用户看到的是「点了没反应」。这里补
-  // 一份：面板不在时由底栏负责，面板在时让位（免得两份同样的弹层叠在一起）。
+  // 差异 / 历史 / 选择器弹层与 Git 的各个对话框**统一由这一层渲染**，面板那边
+  // 不再画它们。原因不是「面板不在就没人画」，而是层级：shell.overlay 整层压在
+  // 代码工作区面板之上，面板内的 fixed 弹层 z-index 再大也出不来——于是差异窗口
+  // 的下半截被这条底栏盖住（用户实测）。放到 shell 层才和底栏同一个坐标系。
   const popupPending = state.treePopup !== null && state.treePopup !== undefined
-  const panelMounted = typeof document === 'undefined' || document.querySelector('.iw-root') !== null
+  const dialogPending = state.gitDialog !== null && state.gitDialog !== undefined
+
+  // 关掉窗口（⌥1）时一起收起；固定状态本身留着，下次打开还在这条底栏上。
+  // 但弹层 / 对话框还开着时必须继续渲染，否则会跟着底栏一起消失。
+  if (!visible && !popupPending && !dialogPending) return null
 
   return h('div', {
     key: 'gitshell',
@@ -598,13 +707,14 @@ function IdeGitWindowOverlay({ store, t, translate }) {
     // 底栏和它补的那份弹层共用这一套变量：外层带属性、两者都继承。
     'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined,
   }, [
-    h('div', {
+    visible ? h('div', {
       key: 'gitbar',
       className: 'iw-gw-bar',
       role: 'region',
       'aria-label': tr('gitWindowTitle'),
       style: { height: `${height}px` },
-    }, h(IdeGitWindow, { key: 'window', store, state, tr, detached: true })),
-    popupPending && !panelMounted ? h(IdeTreePopup, { key: 'popup', store, state, tr }) : null,
+    }, h(IdeGitWindow, { key: 'window', store, state, tr, detached: true })) : null,
+    popupPending ? h(IdeTreePopup, { key: 'popup', store, state, tr }) : null,
+    dialogPending ? h(IdeGitDialog, { key: 'gitdialog', store, state, tr }) : null,
   ])
 }

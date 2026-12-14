@@ -294,7 +294,10 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
       id: 'commit',
       labelKey: 'gitCommit',
       icon: IdeCommitIcon,
-      detail: git.dirty > 0 ? tr('gitChanges', { count: git.dirty }) : tr('gitNoChanges'),
+      // 有改动时只留一枚数量胶囊（和更新 / 推送那两行的 ↑N ↓N 一致，一眼就能
+      // 看出「这里有事要做」）；没改动才用文字说明。
+      detail: git.dirty > 0 ? '' : tr('gitNoChanges'),
+      badge: git.dirty > 0 ? { kind: 'changes', count: git.dirty } : null,
       disabled: git.dirty === 0,
     },
     {
@@ -409,7 +412,11 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     store.setGitInfo(result.value.info)
     store.afterGitWrite()
     store.setNotice(result.value.updated === true
-      ? tr('gitBranchUpdated', { branch: result.value.branch, to: result.value.to })
+      ? tr('gitBranchUpdated', {
+        branch: result.value.branch,
+        to: result.value.to,
+        count: Number(result.value.behind) || 0,
+      })
       : tr('gitBranchUpToDate', { branch: result.value.branch }))
   }
 
@@ -546,6 +553,12 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
         title: tr(action.sync.kind === 'up' ? 'gitAhead' : 'gitBehind', { count: action.sync.count }),
         'aria-label': tr(action.sync.kind === 'up' ? 'gitAhead' : 'gitBehind', { count: action.sync.count }),
       }, `${action.sync.kind === 'up' ? '\u2191' : '\u2193'}${action.sync.count}`),
+      action.badge === undefined || action.badge === null ? null : h('span', {
+        key: 'badge',
+        className: `iw-git-sync-badge ${action.badge.kind}`,
+        title: tr('gitChanges', { count: action.badge.count }),
+        'aria-label': tr('gitChanges', { count: action.badge.count }),
+      }, String(action.badge.count)),
     ]
     if (disabled) return h('div', { key: action.id, className }, children)
     return h('button', {
@@ -1026,18 +1039,26 @@ function IdeGitUpdateDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(behind > 0 ? tr('gitPullDone', { branch: result.value.branch }) : tr('gitUpToDate'))
+    store.setNotice(behind > 0
+      ? tr('gitPullDone', { branch: result.value.branch, count: behind })
+      : tr('gitUpToDate'))
   }
 
+  // 打开对话框时先 fetch，这一步**不改本地**，按钮不能写「执行中…」——用户会以为
+  // 它已经在更新了（实际在等网络，还以为卡住）。三个状态分开说清楚。
+  const upToDate = fetching === false && behind === 0
+  const pullLabel = fetching
+    ? tr('gitChecking')
+    : (busy ? tr('gitBusy') : (upToDate ? tr('gitUpToDate') : tr('gitUpdateButton')))
   const footer = [
     h('button', { key: 'cancel', type: 'button', className: 'iw-btn', disabled: busy, onClick: onClose }, tr('gitCancel')),
     h('button', {
       key: 'pull',
       type: 'button',
       className: 'iw-btn primary',
-      disabled: busy || fetching,
+      disabled: busy || fetching || upToDate,
       onClick: () => void submit(),
-    }, busy || fetching ? tr('gitBusy') : tr('gitUpdateButton')),
+    }, pullLabel),
   ]
 
   const choice = (id, labelKey) => h('label', { key: id, className: 'iw-git-choice' }, [

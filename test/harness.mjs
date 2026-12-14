@@ -4258,6 +4258,39 @@ console.log('\nshortcuts: 输入框里的组合键（含 Shift）照常生效')
   check(!api.ideShortcutAllowedInInput(null, 'find-in-file', true), 'a missing binding never fires')
 }
 
+console.log('\nGit window: 是否显示是设置里的一项，默认开')
+{
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  // 默认跟随偏好：`prefs.gitWindowOpen !== false`，缺失即开
+  check(bundleText.includes('gitWindowDefault: prefs.gitWindowDefault !== false'), '默认打开，除非偏好里明确关掉')
+  check(bundleText.includes('ideWritePrefs({ gitWindowDefault:'), '设置写进偏好')
+  check(bundleText.includes('setGitWindowDefault'), '设置页改的是默认值')
+  check(bundleText.includes('setGitWindowOpen(store.getState().gitWindowDefault)'), '进工作区按默认值展开')
+  // 换工作区不再强行打开：patch 里不该再出现 gitWindowOpen: true
+  const resets = bundleText.split('rootPath: nextRoot').slice(1)
+  check(resets.length >= 2, '换工作区的两处 patch 都在')
+  check(resets.every((tail) => tail.slice(0, 400).includes('gitWindowOpen: state.gitWindowDefault')),
+    '换工作区按默认值决定')
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  check(typeof zh.settingsGitWindowOpen === 'string', '设置页有「显示 Git 窗口」')
+  check(typeof zh.settingsGitWindowOpenHint === 'string', '有说明文案')
+}
+
+console.log('\nGit window: 左右两栏的宽度可以拖')
+{
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(bundleText.includes('setGitWindowLeftWidth'), '左栏宽度有 setter')
+  check(bundleText.includes('setGitWindowRightWidth'), '右栏宽度有 setter')
+  check(bundleText.includes("'--iw-gw-left'"), '宽度以 CSS 变量下发到三栏容器')
+  check(bundleText.includes("'--iw-gw-right'"), '右侧同理')
+  check(bundleText.includes('iw-gw-split'), '两栏与中栏之间有分隔条')
+  // 窗口变窄时两栏自己收窄，不会把中栏的提交信息挤没
+  check(bundleText.includes('min(var(--iw-gw-left, 210px), 42%)'), '左栏宽度带百分比上限')
+  check(bundleText.includes('min(var(--iw-gw-right, 318px), 48%)'), '右栏宽度带百分比上限')
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  check(typeof zh.gitWindowSplitLeft === 'string' && zh.gitWindowSplitLeft !== '', '分隔条有提示文案')
+}
+
 console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚本')
 {
   const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')

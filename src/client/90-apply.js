@@ -921,7 +921,9 @@ function apply(ctx) {
   function openPanel() {
     workspaceUsed = true
     store.setNotice('')
-    store.setGitWindowOpen(true)
+    // 进工作区时按「默认是否显示 Git 窗口」这个偏好展开；用户临时关掉窗口
+    // 不影响那个偏好，下次进来还是按设置。
+    store.setGitWindowOpen(store.getState().gitWindowDefault)
     selectPanel(IDE_PANEL_ID)
   }
   /**
@@ -1059,9 +1061,10 @@ function apply(ctx) {
     if (immersive) return () => {}
     immersive = true
     workspaceUsed = true
-    // Switching to the code workspace brings the assistant card and Git window with it.
+    // Switching to the code workspace brings the assistant card and the Git window
+    // with it — the latter only when the preference says so.
     store.setFloatOpen(true)
-    store.setGitWindowOpen(true)
+    store.setGitWindowOpen(store.getState().gitWindowDefault)
     hideSidebar()
     // 收起后的窄条交给 CSS 藏掉（规则见 00-css.js）：它只看「代码工作区打开 +
     // 导航栏已收起」两个条件，用户自己展开导航栏时规则自然失效。
