@@ -4980,6 +4980,11 @@ ${IDE_FONT_CSS}
   cursor: pointer;
 }
 .iw-gw-icon:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); color: var(--dsw-alias-label-primary, #e6e8ec); }
+/* 已脱离：图标亮起来，告诉用户再点一次是收回来。 */
+.iw-gw-icon.on {
+  background: var(--dsw-alias-bg-layer-2, #2a2e35);
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+}
 .iw-gw-body { flex: 1 1 auto; min-height: 0; display: flex; }
 .iw-gw-branches {
   flex: 0 0 210px;
@@ -5157,6 +5162,49 @@ ${IDE_FONT_CSS}
 .iw-gw-file-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .iw-gw-add { color: #5fb85f; font-size: calc(var(--iw-gw-font-size) - 2px); }
 .iw-gw-del { color: #e0725e; font-size: calc(var(--iw-gw-font-size) - 2px); }
+
+/* ── 脱离后的 Git 窗口：贴着窗口底边的常驻条 ───────────────────────
+   挂在 shell.overlay 上，左右拉满、底边对齐，形状和停靠时一样，只是不再
+   属于代码工作区：切到对话、数据窗口或别的面板，它都还在同一个位置。
+   z-index 55 位于面板之上、悬浮卡（60）与各种弹层（90）之下。 */
+/* 主题作用域：底栏与它补的弹层都从这里继承工作区的配色变量。
+   display: contents 让它不产生盒子，不参与 shell.overlay 的布局。
+
+   字号 / 行高直接用 idePublishFont 发布在 :root 上的那一份
+   （--iw-font-size / --iw-font-line-height，后者已经是算好的像素值），
+   这里只把名字映射成 .iw-gw 认识的两个变量——不在 JS 里重算，设置一改就跟着变。 */
+.iw-gw-shell {
+  display: contents;
+  --iw-code-font-size: var(--iw-font-size, 12.5px);
+  --iw-code-line-height: var(--iw-font-line-height, 20px);
+}
+.iw-gw-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--dsw-alias-bg-layer-1, #212429);
+  /* 只往上投一点影，说明它是压在页面之上的一层；左右和底部不描边。 */
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.16);
+}
+/* 铺满这条底栏：高度由外层给，停靠态自己的上边框与 55vh 上限在这里都不成立。 */
+.iw-gw-bar > .iw-gw {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  border-top: 0;
+  background: transparent;
+}
+/* 兜底：外壳结构认不出来时只让插件面板让位（正常情况下整个应用都会让位，
+   见 IdeGitWindowOverlay 里对 [data-shell-overlay] 父层的处理）。 */
+html[data-iw-gitbar="panel"] .iw-root { padding-bottom: var(--iw-gitbar-height, 280px); }
+/* 底栏里表头不是抓手（拖的是它上面那条 6px 的边），别给出可以拖的暗示。 */
+.iw-gw-detached .iw-gw-head { cursor: default; }
 `
 
 /** Render the stylesheet as a React element so unmounting removes it. */

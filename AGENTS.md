@@ -9,7 +9,7 @@
 
 给 **DeepSeek Harness（DSH）** 写的一个客户端插件：把中央区域做成**代码工作区**——
 左侧文件树 + 编辑标签页 + 实时源码，进入时自动收起 DSH 自己的左侧导航栏，
-对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区 / `⇧1` 开关底部 Git 窗口）。
+对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区 / `⌥1` 开关底部 Git 窗口）。
 
 - 仓库：`https://github.com/simons-jiang/dsh-ide-window`（分支 `main`）
 - 包名：`@local/dsh-ide-window`（以 `link:` 方式装进 DSH 的 profile）
@@ -65,7 +65,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `40-panel.js` | 面板骨架（工具栏、消息 toast、布局、字号 CSS 变量） |
 | `41-merge.js` | **三方合并模型**：base→本地/远程的行级 hunk、重叠 change 归冲突组、按「接受/忽略」决策拼结果；纯函数，`test/merge.mjs` 覆盖 |
 | `42-git.js` | **Git 分支按钮**：工具栏分支徽标 + IDEA 式弹层（搜索 / 更新 / 提交 / 推送 / 新建 / 合并 / 中止合并，本地 / 远程分支，分支行 `›` 签出/合并/推送），提交/推送/更新/新建/合并五个对话框，以及冲突文件列表与「本地 | 结果 | 远程」三栏合并工具 |
-| `43-git-window.js` | **底部 Git 窗口**：分支树、提交图、提交历史、提交详情与文件；只读走 `/dsh-ide/git` 的 `history` / `commit-detail`，动作复用 `42-git.js` 的对话框；默认打开，`⇧1`/`Shift+1` 开关 |
+| `43-git-window.js` | **底部 Git 窗口**：分支树、提交图、提交历史、提交详情与文件；只读走 `/dsh-ide/git` 的 `history` / `commit-detail`，动作复用 `42-git.js` 的对话框；默认打开，`⌥1`/`Alt+1` 开关 |
 | `45-tracker.js` | 会话追踪（面板与当前会话/工作区绑定） |
 | `57-lsp-servers.js` | **语言服务目录**：设置里的「语言服务」区（9 个可用服务器 + 安装/卸载引导）、「没有语言服务」的安装引导弹窗 |
 | `59-gesture-settings.js` | 设置分区（快捷键 / 字号 / 语言服务）+ 标签页右键菜单组件 |
@@ -327,7 +327,17 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 把原 `dsh-git-window` 的工具窗融合进代码工作区，不再依赖另一个插件：
 
 - **默认打开**：进入代码工作区（`openPanel` / `enter`）时 `gitWindowOpen = true`；换工作区也恢复打开。底边可拖高，限制 140px–55vh。
-- **快捷键**：`dsh-ide-window.git-window`，macOS/Windows `⇧1` / `Shift+1`；不在工作区时先打开工作区并展开窗口，在工作区内是开关。设置页自动列出，可改键；悬浮球橙色 Git 钮上的 `⇧1` 键帽会实时跟随绑定变化。第二颗圆钮是终端，`⇧2` / `Shift+2` 打开悬浮卡的终端面；终端需要当前会话有**完全权限**，否则圆钮禁用、标题说明原因，快捷键弹提示「当前会话需要有完全权限，才可以操作终端」。剩下两颗空位预留 `⇧3` / `⇧4`。圆钮上的键帽都实时跟随绑定变化。
+- **默认只占代码工作区；「脱离」是设置里的一项**：`gitWindowDetached` 默认 `false`（嵌在面板底部），开关在「设置 → 代码工作区 → **Git 窗口** → 脱离代码工作区」（`59-gesture-settings.js` 的 `git` pane，chip 开关）。打开后它变成一条**常驻底栏** `IdeGitWindowOverlay`——挂在 `shell.overlay`、order 55、`position: fixed; left/right/bottom: 0`，**切到对话、数据窗口或别的面板，它都还在同一个位置**。形状与停靠态一致（不圆角、不浮起、不拖动位置），高度继续用 `gitWindowHeight`，拖上边缘照样能调；在设置里关掉即收回代码工作区。`⌥1` 在两种形态下都是开关（只隐藏，`gitWindowDetached` 不改），关掉 DSH 重开还按偏好恢复。
+  - **开关只在设置里，不要放回窗口头部**：这是长期生效的模式，窗口头一个顺手就能点到的按钮会让人以为只是一次性动作（用户明确要求挪进设置，原来的 `IdePopoutIcon` / `IdeDockIcon` 两个图标已随按钮删除）。
+  - **必须挂 shell 层**：代码工作区的面板会裁掉自己的子元素、而且只占中栏——「其他页面也留在底部」只有挂在面板外才做得到。代价是内嵌与脱离是两个组件实例，切换时历史重读一次、选中项清空。
+  - **不要再做成浮窗**：用户要的是「一直在底部」，不是可以拖着走的独立窗口（踩过：第一版做成了 `position: fixed` 的可拖动浮框，被要求返工）。所以没有位置状态、没有拖表头、没有右下角缩放，`gitWindowBox` 一类的东西也不要再引入。
+  - **高度只夹取、不记忆第二份**：`ideGitBarHeight(state)`（`10-core`）把 `gitWindowHeight` 按视口再夹一次（下限 140、上限 min(55vh, 视口-160)），窗口变小后不会把底栏压到看不见。`test/harness.mjs` 的「Git bar」段锁住它，改规则要同步改用例。
+  - **让位要让整个应用让，不是只让面板**：底栏是 fixed 覆盖层。只给 `.iw-root` 加 padding 时，DSH 自己的左侧栏（账号/设置入口）、右侧栏和底行照样被压在底栏下面（用户实测：设置按钮被挡）。正确做法是给外壳那一层加 `padding-bottom`——`[data-shell-overlay]` 的父元素就是撑满窗口的 grid（`sidebarCol` / `centerCol` / `rightbarCol` / `bottomRow`），加完之后三栏一起上移、底行正好落在底栏上沿。`IdeGitWindowOverlay` 用 effect 写入并在卸载时还原；找不到外壳结构时退回 `html[data-iw-gitbar="panel"]` + `.iw-root { padding-bottom }` 这条兜底规则。
+  - **配色必须跟工作区主题走**：底栏挂在 `shell.overlay` 上、**不在 `.iw-root` 里**，主题变量不会自己继承过来——不处理的话它用的是 DSH 全局 token，和面板里的窗口对不上（用户要求修）。做法是外层 `.iw-gw-shell`（`display: contents`，不产生盒子）带 `data-dsh-theme`，底栏和它补的弹层都从它继承。主题文件的选择器是 `[data-dsh-theme="<id>"]` 属性选择器，不绑定 `.iw-root`，所以任何挂载点带上这个属性就能套用整套配色。
+  - **字号与行高直接用 idePublishFont 那一份，不在 JS 里重算**：`idePublishFont` 已经把 `--iw-font-mono` / `--iw-font-size` / `--iw-font-line-height`（后者是算好的像素值）写在 `:root` 上，同一份数据还走 `dsh-ide:font` 事件与 `localStorage['dsh-ide:font']`——那两条是给**别的插件**（不同 bundle）用的，同插件内的组件读变量或 store 就行，别去监听事件维护状态。底栏继承得到 `:root` 的变量，只是 `.iw-gw` 用的是面板的变量名，所以 `.iw-gw-shell` 里做两行 CSS 映射即可：`--iw-code-font-size: var(--iw-font-size, 12.5px)`、`--iw-code-line-height: var(--iw-font-line-height, 20px)`。设置一改 `:root` 变量就更新，CSS 自己级联，**连重渲染都不需要**。
+  - **脱离后弹层要自己补一份**：差异 / 历史 / 选择器弹层（`IdeTreePopup`）只由 `40-panel` 渲染。在对话页点底栏里的文件，面板不在，原本「点了没反应」。`IdeGitWindowOverlay` 现在在 `state.treePopup` 有待渲染、且 `document.querySelector('.iw-root') === null` 时自己渲染一份；面板在时让位，避免两份同样的弹层叠在一起。
+  - **底栏里的右键菜单要走视口边界**：`useMenuPlacement(x, y, width, viewportOnly)` 的第 4 个参数为 `true` 时不再用 `.iw-root` 的矩形夹取——底栏在面板之外，否则菜单会被挤到面板里、离鼠标很远。
+- **快捷键**：`dsh-ide-window.git-window` 与 `dsh-ide-window.terminal`，macOS `⌥1` / `⌥2`，Windows/Linux `Alt+1` / `Alt+2`（用 `alt` 修饰符，**不是 Shift**——Shift+数字在输入框里还要打字符）。不在工作区时先打开工作区并展开窗口——**但脱离开启后不跳转**：它已经是全局底栏，`⌥1` 只在当前位置开关它（悬浮球那颗 Git 钮同理，`toggleGit` 里同样判 `gitWindowDetached`）。设置页自动列出，可改键；悬浮球橙色 Git 钮上的 `⌥1` 键帽会实时跟随绑定变化。第二颗圆钮是终端，`⌥2` 打开悬浮卡的终端面；终端需要当前会话有**完全权限**，否则圆钮禁用、标题说明原因，快捷键弹提示「当前会话需要有完全权限，才可以操作终端」。剩下两颗空位预留 `⌥3` / `⌥4`。圆钮上的键帽都实时跟随绑定变化。
 - **排版**：窗口内所有文字（分支、提交、详情、按钮）统一使用代码工作区的 `--iw-font-mono` / `--iw-code-font-size` / `--iw-code-line-height`；代码字体或字号一改，Git 窗口立即跟随，行高也按字号放大，不写死 11px。
 - **内容**：左侧分支树（全部分支 / 本地 / 远程，当前分支打勾，ahead/behind）；中间提交图 + 提交信息 / 作者 / 日期；右侧提交详情、改动文件。点文件打开 IDEA 式并排差异窗口：左旧右新、双行号、增删/修改底色与语法高亮，取整份文件上下文；左右两栏各自横向滚动、行号固定不串栏；有未提交改动时顶部出现「本地变更」行。
 - **联动**：工具栏分支菜单打开某分支行时，`gitWindowBranch` 跟着切到该分支；分支切换成功后也同步。Git 窗口头部不再放写操作按钮；在窗口内（筛选输入框除外）右键弹出「Git 操作」菜单，更新 / 提交 / 推送 / 合并 / 解决冲突直接打开 `42-git` 的同一组对话框；完成后 `afterGitWrite` 刷新历史和分支。菜单位置复用 `useMenuPlacement()`（不自己算 `Math.min`），点击菜单外或 Esc 关闭。
@@ -618,8 +628,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 | `dsh-ide-window.toggle` | key | 桌面 `⌘2` / Web `⌥⌘I` |
 | `dsh-ide-window.back-to-chat` | key | 桌面 `⌘1` / Web `⌥⌘U` |
 | `dsh-ide-window.float-toggle` | key | `Shift+Space`——显示/收起悬浮框 |
-| `dsh-ide-window.git-window` | key | `Shift+1`——打开/关闭底部 Git 窗口；悬浮球弧线里第 1 个窗口 |
-| `dsh-ide-window.terminal` | key | `Shift+2`——打开/收起悬浮卡的终端；悬浮球弧线里第 2 颗圆钮 |
+| `dsh-ide-window.git-window` | key | `Alt+1`（`⌥1`）——打开/关闭底部 Git 窗口；悬浮球弧线里第 1 个窗口 |
+| `dsh-ide-window.terminal` | key | `Alt+2`（`⌥2`）——打开/收起悬浮卡的终端；悬浮球弧线里第 2 颗圆钮 |
 | `code-workspace.search-everywhere` | sequence | 双击 `Shift`（窗口 400ms） |
 | `code-workspace.find-in-file` | key | `⌘F`（Windows `Ctrl+F`）——当前文件内查找 |
 | `code-workspace.screenshot` | key | `⌘⇧S`（Windows `Ctrl+Shift+S`） |

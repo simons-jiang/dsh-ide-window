@@ -1293,7 +1293,8 @@ function apply(ctx) {
         if (command.action === 'toggle') openPanel()
         else if (command.action === 'git-window') {
           // 不在代码工作区时先回到工作区并打开；在工作区里是纯开关。
-          if (immersive) store.toggleGitWindow()
+          // 脱离开启后它已经是全局底栏，在哪个页面都能直接开关，不必先跳回去。
+          if (immersive || store.getState().gitWindowDetached === true) store.toggleGitWindow()
           else {
             store.setGitWindowOpen(true)
             openPanel()
@@ -1339,7 +1340,7 @@ function apply(ctx) {
   }
 
   /**
-   * Shift+2：打开悬浮卡的终端面；已经停在终端时再按一次收成小球。
+   * Alt+2：打开悬浮卡的终端面；已经停在终端时再按一次收成小球。
    *
    * 球上的第二颗圆钮走同一个入口，两个入口不能各自维护一套状态。
    */
@@ -1623,6 +1624,18 @@ function apply(ctx) {
       },
     }),
   }, IdeFloatingAsk)), 'dsh-ide-window: floating assistant')
+
+  // 脱离后的 Git 窗口是一条常驻底栏，挂在 shell 层：代码工作区的面板会裁掉
+  // 自己的子元素、也只占中栏，而「脱离」的意思是切到对话或别的面板时它还
+  // 贴在同一个位置。
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: `${IDE_NS}:git-window`,
+    order: 55,
+    registrant: IDE_NS,
+    locale: IDE_NS,
+    inject: () => ({ store, translate }),
+  }, IdeGitWindowOverlay)), 'dsh-ide-window: docked Git window bar')
 
   ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay',

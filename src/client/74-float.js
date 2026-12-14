@@ -2641,7 +2641,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   const terminalBindingLabel = ideBindingKeys(terminalBinding, ideRuntimeContext.platform)
     .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
-  // 放在 store 里，悬停弧线的终端钮和 Shift+2 才能打开同一面。
+  // 放在 store 里，悬停弧线的终端钮和 Alt+2 才能打开同一面。
   const face = state.floatFace === 'terminal' ? 'terminal' : 'chat'
   const setFace = (next) => store.setFloatFace(next)
   // Which workspace the session menu has expanded: `undefined` means 「open the
@@ -4115,7 +4115,8 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         return
       }
       store.setGitWindowOpen(true)
-      openPanel?.()
+      // 脱离开启后它是全局底栏：直接在这一页展示，不用先跳到代码工作区。
+      if (state.gitWindowDetached !== true) openPanel?.()
     }
     const emptyTile = (key, className, x, y, index) => h('span', {
       key,

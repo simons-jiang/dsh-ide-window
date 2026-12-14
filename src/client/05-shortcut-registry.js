@@ -73,10 +73,10 @@ const IDE_SHORTCUTS = [
     labelKey: 'shortcutGitWindow',
     aliases: ['git', 'git window', 'history', 'log', 'Git 窗口', '提交历史', '版本'],
     defaults: {
-      // Shift+1 is the first slot of the floating window fan; Shift+2 is the
-      // terminal in the second slot, and later windows continue the scheme.
-      desktop: { code: 'Digit1', modifiers: ['shift'] },
-      web: { code: 'Digit1', modifiers: ['shift'] },
+      // Alt+1 / Alt+2 对应悬浮球弧线上的前两颗圆钮：Git 窗口与终端。后面再加
+      // 窗口就顺延 Alt+3 / Alt+4，别再混用 Shift，免得和输入框里的字符冲突。
+      desktop: { code: 'Digit1', modifiers: ['alt'] },
+      web: { code: 'Digit1', modifiers: ['alt'] },
     },
     action: 'git-window',
   },
@@ -86,8 +86,8 @@ const IDE_SHORTCUTS = [
     labelKey: 'shortcutTerminal',
     aliases: ['terminal', 'shell', 'terminal window', '终端', '命令行'],
     defaults: {
-      desktop: { code: 'Digit2', modifiers: ['shift'] },
-      web: { code: 'Digit2', modifiers: ['shift'] },
+      desktop: { code: 'Digit2', modifiers: ['alt'] },
+      web: { code: 'Digit2', modifiers: ['alt'] },
     },
     action: 'float-terminal',
   },
@@ -96,7 +96,7 @@ const IDE_SHORTCUTS = [
     kind: 'key',
     labelKey: 'shortcutFloatToggle',
     aliases: ['float', 'assistant', 'card', '悬浮', '悬浮框', '助手', '浮窗'],
-    // Shift+Space 与右下角悬浮球配套：弹出弧线也统一用 Shift+数字。
+    // Shift+Space 与右下角悬浮球配套；弧线上的 Git / 终端两颗钮走 Alt+1 / Alt+2。
     defaults: {
       desktop: { code: 'Space', modifiers: ['shift'] },
       web: { code: 'Space', modifiers: ['shift'] },

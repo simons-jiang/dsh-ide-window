@@ -135,7 +135,9 @@ function IdeGitFileStatus({ status }) {
 }
 
 /** 底部 Git 窗口。 */
-function IdeGitWindow({ store, state, tr }) {
+function IdeGitWindow({ store, state, tr, detached }) {
+  // 脱离成浮窗时高度由外层容器给（可拖右下角缩放），停靠时才是固定的像素高度。
+  const floating = detached === true
   const root = state.rootPath
   const branch = typeof state.gitWindowBranch === 'string' ? state.gitWindowBranch : ''
   const rev = Number(state.gitWindowRev) || 0
@@ -338,7 +340,8 @@ function IdeGitWindow({ store, state, tr }) {
     typeof file.deletions === 'number' && file.deletions > 0 ? h('span', { key: 'd', className: 'iw-gw-del' }, `-${file.deletions}`) : null,
   ])
 
-  const menuPlacement = useMenuPlacement(contextMenu?.x ?? 0, contextMenu?.y ?? 0, 190)
+  // 浮窗可能被拖到面板外，那时菜单得按视口定位，否则会被 `.iw-root` 的矩形夹回去。
+  const menuPlacement = useMenuPlacement(contextMenu?.x ?? 0, contextMenu?.y ?? 0, 190, floating)
   const menu = contextMenu === null ? null : h('div', {
     key: 'menu',
     ref: menuPlacement.ref,
@@ -368,11 +371,12 @@ function IdeGitWindow({ store, state, tr }) {
 
   const windowNode = h('div', {
     key: 'window',
-    className: 'iw-gw',
-    style: { height: `${state.gitWindowHeight}px` },
+    className: floating ? 'iw-gw iw-gw-detached' : 'iw-gw',
+    style: floating ? undefined : { height: `${state.gitWindowHeight}px` },
     'aria-label': tr('gitWindowTitle'),
     onContextMenu: openContextMenu,
   }, [
+    // 停靠和底栏都保留这条抓手：两种形态改的是同一个高度。
     h('div', { key: 'resize', className: 'iw-gw-resizer', onMouseDown: beginResize, title: tr('gitWindowResize') }),
     h('div', { key: 'head', className: 'iw-gw-head' }, [
       h('span', { key: 'title', className: 'iw-gw-title' }, [
@@ -399,6 +403,8 @@ function IdeGitWindow({ store, state, tr }) {
         spellCheck: false,
         onChange: (event) => setFilter(event.target.value),
       }),
+      // 「是否脱离代码工作区」是设置页里的一项偏好，不在窗口上放开关：
+      // 它是一个长期生效的模式，不该顺手点一下就改掉。
       h('button', {
         key: 'refresh',
         type: 'button',
@@ -525,5 +531,80 @@ function IdeGitWindow({ store, state, tr }) {
 /** 工具栏和快捷键共用的 Git 窗口开关。 */
 function IdeGitWindowSlot({ store, state, tr }) {
   if (state.gitWindowOpen !== true || state.rootPath === '') return null
+  // 固定到窗口底部时由 shell 层的 IdeGitWindowOverlay 渲染，这里不再占位置。
+  if (state.gitWindowDetached === true) return null
   return h(IdeGitWindow, { store, state, tr })
+}
+
+/**
+ * 脱离后的 Git 窗口：横在窗口最底部的条，挂在 shell.overlay 上。
+ *
+ * 它不是浮窗——位置始终是「贴着视口底边、左右拉满」，高度沿用停靠态那个
+ * `gitWindowHeight`（拖上边缘照旧可调）。这样切到对话、数据窗口或任何别处，
+ * 它都还在同一个位置，看起来就是 DSH 自己的一条底栏。
+ *
+ * 为什么必须挂 shell 层：代码工作区的面板会裁掉自己的子元素，而且面板本身
+ * 只占中栏——「在其他页面也留在底部」只有挂在面板外才做得到。代价是内嵌与
+ * 脱离是两个组件实例，切换时提交历史会重读一次、选中项清空。
+ */
+function IdeGitWindowOverlay({ store, t, translate }) {
+  const tr = ideTranslateOf({ t, translate })
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const height = ideGitBarHeight(state)
+  const visible = state.gitWindowDetached === true && state.gitWindowOpen === true && state.rootPath !== ''
+
+  /**
+   * 让整个应用让出这条底栏的高度。
+   *
+   * 底栏是 fixed 的覆盖层。只让插件自己的面板让位不够——DSH 的右侧栏、底部
+   * 行仍然压在这条底下（用户实测：设置按钮被挡）。真正该让位的是外壳那一层：
+   * `[data-shell-overlay]` 的父元素是一个撑满窗口的 grid（导航列 / 中栏 /
+   * 右侧栏 / 底行），给它加 `padding-bottom`，整个应用就整体上移，底栏正好
+   * 落在让出来的那条里，谁也不盖谁。
+   *
+   * 找不到外壳时（结构变了）退回「只让面板让位」，至少不会盖住面板自己的
+   * 状态栏；用 `html` 上的属性区分两种模式，面板卸载重挂也不会丢。
+   */
+  useEffect(() => {
+    const html = typeof document === 'undefined' ? null : document.documentElement
+    if (html === null) return undefined
+    const layer = visible ? document.querySelector('[data-shell-overlay]') : null
+    const frame = layer === null ? null : layer.parentElement
+    if (visible) {
+      html.setAttribute('data-iw-gitbar', frame === null ? 'panel' : 'shell')
+      html.style.setProperty('--iw-gitbar-height', `${height}px`)
+    }
+    const previous = frame === null ? '' : frame.style.paddingBottom
+    if (frame !== null) frame.style.paddingBottom = `${height}px`
+    return () => {
+      html.removeAttribute('data-iw-gitbar')
+      html.style.removeProperty('--iw-gitbar-height')
+      if (frame !== null) frame.style.paddingBottom = previous
+    }
+  }, [visible, height])
+
+  // 关掉窗口（⌥1）时一起收起；固定状态本身留着，下次打开还在这条底栏上。
+  if (!visible) return null
+
+  // 差异 / 历史 / 选择器弹层只由面板（40-panel）渲染。脱离后在对话页点底栏里
+  // 的文件，面板不在，就没人画那个弹层了——用户看到的是「点了没反应」。这里补
+  // 一份：面板不在时由底栏负责，面板在时让位（免得两份同样的弹层叠在一起）。
+  const popupPending = state.treePopup !== null && state.treePopup !== undefined
+  const panelMounted = typeof document === 'undefined' || document.querySelector('.iw-root') !== null
+
+  return h('div', {
+    key: 'gitshell',
+    className: 'iw-gw-shell',
+    // 底栏和它补的那份弹层共用这一套变量：外层带属性、两者都继承。
+    'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined,
+  }, [
+    h('div', {
+      key: 'gitbar',
+      className: 'iw-gw-bar',
+      role: 'region',
+      'aria-label': tr('gitWindowTitle'),
+      style: { height: `${height}px` },
+    }, h(IdeGitWindow, { key: 'window', store, state, tr, detached: true })),
+    popupPending && !panelMounted ? h(IdeTreePopup, { key: 'popup', store, state, tr }) : null,
+  ])
 }

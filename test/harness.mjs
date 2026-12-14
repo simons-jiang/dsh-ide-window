@@ -2375,12 +2375,14 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     'nine keyboard commands (toggle, back, float, Git window, terminal, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
   const gitWindow = registry.find((entry) => entry.action === 'git-window')
   check(gitWindow?.kind === 'key' && gitWindow?.defaults?.desktop?.code === 'Digit1'
-    && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'shift',
-  'Shift+1 toggles the Git window', JSON.stringify(gitWindow?.defaults))
+    && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'alt',
+  'Alt+1 toggles the Git window', JSON.stringify(gitWindow?.defaults))
+  check(gitWindow?.defaults?.web?.modifiers?.join(',') === 'alt',
+    'the web default is Alt+1 too', JSON.stringify(gitWindow?.defaults?.web))
   const terminal = registry.find((entry) => entry.action === 'float-terminal')
   check(terminal?.kind === 'key' && terminal?.defaults?.desktop?.code === 'Digit2'
-    && terminal?.defaults?.desktop?.modifiers?.join(',') === 'shift',
-  'Shift+2 opens the terminal in the second floating bubble', JSON.stringify(terminal?.defaults))
+    && terminal?.defaults?.desktop?.modifiers?.join(',') === 'alt',
+  'Alt+2 opens the terminal in the second floating bubble', JSON.stringify(terminal?.defaults))
   const findInFile = registry.find((entry) => entry.action === 'find-in-file')
   check(findInFile?.kind === 'key' && findInFile?.defaults?.desktop?.code === 'KeyF'
     && findInFile?.defaults?.web?.code === 'KeyF', '⌘F/Ctrl+F 文件内查找 in a bindable key', JSON.stringify(findInFile?.defaults))
@@ -4826,6 +4828,33 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'Java 文件仍然走文本兜底', javaCalls.join(','))
   check(Array.isArray(java?.textual) && java.textual.length === 0, 'Java 的文本兜底结果如实为空', JSON.stringify(java?.textual))
 }
+
+console.log('\nGit bar: 常驻底栏的高度')
+
+// 脱离后是一条贴底的条，高度与停靠态共用 gitWindowHeight，只在渲染时按视口
+// 再夹一次（窗口比上次小的时候，存下来的高度可能已经摆不下）。
+const gitBarAt = (viewportHeight) => new Function(
+  'globalThis',
+  [
+    grabSource('ideClamp', '10-core.js'),
+    grabSource('ideGitBarHeight', '10-core.js'),
+    'return ideGitBarHeight',
+  ].join('\n'),
+)({ innerHeight: viewportHeight })
+
+const barOnDesktop = gitBarAt(900)
+check(barOnDesktop({ gitWindowHeight: 280 }) === 280,
+  '默认沿用停靠态的高度', String(barOnDesktop({ gitWindowHeight: 280 })))
+check(barOnDesktop({ gitWindowHeight: 10 }) === 140,
+  '再矮也停在 140px', String(barOnDesktop({ gitWindowHeight: 10 })))
+check(barOnDesktop({ gitWindowHeight: 9999 }) === Math.floor(900 * 0.55),
+  '再高也停在 55vh', String(barOnDesktop({ gitWindowHeight: 9999 })))
+check(barOnDesktop({}) === 280,
+  '没有高度时按默认 280', String(barOnDesktop({})))
+check(gitBarAt(400)({ gitWindowHeight: 280 }) === 220,
+  '矮窗口按 55vh 收回来', String(gitBarAt(400)({ gitWindowHeight: 280 })))
+check(gitBarAt(200)({ gitWindowHeight: 280 }) === 140,
+  '更矮的窗口不会把底栏压到看不见', String(gitBarAt(200)({ gitWindowHeight: 280 })))
 
 store.dispose()
 console.log(failures === 0 ? '\nall checks passed' : `\n${failures} check(s) failed`)

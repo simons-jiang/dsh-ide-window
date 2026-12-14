@@ -783,12 +783,30 @@ function IdeWorkspaceSettingsSection(props) {
       (next) => store.setFloatDefaultSize(floatWidth, next)),
   ])
 
+  // Git 窗口的「是否脱离代码工作区」：默认关闭（只占工作区底部）。打开后它变成
+  // 一条常驻底栏，切到对话 / 数据窗口 / 别的面板都还在。这是一个长期模式，所以
+  // 放在设置里，而不是做成窗口头部一个顺手就能点到的按钮。
+  const gitBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h('div', { key: 'detach', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsGitDetach')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.gitWindowDetached === true ? ' on' : ''}`,
+        title: tr('settingsGitDetachHint'),
+        onClick: () => store.setGitWindowDetached(state.gitWindowDetached !== true),
+      }, state.gitWindowDetached === true ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsGitDetachHint')),
+  ])
+
   const panes = [
     { id: 'shortcuts', label: tr('gestureSection'), body: shortcutsBody },
     { id: 'font', label: tr('settingsFont'), body: fontBody },
     { id: 'deps', label: tr('settingsDepsGroup'), body: depsBody },
     { id: 'lsp', label: tr('settingsLspGroup'), count: IDE_LSP_SERVERS.length + 1, body: lspBody },
     { id: 'float', label: tr('settingsFloatGroup'), body: floatBody },
+    { id: 'git', label: tr('settingsGitGroup'), body: gitBody },
   ]
   const activePane = panes.find((item) => item.id === pane) ?? panes[0]
 
@@ -848,7 +866,7 @@ function idePanelBottom(root, rect, viewportHeight) {
   return limit
 }
 
-function useMenuPlacement(x, y, width) {
+function useMenuPlacement(x, y, width, viewportOnly) {
   const ref = React.useRef(null)
   const [style, setStyle] = React.useState({
     left: `${x}px`,
@@ -859,7 +877,9 @@ function useMenuPlacement(x, y, width) {
     const node = ref.current
     if (node === null) return
     const height = node.getBoundingClientRect().height
-    const root = typeof document === 'undefined' ? null : document.querySelector('.iw-root')
+    // 挂在面板外的浮窗（Git 窗口脱离后）不能被面板的矩形夹住：那样菜单会
+    // 从鼠标位置「飞回」面板里。传 viewportOnly 时边界就是视口本身。
+    const root = viewportOnly === true || typeof document === 'undefined' ? null : document.querySelector('.iw-root')
     const box = root?.getBoundingClientRect() ?? null
     const viewportWidth = globalThis.innerWidth || 1280
     const viewportHeight = globalThis.innerHeight || 800
@@ -883,7 +903,7 @@ function useMenuPlacement(x, y, width) {
       maxHeight: `${Math.max(140, bottom - placedTop)}px`,
       visibility: 'visible',
     })
-  }, [x, y, width])
+  }, [x, y, width, viewportOnly])
   return { ref, style }
 }
 

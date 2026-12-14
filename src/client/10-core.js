@@ -264,6 +264,19 @@ function ideFloatDefaultSize() {
   }
 }
 
+/**
+ * 脱离后那条底部 Git 栏的高度。
+ *
+ * 与停靠态共用 `gitWindowHeight`，所以两种形态拖的是同一个值；这里只在渲染时
+ * 再夹一次——窗口比上次小的时候，存下来的高度可能已经没有位置摆了。
+ */
+function ideGitBarHeight(state) {
+  const viewportHeight = Number(globalThis.innerHeight) || 900
+  const value = Number(state?.gitWindowHeight) || 280
+  const ceiling = Math.max(140, Math.min(Math.floor(viewportHeight * 0.55), viewportHeight - 160))
+  return ideClamp(Math.round(value), 140, ceiling)
+}
+
 /** How many navigation positions are remembered in each direction. */
 const IDE_HISTORY_LIMIT = 50
 
@@ -1096,7 +1109,7 @@ function ideCreateStore(refs) {
     floatOpen: prefs.floatDetached === true,
     // 每次打开 DSH 都从「收起来」开始：卡片在，但只占一个小球。
     floatCollapsed: true,
-    // 悬浮卡当前那一面：对话 / 终端。Shift+2 会直接把它带到终端面。
+    // 悬浮卡当前那一面：对话 / 终端。Alt+2 会直接把它带到终端面。
     floatFace: 'chat',
     // 当前会话的权限预设（`danger-full-access` 才允许打开终端）；由悬浮卡
     // 从 DSH 的 permissions 投影同步过来，快捷键在卡片外也能读到。
@@ -1231,6 +1244,13 @@ function ideCreateStore(refs) {
     gitWindowOpen: true,
     /** Git 窗口高度（像素），拖上边缘调整。 */
     gitWindowHeight: 280,
+    /**
+     * Git 窗口是否脱离代码工作区，成为一个独立浮窗。
+     *
+     * 默认停靠在面板底部（`false`）；脱离后它挂在 shell.overlay 上，
+     * 切到对话或其他面板也不会跟着消失——语义与悬浮卡的 detached 一致。
+     */
+    gitWindowDetached: prefs.gitWindowDetached === true,
     /** Git 窗口当前筛选的分支；空字符串表示全部分支。 */
     gitWindowBranch: '',
     /** 写操作后递增，Git 窗口据此重读提交历史。 */
@@ -2814,6 +2834,19 @@ function ideCreateStore(refs) {
     setGitWindowHeight: (height) => patch({
       gitWindowHeight: ideClamp(Number(height) || 280, 140, Math.max(180, Math.floor((Number(globalThis.innerHeight) || 900) * 0.55))),
     }),
+    /**
+     * 把 Git 窗口固定在窗口底部（持久化）：切到对话或别的面板时它仍然在，
+     * 形状始终是贴着底边的一条，不是浮窗。
+     *
+     * 打开时顺手把窗口展开：底部已经关掉的时候按一下只改状态、界面没反应，
+     * 看起来像按钮坏了。
+     */
+    setGitWindowDetached: (gitWindowDetached) => {
+      const next = gitWindowDetached === true
+      if (state.gitWindowDetached === next) return
+      ideWritePrefs({ gitWindowDetached: next })
+      patch(next ? { gitWindowDetached: true, gitWindowOpen: true } : { gitWindowDetached: false })
+    },
     setGitWindowBranch: (gitWindowBranch) => patch({ gitWindowBranch: typeof gitWindowBranch === 'string' ? gitWindowBranch : '' }),
     readLines,
     rememberScroll,
