@@ -6,6 +6,14 @@
 升级方式：DSH →「插件」→ 打开插件的「版本」区 →「检查更新」，或直接卸载后重新安装。
 （`link:` 本地安装不参与版本检查，拉取仓库即可。）
 
+## [0.6.3] — 2026-12-15
+
+### 新增
+
+- **Kotlin 语言服务换成 `dsh-lsp-kotlin`**：设置 →「代码工作区」→「语言服务」的 Kotlin 一行（`.kt` / `.kts`）接的是同级的只读 [`dsh-lsp-kotlin`](https://github.com/simons-jiang/dsh-lsp-kotlin)：像 `dsh-lsp-java` 一样用 tree-sitter 建索引，只做定义 / 引用 / 实现 / 悬停 + 文件大纲。不需要 JDK，不跑 Gradle/Maven，不查 stdlib / 外部 jar，也没有构建过期时间；安装引导走通用模板（`npm install -g dsh-lsp-kotlin`），配置片段指向 `<prefix>/dsh-lsp-kotlin/bin/dsh-lsp-kotlin.mjs --stdio`，并声明 `.kt` / `.kts` → `kotlin`。
+- **`/dsh-ide/symbols` 支持 Kotlin**：`SYMBOL_PACKAGES` 加了 `.kt` / `.kts` → `dsh-lsp-kotlin`，客户端的符号大纲门控也放开了 `kt` / `kts`；调用链按方法归属分组时可直接用它的语法树大纲（包没装或太旧时仍退回文本兜底）。
+- **没配 Kotlin 服务时也有对应引导**：在 `.kt` / `.kts` 文件里双击符号，若宿主回「没有 provider 接这个扩展名」，弹出的安装引导指向 Kotlin 条目，而不是笼统的「未找到定义」。
+
 ## [0.6.2] — 2026-12-14
 
 ### 新增

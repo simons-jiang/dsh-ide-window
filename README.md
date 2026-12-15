@@ -256,6 +256,8 @@ DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作�
 
 Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
 
+Kotlin 走同级仓库的 [`dsh-lsp-kotlin`](https://github.com/simons-jiang/dsh-lsp-kotlin)（和 `dsh-lsp-java` 同构的只读服务器）：tree-sitter-kotlin 建索引，只做定义 / 引用 / 实现 / 悬停，外加文件大纲。设置 →「代码工作区」→「语言服务」里的 Kotlin 一行点「安装」给出 `npm install -g dsh-lsp-kotlin` 的引导，配置片段是 `<node>` + `<prefix>/dsh-lsp-kotlin/bin/dsh-lsp-kotlin.mjs --stdio`、`.kt` / `.kts` → `kotlin`。索引默认在 `~/.dsh/lsp-data/dsh-lsp-kotlin`，不写工作区；不需要 JDK，不跑 Gradle/Maven，也不查 stdlib / 外部 jar。精度限于语法层启发式（不做泛型替换，没有补全 / 诊断），边界与 Java 版相同。
+
 ### 把引导交给 AI（推荐）
 
 「代码导航未就绪」页面上有一个按钮：**「复制安装引导（给 AI）」**。点一下，把复制到的内容贴给任意 AI 助手（贴进 DSH 自己的对话也行），它会按这台机器的实际情况做完这些事：

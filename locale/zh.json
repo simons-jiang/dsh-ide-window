@@ -638,6 +638,7 @@
   "lspNoteSql": "sqls 需要它自己的配置文件（通常是 `~/.config/sqls/config.yml`）才有跨库/跨表跳转；没配置时只能文件内。",
   "lspNoteData": "三个服务器各管一类扩展名，可以只保留你用的那几个。`<node>`/`<prefix>` 同 TypeScript。",
   "lspNotePhp": "只读 PHP 语言服务器：定义 / 引用 / 实现 / 悬停。索引在 `~/.dsh/lsp-data/dsh-lsp-php`，项目里不写文件；不需要 PHP 或 Composer，`vendor/` 按 Composer autoload 按需解析。",
+  "lspNoteKotlin": "只读 Kotlin 语言服务器（tree-sitter 索引）：定义 / 引用 / 实现 / 悬停 + 文件大纲。索引在 `~/.dsh/lsp-data/dsh-lsp-kotlin`，项目里不写文件；不需要 JDK，不跑 Gradle/Maven，也不查 stdlib / 外部 jar（只看工作区 `.kt` / `.kts`）。`<node>` / `<prefix>` 同 TypeScript。精度是语法层启发式，不做泛型替换，也没有补全和诊断。",
   "settingsLspNotInstalled": "没有找到已安装的 dsh-lsp-java（~/.local/lib/dsh-lsp 或 npm 全局目录）",
   "settingsLspUpdateStale": "装完仍是 {to}（期望 {latest}）",
   "visionUsagesOne": "{count} 个用法",

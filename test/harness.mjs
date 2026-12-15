@@ -4457,13 +4457,14 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     return { IDE_LSP_SERVERS, ideLangOf, ideLspServerOfLang, ideLspNoProvider, ideLspSetupHint, ideLspGuide, ideLspStateOf }
   `)()
 
-  check(sandbox.IDE_LSP_SERVERS.length === 8, 'the catalog lists the eight circled languages', String(sandbox.IDE_LSP_SERVERS.length))
+  check(sandbox.IDE_LSP_SERVERS.length === 9, 'the catalog lists the nine circled languages', String(sandbox.IDE_LSP_SERVERS.length))
   check(sandbox.IDE_LSP_SERVERS.every((entry) => entry.langs.every((lang) => sandbox.ideLspServerOfLang(lang) === entry)),
     'every language id maps back to its own entry')
-  check(sandbox.ideLspServerOfLang('kt') === undefined, 'a language outside the catalog has no entry')
+  check(sandbox.ideLspServerOfLang('lua') === undefined, 'a language outside the catalog has no entry')
   for (const [path, lang] of Object.entries({
     'a.ts': 'ts', 'a.tsx': 'ts', 'a.js': 'js', 'a.py': 'py', 'a.go': 'go', 'a.c': 'c', 'a.cpp': 'cpp',
     'a.sh': 'sh', 'a.sql': 'sql', 'a.json': 'json', 'a.html': 'html', 'a.css': 'css',
+    'a.kt': 'kotlin', 'a.kts': 'kotlin',
   })) {
     check(sandbox.ideLangOf(path) === lang && sandbox.ideLspServerOfLang(lang) !== undefined,
       `${path} resolves to a cataloged language server`, sandbox.ideLangOf(path))
@@ -4495,6 +4496,21 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(remove.includes('npm uninstall -g typescript typescript-language-server'), 'the remove guide carries the removal command')
   check(remove.includes('typescript') && !remove.includes('{{'), 'the remove guide names the server and has no placeholder')
 
+  const kotlin = sandbox.IDE_LSP_SERVERS.find((entry) => entry.id === 'kotlin')
+  check(kotlin.server === 'dsh-lsp-kotlin' && kotlin.license === 'MIT' && kotlin.bin === 'dsh-lsp-kotlin',
+    'the Kotlin entry points at dsh-lsp-kotlin')
+  const kotlinInstall = sandbox.ideLspGuide(kotlin, 'install', trZh)
+  check(kotlinInstall.includes('npm install -g dsh-lsp-kotlin'), 'the Kotlin guide installs dsh-lsp-kotlin from npm')
+  check(kotlinInstall.includes("'.kt': kotlin") && kotlinInstall.includes("'.kts': kotlin"),
+    'the Kotlin guide maps both extensions to the kotlin language id')
+  check(kotlinInstall.includes("'<npm 全局包目录>/dsh-lsp-kotlin/bin/dsh-lsp-kotlin.mjs'"),
+    'the snippet resolves the Kotlin server entry under the package directory')
+  check(kotlinInstall.includes(trZh(kotlin.noteKey)), 'the Kotlin guide carries the entry\'s own caveat')
+  check(!kotlinInstall.includes('{{') && !kotlinInstall.includes('JetBrains'), 'the Kotlin guide has no placeholder and no JetBrains leftovers')
+  const kotlinRemove = sandbox.ideLspGuide(kotlin, 'remove', trZh)
+  check(kotlinRemove.includes('npm uninstall -g dsh-lsp-kotlin') && !kotlinRemove.includes('{{'),
+    'the Kotlin remove guide carries the removal command')
+
   const noProvider = Object.assign(new Error('failed'), { code: 'LSP_UNAVAILABLE', detail: 'no LSP provider handles "a.py"' })
   check(sandbox.ideLspNoProvider(noProvider) === true, 'a mounted seam without a provider counts as missing')
   check(sandbox.ideLspNoProvider('LSP_UNAVAILABLE — no LSP provider handles "a.py" (goToDefinition)') === true,
@@ -4508,7 +4524,10 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   const hint = sandbox.ideLspSetupHint(fakeStore, 'a.py', noProvider)
   check(hint?.id === 'python', 'a Python click points at the python entry', hint?.id)
   check(knownLog.some(([lang, status]) => lang === 'py' && status === 'missing'), 'the python language is marked as not configured')
-  check(sandbox.ideLspSetupHint(fakeStore, 'a.kt', noProvider) === undefined, 'a language outside the catalog gets no guide')
+  const kotlinHint = sandbox.ideLspSetupHint(fakeStore, 'a.kt', noProvider)
+  check(kotlinHint?.id === 'kotlin', 'a Kotlin click points at the kotlin entry', kotlinHint?.id)
+  check(knownLog.some(([lang, status]) => lang === 'kotlin' && status === 'missing'), 'the Kotlin language is marked as not configured')
+  check(sandbox.ideLspSetupHint(fakeStore, 'a.lua', noProvider) === undefined, 'a language outside the catalog gets no guide')
 
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'ok' }) === 'ok', 'one connected language is enough to show connected')
   check(sandbox.ideLspStateOf({ langs: ['ts', 'js'] }, { ts: 'missing', js: 'missing' }) === 'missing', 'all missing shows not configured')

@@ -4,8 +4,8 @@
  * 每个条目描述「一个服务器能覆盖的语言」：许可、启动方式、扩展名映射，以及
  * 接线用的 `servers` 片段。通用安装/卸载引导来自 `docs/guides/lsp-install.md`
  * 与 `docs/guides/lsp-remove.md`；PHP 走自己的 `lsp-php-install.md`（都是构建时
- * 内联成 `IDE_GUIDES`），这里只做占位符替换——引导是给 AI 读的，必须能独立
- * 完成「装包 → 改 cordis.patch.yml → 重启 DSH → 验证」。
+ * 内联成 `IDE_GUIDES`），这里只做占位符替换——
+ * 引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml → 重启 DSH → 验证」。
  */
 const IDE_LSP_SERVERS = [
   {
@@ -61,6 +61,29 @@ const IDE_LSP_SERVERS = [
       "    '.cjs': javascript",
     ].join('\n'),
     noteKey: 'lspNoteTypescript',
+  },
+  {
+    id: 'kotlin',
+    languages: 'Kotlin',
+    langs: ['kotlin'],
+    server: 'dsh-lsp-kotlin',
+    license: 'MIT',
+    start: 'dsh-lsp-kotlin --stdio',
+    install: 'npm install -g dsh-lsp-kotlin',
+    remove: 'npm uninstall -g dsh-lsp-kotlin',
+    probe: 'npm ls -g dsh-lsp-kotlin --depth=0',
+    exts: '.kt .kts',
+    extHint: '.kt / .kts',
+    bin: 'dsh-lsp-kotlin',
+    yaml: [
+      'kotlin:',
+      '  command: <node>',
+      "  args: ['<prefix>/dsh-lsp-kotlin/bin/dsh-lsp-kotlin.mjs', '--stdio']",
+      '  extensionToLanguage:',
+      "    '.kt': kotlin",
+      "    '.kts': kotlin",
+    ].join('\n'),
+    noteKey: 'lspNoteKotlin',
   },
   {
     id: 'python',

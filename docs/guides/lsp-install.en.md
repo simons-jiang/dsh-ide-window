@@ -102,7 +102,7 @@ Rules:
   repository without a ts dependency (a Java project, for example);
 - one extension may belong to only one server; do not duplicate entries already under `servers.*` (a duplicate
   makes DSH fail at startup with `LSP_CONFLICT`);
-- do not add `.java` to `extensionToLanguage` — Java is owned by `dsh-lsp-java`;
+- do not add `.java` to `extensionToLanguage` — Java is owned by `dsh-lsp-java`; `.kt` / `.kts` belong to `dsh-lsp-kotlin`;
 - make sure the YAML still parses (spaces for indentation, no tabs).
 
 ## 4. Self-test before restarting (do not skip)

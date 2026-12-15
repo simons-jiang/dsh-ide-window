@@ -80,7 +80,7 @@ pnpm add @deepseek-ai/dsh-lsp@<DSH 版本> @deepseek-ai/dsh-lsp-stdio@<DSH 版�
 - `<npm 全局包目录>` 换成 `npm root -g` 的结果（**不是** `npm prefix -g`，用错会少一层，报 `Cannot find module`）；
 - 片段里带了 `initializationOptions` 的**必须原样抄、不要省略**：那是服务器找依赖的路径。TypeScript 缺了 `tsserver.path` 就只会去工作区里找 `typescript`，在没有 ts 依赖的仓库（例如 Java 项目）里会启动失败；
 - 一个扩展名只能归一个服务器，别和已有的 `servers.*` 重复（重复了 DSH 启动会报 `LSP_CONFLICT`）；
-- 不要给 `extensionToLanguage` 加 `.java`——Java 由 `dsh-lsp-java` 负责；
+- 不要给 `extensionToLanguage` 加 `.java`——Java 由 `dsh-lsp-java` 负责；`.kt` / `.kts` 归 `dsh-lsp-kotlin`；
 - 改完确认 YAML 能解析（缩进用空格，不要 Tab）。
 
 ## 4. 先自测再重启（不要跳过）

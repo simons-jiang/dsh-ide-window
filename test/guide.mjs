@@ -72,6 +72,7 @@ for (const [needle, label] of [
   ['"capabilities"', 'PHP: has a preflight initialize'],
 ]) check(lspPhpInstall.includes(needle), `PHP guide: ${label}`)
 
+
 // 导航引导：AI 要照着装的每一步都得在（服务器现在是 dsh-lsp-java 这个 npm 包）。
 for (const [needle, label] of [
   ['## 0.', 'starts by probing the machine'],

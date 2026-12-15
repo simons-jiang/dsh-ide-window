@@ -452,7 +452,7 @@ async function ideWithSnippets(store, locations) {
   const outlines = new Map()
   const outlineOf = (path) => {
     // 只问有符号解析器的语言；其余保持 null，走文本兜底。
-    if (typeof path !== 'string' || !/\.(java|php)$/i.test(path)) return Promise.resolve(null)
+    if (typeof path !== 'string' || !/\.(java|php|kt|kts)$/i.test(path)) return Promise.resolve(null)
     let pending = outlines.get(path)
     if (pending === undefined) {
       pending = ideSymbolsOf(store.getState().rootPath, path)

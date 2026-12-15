@@ -638,6 +638,7 @@
   "lspNoteSql": "sqls needs its own configuration file (usually `~/.config/sqls/config.yml`) for cross-database and cross-table jumps; without it only in-file navigation works.",
   "lspNoteData": "Each of the three servers handles one family of extensions; keep only the ones you use. `<node>`/`<prefix>` as for TypeScript.",
   "lspNotePhp": "Read-only PHP language server: definition / references / implementation / hover. Its index lives under `~/.dsh/lsp-data/dsh-lsp-php`, never in the project; no PHP or Composer is required, and `vendor/` is resolved on demand through Composer autoload.",
+  "lspNoteKotlin": "Read-only Kotlin language server (tree-sitter index): definition / references / implementation / hover + document outline. Its index lives under `~/.dsh/lsp-data/dsh-lsp-kotlin`, never in the project; no JDK, no Gradle/Maven import, no stdlib or external jar lookup (workspace `.kt` / `.kts` only). `<node>` / `<prefix>` as for TypeScript. Precision is syntax-level heuristics with no generic substitution; there is no completion or diagnostics.",
   "settingsLspNotInstalled": "No installed dsh-lsp-java was found (~/.local/lib/dsh-lsp or the global npm directory)",
   "settingsLspUpdateStale": "Still {to} after the install (expected {latest})",
   "visionUsagesOne": "{count} usage",

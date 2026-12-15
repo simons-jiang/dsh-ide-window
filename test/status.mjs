@@ -10,7 +10,7 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, dshLayoutOf, lspPipelineReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, dshLayoutOf, lspPipelineReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine, symbolPackageOf } from '../index.js'
 import { macPlatform, windowsPlatform, platform } from '../platform/index.js'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -304,6 +304,13 @@ check(shellCommandLine('npm', ['install', '--prefix', '/Users/x/My Dir'])
   'an argument with a space is quoted')
 check(shellCommandLine('npm.cmd', ['install', '-g', 'dsh-lsp-java@latest']) === 'npm.cmd install -g dsh-lsp-java@latest',
   'the Windows launcher keeps its own name')
+
+console.log('\n/dsh-ide/symbols 的扩展名 → 语言服务器包')
+check(symbolPackageOf('src/A.java') === 'dsh-lsp-java', '.java goes to dsh-lsp-java')
+check(symbolPackageOf('src/A.kt') === 'dsh-lsp-kotlin', '.kt goes to dsh-lsp-kotlin')
+check(symbolPackageOf('src/build.gradle.kts') === 'dsh-lsp-kotlin', '.kts goes to dsh-lsp-kotlin')
+check(symbolPackageOf('src/A.PHP') === 'dsh-lsp-php', 'the extension match is case-insensitive')
+check(symbolPackageOf('README.md') === '' && symbolPackageOf('Makefile') === '', 'a file without a mapped extension is unsupported')
 
 console.log(failures === 0 ? '\nall status checks passed' : `\n${failures} status check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

@@ -288,8 +288,8 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store, pipeli
     }
     const rect = langButtonRef.current?.getBoundingClientRect()
     if (rect === undefined) return
-    // 下面放不下就往上弹：菜单 9 项约 300px，别让它探出视口。
-    const estimate = 300
+    // 下面放不下就往上弹：菜单 11 项约 330px，别让它探出视口。
+    const estimate = 330
     const below = Math.round(rect.bottom + 4)
     const viewport = Number(globalThis.innerHeight) || 0
     setLangMenu({

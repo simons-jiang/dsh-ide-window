@@ -3022,16 +3022,18 @@ async function packageDirectoryOf(packageName) {
 const SYMBOL_PACKAGES = new Map([
   ['.java', 'dsh-lsp-java'],
   ['.php', 'dsh-lsp-php'],
+  ['.kt', 'dsh-lsp-kotlin'],
+  ['.kts', 'dsh-lsp-kotlin'],
 ])
 
 /** `file` → the server package that can outline it, or ''. */
-function symbolPackageOf(file) {
+export function symbolPackageOf(file) {
   const dot = String(file ?? '').lastIndexOf('.')
   return dot < 0 ? '' : SYMBOL_PACKAGES.get(String(file).slice(dot).toLowerCase()) ?? ''
 }
 
 /**
- * 已安装的 `dsh-lsp-java` 的目录符号模块，加载一次。
+ * 已安装的语言服务器（dsh-lsp-java / dsh-lsp-php / dsh-lsp-kotlin）的目录符号模块，加载一次。
  *
  * 0.0.3 之前的版本没有 `src/symbols.mjs`：旧安装一律返回 `null`，调用方退回
  * 正则判定（功能不消失，只是不够精确）。
