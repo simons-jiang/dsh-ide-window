@@ -270,6 +270,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 ## 四、功能清单（都已实现并自测）
 
 ### 4.1 工作区与代码视图
+- **返回对话按钮**：工具栏最左的对话泡泡图标（`iw-back-chat`，`title` 走 `ideShortcutTip`）。按钮 28×28、16px 图标、1px regular 描边，与窗口条相邻的侧栏开关 / 新建会话同为 DSH `.iconButton` 规格；网页版它就是工具栏第一颗按钮。macOS / Windows 桌面端窗口条占掉一部分顶部留白（`--dsh-frame-top-clearance`），靠 `data-platform='darwin'` / `data-windows-titlebar` 选择器把它绝对定位到窗口条里：macOS `top: 11px; left: var(--dsh-frame-leading-clearance, 8px)`（变量连控件后的 8px 空气一起算，直接接上就是同一节奏），Windows 按剩余留白垂直居中、`left: 8px`。
 - 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；编辑器习惯的排序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
 - 文件树 VCS 着色：**有改动**的文件名蓝绿色（`#2fa79a`）、**新增/未跟踪**棕红色（`#b35f3d`）；数据来自 `/dsh-ide/status`（`state.vcs`，`path → 两位 porcelain 码`），在根目录确定、工作区变更帧（250ms 合并）、窗口聚焦、手动刷新时更新
 - 文件图标：文件夹 20px；`.java` 按声明类型显示 `C`/`I`/`E`/`@`/`R` 徽标（`/dsh-ide/kinds`）；其他文件是文档轮廓 + 语言色首字母
@@ -649,6 +650,8 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 | `code-workspace.gesture-chain` | gesture | ⌥+单击（三个动作互斥） |
 
 **加一条新快捷键**：只在 `05-shortcut-registry.js` 加一条，设置页自动出现；`key`/`sequence` 由 `90-apply.js` 的派发器处理。
+
+**按钮悬停提示**：凡是对应快捷键的按钮 / 菜单项，props 一律用 `ideShortcutTipAttributes(label, action, state, tr)` 生成（同时得到 `title` 与 `data-iw-tip`；`05-shortcut-registry.js` 的 `ideShortcutLabel` 按当前 `shortcutBindings`、平台和运行时算，文案模板是字典里的 `shortcutTip`），不要写死 `⌘2` 或 `双击 Shift`。`90-apply.js` 的 `IdeQuickTip` 常驻 `shell.overlay`：`pointerover` 到带 `data-iw-tip` 的控件时立即画 `iw-quicktip` 气泡，并临时摘掉 `title`（否则浏览器约 500ms 后还会再弹一次），离开 / 点击 / 滚动 / 按键时还原；工具栏 `IdeToolButton` 与标签页「对话」也自己带上了 `data-iw-tip`。已接：对话表头入口、侧栏底部入口、标签页「对话」、工具栏搜索、文件树 / 源码右键里的查找 / 复制引用 / 打开表、Search Everywhere 的返回与截图操作、悬浮球与悬浮卡（收起 / Git / 终端）、Git 窗口关闭按钮。改键后提示会即时更新；`test/harness.mjs` 锁住默认值、Web 默认值、序列、改键、提示位置和这些调用点。
 
 ---
 

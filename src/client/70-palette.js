@@ -1080,6 +1080,7 @@ function IdePalette({ store, tr, actions, onClose }) {
               key: entry.key,
               type: 'button',
               className: index === active ? 'iw-palette-row active' : 'iw-palette-row',
+              ...ideShortcutTipAttributes(entry.label, entry.kind === 'actions' ? entry.action?.shortcut : undefined, store.getState(), tr),
               onMouseEnter: () => setCursor(index),
               onClick: () => runEntry(entry),
             }, [

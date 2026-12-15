@@ -164,6 +164,7 @@ window.__ModuleLoader__.load({
     "noSourceInJar": "No sources in that jar",
     "shortcutToggle": "Code workspace: open / close",
     "shortcutBackToChat": "Code workspace: back to conversation",
+    "shortcutTip": "{label} ({shortcut})",
     "gestureSection": "Shortcuts",
     "gestureSectionHint": "Every shortcut of this plugin, viewable and editable here (kept out of DSH's own list)",
     "gestureEdit": "View",
@@ -1047,6 +1048,7 @@ window.__ModuleLoader__.load({
     "noSourceInJar": "该 jar 没有源码",
     "shortcutToggle": "代码工作区: 打开 / 关闭",
     "shortcutBackToChat": "代码工作区: 返回对话",
+    "shortcutTip": "{label}（{shortcut}）",
     "gestureSection": "快捷键",
     "gestureSectionHint": "本插件的全部快捷键，就在这里查看与修改（不占用 DSH 自己的快捷键列表）",
     "gestureEdit": "查看",
@@ -1823,6 +1825,47 @@ const IDE_CSS = `
   border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
   background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #212429));
 }
+/* 返回对话：网页版是工具栏最左边的图标按钮；桌面端窗口条下方属于插件自己的
+   顶部留白（--dsh-frame-top-clearance），把它放到侧栏控件（leading clearance）
+   右边，才占得上左上角的空位。窗口条不存在的网页环境仍留在工具栏里。 */
+.iw-back-chat {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .iw-back-chat:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.iw-back-chat:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: 1px;
+}
+html[data-platform='darwin'] .iw-root .iw-back-chat,
+html[data-windows-titlebar] .iw-root .iw-back-chat {
+  position: absolute;
+  z-index: 6;
+  -webkit-app-region: no-drag;
+}
+/* macOS 的 leadingSeat 也是 top: 11px；clearance 已经把控件后的 8px 空气算进去，
+   所以直接接在它后面就是同样的 8px 节奏。 */
+html[data-platform='darwin'] .iw-root .iw-back-chat {
+  top: 11px;
+  left: var(--dsh-frame-leading-clearance, 8px);
+}
+html[data-windows-titlebar] .iw-root .iw-back-chat {
+  top: calc((var(--dsh-frame-top-clearance, 0px) - 28px) / 2);
+  left: 8px;
+}
 .iw-project {
   position: relative;
   display: flex;
@@ -1885,6 +1928,33 @@ const IDE_CSS = `
 .iw-btn:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
   outline-offset: 1px;
+}
+/* 快捷键等提示不再等原生 title：IdeQuickTip 用同一份文字画这个气泡。 */
+.iw-quicktip {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 3px 7px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-tooltip-bg);
+  color: var(--dsw-alias-tooltip-label);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  animation: iw-quicktip-in 150ms var(--ds-ease-in-out);
+}
+@keyframes iw-quicktip-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iw-quicktip { animation: none; }
 }
 .iw-workarea {
   flex: 1 1 auto;
@@ -7470,6 +7540,24 @@ function IdeChatIcon({ size = 15 }) {
   ])
 }
 
+/**
+ * 窗口条上的返回对话泡泡。
+ *
+ * 标签页里那颗 13px 的对话泡泡放大到 16 网格（1.25 倍），保持气泡加尾巴
+ * 的轮廓不变；旁边两颗 DSH 图标是 1px 描边的 regular 图标，所以这里也用
+ * 1px 描边，免得放大后比邻居粗一圈。
+ */
+function IdeWindowChatIcon({ size = 16 }) {
+  return ideSvg(size, [
+    h('path', {
+      key: 'a',
+      d: 'M2.6 4.2c0-.8.6-1.4 1.4-1.4h8c.8 0 1.4.6 1.4 1.4v5.2c0 .8-.6 1.4-1.4 1.4H7.6L4.4 13v-2.2c-1 0-1.8-.6-1.8-1.4V4.2Z',
+      transform: 'translate(8 8) scale(1.25) translate(-8 -8)',
+      vectorEffect: 'non-scaling-stroke',
+    }),
+  ], 1)
+}
+
 
 /** Reference jump toggle: a chain link. */
 function IdeLinkIcon({ size = 15 }) {
@@ -7928,6 +8016,62 @@ function ideSequenceHit(last, event, sequence, windowMs) {
 function ideShortcutDefault(command, runtime) {
   const table = command?.defaults ?? {}
   return (runtime === 'web' ? table.web : table.desktop) ?? table.desktop ?? null
+}
+
+/** One binding as one readable keycap string: `⌘⇧S` on macOS, `Ctrl+Shift+S` elsewhere. */
+function ideBindingLabel(binding, platform) {
+  const keys = ideBindingKeys(binding, platform)
+  return keys.length === 0 ? '' : keys.join(platform === 'macos' ? '' : '+')
+}
+
+/**
+ * The shortcut currently in force for one command, ready to show in a tooltip.
+ *
+ * `command` is a registry entry, or its `id` / `action`; a string is handy at
+ * call sites that do not already have the entry. Gestures have no standalone
+ * keycap and return an empty string. User overrides are honoured, so a tooltip
+ * follows a rebind without a reload.
+ */
+function ideShortcutLabel(command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  const entry = typeof command === 'string'
+    ? IDE_SHORTCUTS.find((item) => item.id === command || item.action === command)
+    : command
+  if (entry === undefined || entry === null) return ''
+  if (entry.kind === 'sequence') {
+    const sequence = state?.shortcutBindings?.[entry.id] ?? ideSequenceDefault(entry, runtime)
+    return ideSequenceLabel(sequence, tr)
+  }
+  if (entry.kind !== 'key') return ''
+  const binding = state?.shortcutBindings?.[entry.id] ?? ideShortcutDefault(entry, runtime)
+  return ideBindingLabel(binding, platform)
+}
+
+/**
+ * A button's hover text with its current shortcut appended.
+ *
+ * The label is the button's own localized name; the wrapper adds the locale's
+ * punctuation around the live keycap text. When the command is unbound (or the
+ * entry is a gesture), the plain label is returned.
+ */
+function ideShortcutTip(label, command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  const shortcut = ideShortcutLabel(command, state, tr, platform, runtime)
+  if (shortcut === '') return label
+  if (typeof tr === 'function') return tr('shortcutTip', { label, shortcut })
+  return `${label} (${shortcut})`
+}
+
+/**
+ * The props for a control whose shortcut hint should appear immediately.
+ *
+ * Keeping `title` gives the browser its own accessible fallback (and keeps the
+ * existing title assertions working); `data-iw-tip` is what the always-mounted
+ * `IdeQuickTip` listens for, so the visible bubble no longer waits for the
+ * browser's native ~500ms title delay. An absent command produces no tip.
+ */
+function ideShortcutTipAttributes(label, command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  if (command === undefined || command === null) return {}
+  const tip = ideShortcutTip(label, command, state, tr, platform, runtime)
+  return { title: tip, 'data-iw-tip': tip }
 }
 
 // ---- 06-platform.js ------------------------------------------------------
@@ -11924,6 +12068,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
     key: 'copy-ref-chat',
     icon: IdeAtIcon,
     label: tr('treeReferenceToChat'),
+    shortcut: 'copy-reference',
     run: then(() => {
       // 文件级引用就是类名（com.x.Y）；不是源码时交给 @路径 兜底。
       const reference = ideCodeReferenceOf(path, '')
@@ -11940,6 +12085,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
       key: 'data-window',
       icon: IdeLinkIcon,
       label: tr('treeOpenInDataWindow'),
+      shortcut: 'open-table',
       run: then(() => { void ideDataWindowOpenEntity(store, tr, root, path) }),
     })
   }
@@ -11970,6 +12116,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: item.run,
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),
@@ -12261,10 +12408,12 @@ function ideGestureMatches(configured, detected, platform) {
   return platform !== 'macos' && configured === 'meta' && detected === 'ctrl'
 }
 
-function IdeChatTab({ onOpen, tr }) {
+function IdeChatTab({ onOpen, title, tr }) {
+  const label = title ?? tr('backToChatHint')
   return h('div', {
     className: 'iw-tab chat',
-    title: tr('backToChatHint'),
+    title: label,
+    'data-iw-tip': label,
     role: 'tab',
     tabIndex: 0,
     onClick: onOpen,
@@ -12337,7 +12486,12 @@ function IdeTabStrip({ store, state, tr, onBackToChat }) {
     store,
     tr,
   }))
-  return h('div', { className: 'iw-tabs', role: 'tablist' }, [h(IdeChatTab, { key: 'chat', onOpen: onBackToChat, tr }), ...tabs])
+  return h('div', { className: 'iw-tabs', role: 'tablist' }, [h(IdeChatTab, {
+    key: 'chat',
+    onOpen: onBackToChat,
+    title: ideShortcutTip(tr('backToChatHint'), 'back', state, tr),
+    tr,
+  }), ...tabs])
 }
 
 /** Dimmable path breadcrumb; the file name is the only non-shrinking part. */
@@ -14635,6 +14789,7 @@ function IdeToolButton({ title, on, onClick, children, disabled }) {
     type: 'button',
     className: `iw-btn${on === true ? ' on' : ''}`,
     title,
+    'data-iw-tip': title,
     'aria-label': title,
     onClick,
     disabled: disabled === true,
@@ -14650,7 +14805,7 @@ function IdeHeaderEntry({ t, store, translate, openPanel }) {
   return h('button', {
     type: 'button',
     className: `iw-header-entry${active ? ' active' : ''}`,
-    title: `${tr('title')}  ⌘2`,
+    ...ideShortcutTipAttributes(tr('title'), 'toggle', state, tr),
     onClick: () => {
       if (typeof openPanel === 'function') openPanel()
     },
@@ -14716,8 +14871,18 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 }
 
 /** The toolbar. */
-function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar }) {
+function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat }) {
   return h('div', { className: 'iw-toolbar' }, [
+    h('button', {
+      key: 'back-chat',
+      type: 'button',
+      className: 'iw-back-chat',
+      ...ideShortcutTipAttributes(tr('backToChatHint'), 'back', state, tr),
+      'aria-label': tr('backToChatHint'),
+      onClick: () => {
+        if (typeof onBackToChat === 'function') onBackToChat()
+      },
+    }, h(IdeWindowChatIcon, { size: 16 })),
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
     // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
     h(IdeGitChip, { key: 'git', store, state, tr }),
@@ -14755,7 +14920,7 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
     }, h(IdeRefreshIcon, { size: 15 })),
     h(IdeToolButton, {
       key: 'search',
-      title: tr('paletteHint'),
+      title: ideShortcutTip(tr('shortcutSearchEverywhere'), 'palette', state, tr),
       onClick: () => store.setPaletteOpen(true),
     }, h(IdeSearchIcon, { size: 15 })),
     h(IdeToolButton, {
@@ -15333,7 +15498,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     },
   }, [
     h(IdeStyles, { key: 'style' }),
-    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar }),
+    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat }),
     h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
@@ -18671,7 +18836,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
         key: 'close',
         type: 'button',
         className: 'iw-gw-icon',
-        title: tr('gitWindowClose'),
+        ...ideShortcutTipAttributes(tr('gitWindowClose'), 'git-window', state, tr),
         'aria-label': tr('gitWindowClose'),
         onClick: () => store.setGitWindowOpen(false),
       }, h(IdeCloseIcon, { size: 11 })),
@@ -20712,6 +20877,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       key: 'find',
       icon: IdeSearchIcon,
       label: tr('menuFind'),
+      shortcut: 'find-in-file',
       run: run(() => store.setFindRequest({ query: String(name) })),
     },
   ]
@@ -20722,6 +20888,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
         key: 'data-window-table',
         icon: IdeFileIcon,
         label: tr('symbolMenuOpenTableInDataWindow'),
+        shortcut: 'open-table',
         run: run(() => { void ideDataWindowOpenEntity(store, tr, state.rootPath, menu.path) }),
       })
     }
@@ -20730,6 +20897,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
         key: 'data-window',
         icon: IdeLinkIcon,
         label: tr('symbolMenuOpenInDataWindow'),
+        shortcut: 'open-table',
         run: run(() => {
           void ideDataWindowOpenMapper(store, tr, state.rootPath, menu.path, symbolName, menu.line)
         }),
@@ -20739,6 +20907,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       key: 'chat',
       icon: IdeAtIcon,
       label: tr('symbolMenuReferenceToChat'),
+      shortcut: 'copy-reference',
       run: withReference((reference) => {
         void onReferenceToChat(menu.path, false, lineSuffix, reference)
       }),
@@ -20767,6 +20936,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: item.run,
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),
@@ -20793,6 +20963,7 @@ function IdeGutterMenu({ store, state, tr }) {
       key: 'find',
       icon: IdeSearchIcon,
       label: tr('menuFind'),
+      shortcut: 'find-in-file',
       run: () => store.setFindRequest({ query: selection }),
     }]
     : [
@@ -20806,6 +20977,7 @@ function IdeGutterMenu({ store, state, tr }) {
         key: 'find',
         icon: IdeSearchIcon,
         label: tr('menuFind'),
+        shortcut: 'find-in-file',
         run: () => store.setFindRequest({ query: selection }),
       },
     ]
@@ -20832,6 +21004,7 @@ function IdeGutterMenu({ store, state, tr }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: run(item.run),
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),
@@ -24376,6 +24549,7 @@ function IdePalette({ store, tr, actions, onClose }) {
               key: entry.key,
               type: 'button',
               className: index === active ? 'iw-palette-row active' : 'iw-palette-row',
+              ...ideShortcutTipAttributes(entry.label, entry.kind === 'actions' ? entry.action?.shortcut : undefined, store.getState(), tr),
               onMouseEnter: () => setCursor(index),
               onClick: () => runEntry(entry),
             }, [
@@ -28651,17 +28825,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [dockHover])
   // The orange Git bubble shows its live binding; rebinding it in Settings
   // updates the cap without touching the fan.
-  const gitCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.git-window')
-  const gitBinding = state.shortcutBindings?.['dsh-ide-window.git-window']
-    ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
-  const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
-    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  const gitBindingLabel = ideShortcutLabel('git-window', state)
   // 第二颗圆钮是终端，键帽和 Git 钮一样实时跟随设置。
-  const terminalCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.terminal')
-  const terminalBinding = state.shortcutBindings?.['dsh-ide-window.terminal']
-    ?? ideShortcutDefault(terminalCommand, ideRuntimeContext.runtime)
-  const terminalBindingLabel = ideBindingKeys(terminalBinding, ideRuntimeContext.platform)
-    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  const terminalBindingLabel = ideShortcutLabel('float-terminal', state)
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
   // 放在 store 里，悬停弧线的终端钮和 Alt+2 才能打开同一面。
   const face = state.floatFace === 'terminal' ? 'terminal' : 'chat'
@@ -29155,6 +29321,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   // 终端会拿到真实 shell，只有完全权限会话才允许打开；快捷键在卡片外，靠
   // 这个镜像值判断。
   const canOpenTerminal = permission === 'danger-full-access'
+  const terminalToggleLabel = !canOpenTerminal && face !== 'terminal'
+    ? tr('floatTerminalNeedsFull')
+    : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'))
   useEffect(() => {
     store.setFloatPermission(permission)
   }, [permission, store])
@@ -30116,7 +30285,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         store.setFloatFace('chat')
         store.setFloatCollapsed(false)
       },
-      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      ...ideShortcutTipAttributes(waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'), 'float-toggle', state, tr),
       'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
       'aria-haspopup': 'menu',
       'aria-expanded': dockHover,
@@ -30170,7 +30339,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           '--iw-dock-i': '0',
         },
         onClick: toggleGit,
-        title: gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+        ...ideShortcutTipAttributes(gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'), 'git-window', state, tr),
         'aria-label': gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
       }, [
         h(IdeBranchIcon, { key: 'ic', size: 15 }),
@@ -30196,7 +30365,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           store.setFloatOpen(true)
           store.setFloatCollapsed(false)
         },
-        title: canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+        ...ideShortcutTipAttributes(canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'), 'float-terminal', state, tr),
         'aria-label': canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
       }, [
         h(IdeTerminalIcon, { key: 'ic', size: 15 }),
@@ -30251,12 +30420,8 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             className: `iw-float-icon${face === 'terminal' ? ' on' : ''}`,
             // 已经在终端面时仍可返回对话；从对话切到终端才受权限限制。
             disabled: !canOpenTerminal && face !== 'terminal',
-            title: !canOpenTerminal && face !== 'terminal'
-              ? tr('floatTerminalNeedsFull')
-              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
-            'aria-label': !canOpenTerminal && face !== 'terminal'
-              ? tr('floatTerminalNeedsFull')
-              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
+            ...ideShortcutTipAttributes(terminalToggleLabel, 'float-terminal', state, tr),
+            'aria-label': terminalToggleLabel,
             'aria-pressed': face === 'terminal' ? 'true' : 'false',
             onClick: () => {
               setMenu('')
@@ -30280,7 +30445,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             key: 'shrink',
             type: 'button',
             className: 'iw-float-icon',
-            title: tr('floatCollapse'),
+            ...ideShortcutTipAttributes(tr('floatCollapse'), 'float-toggle', state, tr),
             'aria-label': tr('floatCollapse'),
             onClick: () => store.setFloatCollapsed(true),
           }, '–'),
@@ -30762,10 +30927,132 @@ function idePanelTakenByOther() {
   return typeof owner === 'string' && owner !== '' && owner !== IDE_PANEL_ID
 }
 
+/**
+ * Where the instant tooltip sits: above the anchor when there is room,
+ * otherwise below it (toolbar controls live on the top edge). Clamp both axes
+ * inside the viewport. 8px matches DSH's own Tooltip gap and margin.
+ */
+function ideQuickTipPlace(anchor, width, height, viewportWidth, viewportHeight) {
+  const margin = 8
+  const gap = 8
+  const above = anchor.top - gap - height
+  const below = anchor.bottom + gap
+  const top = above >= margin
+    ? above
+    : (below + height <= viewportHeight - margin
+      ? below
+      : Math.max(margin, viewportHeight - margin - height))
+  const centered = anchor.left + anchor.width / 2 - width / 2
+  const left = Math.max(margin, Math.min(centered, viewportWidth - width - margin))
+  return { left, top }
+}
+
+/**
+ * 插件内 `data-iw-tip` 控件的即时悬停提示。
+ *
+ * 原生 title 的等待时间由浏览器固定（半秒以上），快捷键说明不能等它。
+ * 这个组件挂在 shell 层只监听本插件标记过的控件：进入时立刻用自己的气泡
+ * 显示 title 文本，同时临时摘掉 title，避免浏览器稍后又弹一遍；离开、点击、
+ * 滚动或失焦时还原。
+ */
+function IdeQuickTip() {
+  const [tip, setTip] = useState(null)
+  const activeRef = useRef(null)
+  const bubbleRef = useRef(null)
+  const seqRef = useRef(0)
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const restore = () => {
+      const active = activeRef.current
+      if (active === null) return
+      activeRef.current = null
+      if (active.host.isConnected) active.host.setAttribute('title', active.title)
+    }
+    const hide = () => {
+      if (activeRef.current === null) return
+      restore()
+      setTip(null)
+    }
+    const onOver = (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      const host = target === null ? null : target.closest('[data-iw-tip]')
+      if (host === activeRef.current?.host) return
+      if (host === null) {
+        if (activeRef.current !== null) hide()
+        return
+      }
+      const text = host.getAttribute('title') ?? ''
+      if (text.trim() === '') return
+      restore()
+      activeRef.current = { host, title: text }
+      host.removeAttribute('title')
+      const rect = host.getBoundingClientRect()
+      seqRef.current += 1
+      setTip({
+        id: seqRef.current,
+        text,
+        anchor: { left: rect.left, top: rect.top, width: rect.width, bottom: rect.bottom },
+      })
+    }
+    const onOut = (event) => {
+      const active = activeRef.current
+      if (active === null) return
+      const next = event.relatedTarget
+      if (next instanceof Node && active.host.contains(next)) return
+      hide()
+    }
+    document.addEventListener('pointerover', onOver, true)
+    document.addEventListener('pointerout', onOut, true)
+    document.addEventListener('pointerdown', hide, true)
+    document.addEventListener('keydown', hide, true)
+    document.addEventListener('scroll', hide, true)
+    globalThis.addEventListener('resize', hide)
+    globalThis.addEventListener('blur', hide)
+    return () => {
+      document.removeEventListener('pointerover', onOver, true)
+      document.removeEventListener('pointerout', onOut, true)
+      document.removeEventListener('pointerdown', hide, true)
+      document.removeEventListener('keydown', hide, true)
+      document.removeEventListener('scroll', hide, true)
+      globalThis.removeEventListener('resize', hide)
+      globalThis.removeEventListener('blur', hide)
+      restore()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (tip === null || tip.left !== undefined) return
+    const node = bubbleRef.current
+    if (node === null) return
+    const width = node.getBoundingClientRect().width
+    const height = node.getBoundingClientRect().height
+    const placed = ideQuickTipPlace(
+      tip.anchor,
+      width,
+      height,
+      Number(globalThis.innerWidth) || 0,
+      Number(globalThis.innerHeight) || 0,
+    )
+    setTip((current) => (current !== null && current.id === tip.id ? { ...current, ...placed } : current))
+  }, [tip])
+
+  if (tip === null) return null
+  return h('div', {
+    key: tip.id,
+    ref: bubbleRef,
+    className: 'iw-quicktip',
+    role: 'tooltip',
+    style: tip.left === undefined
+      ? { left: '0px', top: '0px', visibility: 'hidden', pointerEvents: 'none' }
+      : { left: `${tip.left}px`, top: `${tip.top}px`, pointerEvents: 'none' },
+  }, tip.text)
+}
+
 /** The always-available sidebar-foot control. */
 function IdeFooterAction({ t, wide, store, translate, openPanel, backToChat }) {
   const tr = ideTranslateOf({ t, translate })
-  void store
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const onClick = () => {
     const layout = store.layout()
     const active = layout?.panelInfo?.getSnapshot?.()?.activePanelId
@@ -30778,7 +31065,7 @@ function IdeFooterAction({ t, wide, store, translate, openPanel, backToChat }) {
       key: 'button',
       type: 'button',
       className: 'iw-btn',
-      title: tr('title'),
+      ...ideShortcutTipAttributes(tr('title'), 'toggle', state, tr),
       'aria-label': tr('title'),
       onClick,
       style: wide === true ? { padding: '0 8px', gap: '6px' } : { minWidth: '26px', padding: '0 4px' },
@@ -31276,10 +31563,10 @@ function apply(ctx) {
     { id: 'refresh', labelKey: 'paletteActionRefresh', run: () => store.refreshAll() },
     { id: 'jump', labelKey: 'paletteActionJump', run: () => store.setJumpEnabled(!store.getState().jumpEnabled) },
     { id: 'closeTabs', labelKey: 'paletteActionCloseTabs', run: () => store.closeAllTabs() },
-    { id: 'back', labelKey: 'paletteActionBack', run: () => backToChat() },
+    { id: 'back', labelKey: 'paletteActionBack', shortcut: 'back', run: () => backToChat() },
     // Kept in the list on every runtime: in a browser the entry explains why the
     // feature needs the desktop app instead of silently doing nothing.
-    { id: 'screenshot', labelKey: 'paletteActionScreenshot', run: () => { void startScreenshot() } },
+    { id: 'screenshot', labelKey: 'paletteActionScreenshot', shortcut: 'screenshot', run: () => { void startScreenshot() } },
     { id: 'diagnostics', labelKey: 'paletteActionDiagnostics', run: () => { void exportDiagnostics() } },
   ]
 
@@ -32285,6 +32572,15 @@ function apply(ctx) {
       onClose: screenshotClose,
     }),
   }, IdeScreenshotEditor)), 'dsh-ide-window: screenshot editor')
+
+  // 原生 title 的显示延迟太长；快捷键等悬停文字由这个常驻浮层立即显示。
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: `${IDE_NS}:quicktip`,
+    order: 70,
+    registrant: IDE_NS,
+    inject: () => ({}),
+  }, IdeQuickTip)), 'dsh-ide-window: instant shortcut tips')
 
 
   /**

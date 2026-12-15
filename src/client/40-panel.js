@@ -35,6 +35,7 @@ function IdeToolButton({ title, on, onClick, children, disabled }) {
     type: 'button',
     className: `iw-btn${on === true ? ' on' : ''}`,
     title,
+    'data-iw-tip': title,
     'aria-label': title,
     onClick,
     disabled: disabled === true,
@@ -50,7 +51,7 @@ function IdeHeaderEntry({ t, store, translate, openPanel }) {
   return h('button', {
     type: 'button',
     className: `iw-header-entry${active ? ' active' : ''}`,
-    title: `${tr('title')}  ⌘2`,
+    ...ideShortcutTipAttributes(tr('title'), 'toggle', state, tr),
     onClick: () => {
       if (typeof openPanel === 'function') openPanel()
     },
@@ -116,8 +117,18 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 }
 
 /** The toolbar. */
-function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar }) {
+function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat }) {
   return h('div', { className: 'iw-toolbar' }, [
+    h('button', {
+      key: 'back-chat',
+      type: 'button',
+      className: 'iw-back-chat',
+      ...ideShortcutTipAttributes(tr('backToChatHint'), 'back', state, tr),
+      'aria-label': tr('backToChatHint'),
+      onClick: () => {
+        if (typeof onBackToChat === 'function') onBackToChat()
+      },
+    }, h(IdeWindowChatIcon, { size: 16 })),
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
     // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
     h(IdeGitChip, { key: 'git', store, state, tr }),
@@ -155,7 +166,7 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
     }, h(IdeRefreshIcon, { size: 15 })),
     h(IdeToolButton, {
       key: 'search',
-      title: tr('paletteHint'),
+      title: ideShortcutTip(tr('shortcutSearchEverywhere'), 'palette', state, tr),
       onClick: () => store.setPaletteOpen(true),
     }, h(IdeSearchIcon, { size: 15 })),
     h(IdeToolButton, {
@@ -733,7 +744,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     },
   }, [
     h(IdeStyles, { key: 'style' }),
-    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar }),
+    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat }),
     h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })

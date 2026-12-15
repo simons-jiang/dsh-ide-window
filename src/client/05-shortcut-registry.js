@@ -294,3 +294,59 @@ function ideShortcutDefault(command, runtime) {
   const table = command?.defaults ?? {}
   return (runtime === 'web' ? table.web : table.desktop) ?? table.desktop ?? null
 }
+
+/** One binding as one readable keycap string: `⌘⇧S` on macOS, `Ctrl+Shift+S` elsewhere. */
+function ideBindingLabel(binding, platform) {
+  const keys = ideBindingKeys(binding, platform)
+  return keys.length === 0 ? '' : keys.join(platform === 'macos' ? '' : '+')
+}
+
+/**
+ * The shortcut currently in force for one command, ready to show in a tooltip.
+ *
+ * `command` is a registry entry, or its `id` / `action`; a string is handy at
+ * call sites that do not already have the entry. Gestures have no standalone
+ * keycap and return an empty string. User overrides are honoured, so a tooltip
+ * follows a rebind without a reload.
+ */
+function ideShortcutLabel(command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  const entry = typeof command === 'string'
+    ? IDE_SHORTCUTS.find((item) => item.id === command || item.action === command)
+    : command
+  if (entry === undefined || entry === null) return ''
+  if (entry.kind === 'sequence') {
+    const sequence = state?.shortcutBindings?.[entry.id] ?? ideSequenceDefault(entry, runtime)
+    return ideSequenceLabel(sequence, tr)
+  }
+  if (entry.kind !== 'key') return ''
+  const binding = state?.shortcutBindings?.[entry.id] ?? ideShortcutDefault(entry, runtime)
+  return ideBindingLabel(binding, platform)
+}
+
+/**
+ * A button's hover text with its current shortcut appended.
+ *
+ * The label is the button's own localized name; the wrapper adds the locale's
+ * punctuation around the live keycap text. When the command is unbound (or the
+ * entry is a gesture), the plain label is returned.
+ */
+function ideShortcutTip(label, command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  const shortcut = ideShortcutLabel(command, state, tr, platform, runtime)
+  if (shortcut === '') return label
+  if (typeof tr === 'function') return tr('shortcutTip', { label, shortcut })
+  return `${label} (${shortcut})`
+}
+
+/**
+ * The props for a control whose shortcut hint should appear immediately.
+ *
+ * Keeping `title` gives the browser its own accessible fallback (and keeps the
+ * existing title assertions working); `data-iw-tip` is what the always-mounted
+ * `IdeQuickTip` listens for, so the visible bubble no longer waits for the
+ * browser's native ~500ms title delay. An absent command produces no tip.
+ */
+function ideShortcutTipAttributes(label, command, state, tr, platform = ideRuntimeContext.platform, runtime = ideRuntimeContext.runtime) {
+  if (command === undefined || command === null) return {}
+  const tip = ideShortcutTip(label, command, state, tr, platform, runtime)
+  return { title: tip, 'data-iw-tip': tip }
+}

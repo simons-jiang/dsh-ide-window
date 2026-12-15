@@ -423,6 +423,24 @@ function IdeChatIcon({ size = 15 }) {
   ])
 }
 
+/**
+ * 窗口条上的返回对话泡泡。
+ *
+ * 标签页里那颗 13px 的对话泡泡放大到 16 网格（1.25 倍），保持气泡加尾巴
+ * 的轮廓不变；旁边两颗 DSH 图标是 1px 描边的 regular 图标，所以这里也用
+ * 1px 描边，免得放大后比邻居粗一圈。
+ */
+function IdeWindowChatIcon({ size = 16 }) {
+  return ideSvg(size, [
+    h('path', {
+      key: 'a',
+      d: 'M2.6 4.2c0-.8.6-1.4 1.4-1.4h8c.8 0 1.4.6 1.4 1.4v5.2c0 .8-.6 1.4-1.4 1.4H7.6L4.4 13v-2.2c-1 0-1.8-.6-1.8-1.4V4.2Z',
+      transform: 'translate(8 8) scale(1.25) translate(-8 -8)',
+      vectorEffect: 'non-scaling-stroke',
+    }),
+  ], 1)
+}
+
 
 /** Reference jump toggle: a chain link. */
 function IdeLinkIcon({ size = 15 }) {

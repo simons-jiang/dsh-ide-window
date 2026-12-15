@@ -2714,17 +2714,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [dockHover])
   // The orange Git bubble shows its live binding; rebinding it in Settings
   // updates the cap without touching the fan.
-  const gitCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.git-window')
-  const gitBinding = state.shortcutBindings?.['dsh-ide-window.git-window']
-    ?? ideShortcutDefault(gitCommand, ideRuntimeContext.runtime)
-  const gitBindingLabel = ideBindingKeys(gitBinding, ideRuntimeContext.platform)
-    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  const gitBindingLabel = ideShortcutLabel('git-window', state)
   // 第二颗圆钮是终端，键帽和 Git 钮一样实时跟随设置。
-  const terminalCommand = IDE_SHORTCUTS.find((entry) => entry.id === 'dsh-ide-window.terminal')
-  const terminalBinding = state.shortcutBindings?.['dsh-ide-window.terminal']
-    ?? ideShortcutDefault(terminalCommand, ideRuntimeContext.runtime)
-  const terminalBindingLabel = ideBindingKeys(terminalBinding, ideRuntimeContext.platform)
-    .join(ideRuntimeContext.platform === 'macos' ? '' : '+')
+  const terminalBindingLabel = ideShortcutLabel('float-terminal', state)
   // 卡片的两副面孔：对话 / 终端。终端借用 DSH 自己的 PTY（右侧终端同一套服务）。
   // 放在 store 里，悬停弧线的终端钮和 Alt+2 才能打开同一面。
   const face = state.floatFace === 'terminal' ? 'terminal' : 'chat'
@@ -3218,6 +3210,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   // 终端会拿到真实 shell，只有完全权限会话才允许打开；快捷键在卡片外，靠
   // 这个镜像值判断。
   const canOpenTerminal = permission === 'danger-full-access'
+  const terminalToggleLabel = !canOpenTerminal && face !== 'terminal'
+    ? tr('floatTerminalNeedsFull')
+    : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal'))
   useEffect(() => {
     store.setFloatPermission(permission)
   }, [permission, store])
@@ -4179,7 +4174,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         store.setFloatFace('chat')
         store.setFloatCollapsed(false)
       },
-      title: waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
+      ...ideShortcutTipAttributes(waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'), 'float-toggle', state, tr),
       'aria-label': waiting > 0 ? tr('floatApprovalBallHint') : tr('floatExpand'),
       'aria-haspopup': 'menu',
       'aria-expanded': dockHover,
@@ -4233,7 +4228,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           '--iw-dock-i': '0',
         },
         onClick: toggleGit,
-        title: gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
+        ...ideShortcutTipAttributes(gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'), 'git-window', state, tr),
         'aria-label': gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'),
       }, [
         h(IdeBranchIcon, { key: 'ic', size: 15 }),
@@ -4259,7 +4254,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           store.setFloatOpen(true)
           store.setFloatCollapsed(false)
         },
-        title: canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
+        ...ideShortcutTipAttributes(canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'), 'float-terminal', state, tr),
         'aria-label': canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'),
       }, [
         h(IdeTerminalIcon, { key: 'ic', size: 15 }),
@@ -4314,12 +4309,8 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             className: `iw-float-icon${face === 'terminal' ? ' on' : ''}`,
             // 已经在终端面时仍可返回对话；从对话切到终端才受权限限制。
             disabled: !canOpenTerminal && face !== 'terminal',
-            title: !canOpenTerminal && face !== 'terminal'
-              ? tr('floatTerminalNeedsFull')
-              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
-            'aria-label': !canOpenTerminal && face !== 'terminal'
-              ? tr('floatTerminalNeedsFull')
-              : (face === 'terminal' ? tr('floatBackToChat') : tr('floatTerminal')),
+            ...ideShortcutTipAttributes(terminalToggleLabel, 'float-terminal', state, tr),
+            'aria-label': terminalToggleLabel,
             'aria-pressed': face === 'terminal' ? 'true' : 'false',
             onClick: () => {
               setMenu('')
@@ -4343,7 +4334,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             key: 'shrink',
             type: 'button',
             className: 'iw-float-icon',
-            title: tr('floatCollapse'),
+            ...ideShortcutTipAttributes(tr('floatCollapse'), 'float-toggle', state, tr),
             'aria-label': tr('floatCollapse'),
             onClick: () => store.setFloatCollapsed(true),
           }, '–'),

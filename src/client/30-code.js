@@ -38,10 +38,12 @@ function ideGestureMatches(configured, detected, platform) {
   return platform !== 'macos' && configured === 'meta' && detected === 'ctrl'
 }
 
-function IdeChatTab({ onOpen, tr }) {
+function IdeChatTab({ onOpen, title, tr }) {
+  const label = title ?? tr('backToChatHint')
   return h('div', {
     className: 'iw-tab chat',
-    title: tr('backToChatHint'),
+    title: label,
+    'data-iw-tip': label,
     role: 'tab',
     tabIndex: 0,
     onClick: onOpen,
@@ -114,7 +116,12 @@ function IdeTabStrip({ store, state, tr, onBackToChat }) {
     store,
     tr,
   }))
-  return h('div', { className: 'iw-tabs', role: 'tablist' }, [h(IdeChatTab, { key: 'chat', onOpen: onBackToChat, tr }), ...tabs])
+  return h('div', { className: 'iw-tabs', role: 'tablist' }, [h(IdeChatTab, {
+    key: 'chat',
+    onOpen: onBackToChat,
+    title: ideShortcutTip(tr('backToChatHint'), 'back', state, tr),
+    tr,
+  }), ...tabs])
 }
 
 /** Dimmable path breadcrumb; the file name is the only non-shrinking part. */

@@ -2444,6 +2444,101 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const sequenceLabel = new Function(`${grabSource('ideSequenceLabel', '05-shortcut-registry.js')}\nreturn ideSequenceLabel`)()
   check(sequenceLabel({ key: 'Shift' }) === '双击 Shift', 'a sequence is labelled 双击 <key>', sequenceLabel({ key: 'Shift' }))
   check(sequenceLabel({ key: 'Control' }) === '双击 Control', 'a rebound sequence is labelled too', sequenceLabel({ key: 'Control' }))
+
+  // 按钮悬停提示里的快捷键走同一份登记表，并且跟随当前系统与用户改键。
+  const tipScope = new Function([
+    grabSource('IDE_SHORTCUTS', '05-shortcut-registry.js'),
+    grabSource('IDE_KEYCAPS', '05-shortcut-registry.js'),
+    grabSource('ideRuntimeContext', '05-shortcut-registry.js'),
+    sourceFunction('idePlatformOf', '06-platform.js'),
+    sourceFunction('ideBindingKeys', '05-shortcut-registry.js'),
+    sourceFunction('ideShortcutDefault', '05-shortcut-registry.js'),
+    sourceFunction('ideSequenceDefault', '05-shortcut-registry.js'),
+    sourceFunction('ideSequenceLabel', '05-shortcut-registry.js'),
+    sourceFunction('ideBindingLabel', '05-shortcut-registry.js'),
+    sourceFunction('ideShortcutLabel', '05-shortcut-registry.js'),
+    sourceFunction('ideShortcutTip', '05-shortcut-registry.js'),
+    sourceFunction('ideShortcutTipAttributes', '05-shortcut-registry.js'),
+    'return { ideBindingLabel, ideShortcutLabel, ideShortcutTip, ideShortcutTipAttributes }',
+  ].join('\n'))()
+  const tipTr = (key, params) => (key === 'shortcutTip'
+    ? `${params.label} [${params.shortcut}]`
+    : key === 'gestureDouble' ? '双击' : key)
+  check(tipScope.ideBindingLabel({ code: 'Digit2', modifiers: ['primary'] }, 'macos') === '⌘2',
+    'macOS keycap text is compact', String(tipScope.ideBindingLabel({ code: 'Digit2', modifiers: ['primary'] }, 'macos')))
+  check(tipScope.ideBindingLabel({ code: 'Digit2', modifiers: ['primary'] }, 'windows') === 'Ctrl+2',
+    'Windows keycap text uses Ctrl and plus separators', String(tipScope.ideBindingLabel({ code: 'Digit2', modifiers: ['primary'] }, 'windows')))
+  check(tipScope.ideShortcutLabel('toggle', {}, tipTr, 'macos', 'desktop') === '⌘2',
+    'the default toggle binding reaches a tooltip')
+  check(tipScope.ideShortcutLabel('toggle', {}, tipTr, 'macos', 'web') === '⌥⌘I',
+    'the web runtime uses its own toggle binding', String(tipScope.ideShortcutLabel('toggle', {}, tipTr, 'macos', 'web')))
+  check(tipScope.ideShortcutLabel('palette', {}, tipTr, 'macos', 'desktop') === '双击 Shift',
+    'a double-press sequence is shown as its own label')
+  const rebound = { shortcutBindings: { 'dsh-ide-window.toggle': { code: 'KeyJ', modifiers: ['primary'] } } }
+  check(tipScope.ideShortcutLabel('toggle', rebound, tipTr, 'macos', 'desktop') === '⌘J',
+    'a rebound shortcut is reflected in the tooltip without a reload')
+  check(tipScope.ideShortcutTip('打开代码工作区', 'toggle', rebound, tipTr, 'macos', 'desktop') === '打开代码工作区 [⌘J]',
+    'the localized label is wrapped around the live shortcut')
+  check(tipScope.ideShortcutTip('Go to definition', 'gesture-definition', {}, tipTr, 'macos', 'desktop') === 'Go to definition',
+    'a pointer gesture without a keycap leaves the label alone')
+  const attrs = tipScope.ideShortcutTipAttributes('打开代码工作区', 'toggle', rebound, tipTr, 'macos', 'desktop')
+  check(attrs.title === '打开代码工作区 [⌘J]' && attrs['data-iw-tip'] === attrs.title,
+    'shortcut controls carry both the title fallback and the instant-tip marker')
+  check(Object.keys(tipScope.ideShortcutTipAttributes('没有快捷键', undefined, {}, tipTr)).length === 0,
+    'a control without a command gets no shortcut tip')
+  const buttonCommands = registry.filter((entry) => entry.kind === 'key' || entry.kind === 'sequence')
+  check(buttonCommands.every((entry) => tipScope.ideShortcutLabel(entry.action, {}, tipTr, 'macos', 'desktop') !== ''),
+    'every button-ownable command is addressable by its action',
+    buttonCommands.filter((entry) => tipScope.ideShortcutLabel(entry.action, {}, tipTr, 'macos', 'desktop') === '').map((entry) => entry.action).join(','))
+
+  const hintSites = [
+    "ideShortcutTipAttributes(tr('title'), 'toggle', state, tr)",
+    "ideShortcutTip(tr('backToChatHint'), 'back', state, tr)",
+    "ideShortcutTip(tr('shortcutSearchEverywhere'), 'palette', state, tr)",
+    "ideShortcutTipAttributes(gitOpen ? tr('gitWindowClose') : tr('gitWindowOpenAction'), 'git-window', state, tr)",
+    "ideShortcutTipAttributes(canOpenTerminal ? tr('floatTerminal') : tr('floatTerminalNeedsFull'), 'float-terminal', state, tr)",
+    "ideShortcutTipAttributes(tr('floatCollapse'), 'float-toggle', state, tr)",
+  ]
+  check(hintSites.every((snippet) => bundle.includes(snippet)),
+    'every shortcut-owned button puts its live binding in the hover title',
+    hintSites.filter((snippet) => !bundle.includes(snippet)).join(' | '))
+
+  // 插件左上角的「返回对话」：对话泡泡图标 + 当前快捷键；桌面端借窗口条留白定位。
+  const panelSource = readFileSync(new URL('../src/client/40-panel.js', import.meta.url), 'utf8')
+  const cssSource = readFileSync(new URL('../src/client/00-css.js', import.meta.url), 'utf8')
+  check(panelSource.includes("className: 'iw-back-chat'")
+    && panelSource.includes("h(IdeWindowChatIcon, { size: 16 })")
+    && panelSource.includes("ideShortcutTipAttributes(tr('backToChatHint'), 'back', state, tr)"),
+  'the toolbar has a chat-bubble back button with its live shortcut')
+  const iconSource = sourceFunction('IdeWindowChatIcon', '05-icons.js')
+  check(iconSource.includes('scale(1.25)')
+    && iconSource.includes('M2.6 4.2c0-.8.6-1.4 1.4-1.4h8')
+    && iconSource.includes('vectorEffect'),
+  'the top-left chat bubble is the enlarged 13px tab icon, not a different round glyph')
+  check(panelSource.includes("onToggleSidebar, onBackToChat }),"),
+    'the toolbar back button is wired to the panel back action')
+  check(cssSource.includes("html[data-platform='darwin'] .iw-root .iw-back-chat")
+    && cssSource.includes("html[data-windows-titlebar] .iw-root .iw-back-chat")
+    && cssSource.includes('--dsh-frame-leading-clearance')
+    && cssSource.includes('width: 28px')
+    && cssSource.includes('height: 28px'),
+  'the desktop back button sits just right of the shell-leading window controls')
+
+  // 提示浮层：快捷键提示不再等浏览器原生 title 的半秒延迟。
+  const placeTip = new Function(`${grabSource('ideQuickTipPlace', '90-apply.js')}\nreturn ideQuickTipPlace`)()
+  const centered = placeTip({ left: 100, top: 200, width: 28, bottom: 228 }, 80, 26, 800, 600)
+  check(centered.left === 74 && centered.top === 166, 'a tooltip with room sits above and centered', JSON.stringify(centered))
+  const topEdge = placeTip({ left: 8, top: 6, width: 28, bottom: 34 }, 80, 26, 800, 600)
+  check(topEdge.top === 42, 'a top-edge button gets its tooltip below instead of off-screen', JSON.stringify(topEdge))
+  const rightEdge = placeTip({ left: 780, top: 200, width: 28, bottom: 228 }, 80, 26, 800, 600)
+  check(rightEdge.left === 712, 'a right-edge tooltip is clamped inside the viewport', JSON.stringify(rightEdge))
+  check(bundle.includes('function IdeQuickTip') && bundle.includes("document.addEventListener('pointerover', onOver, true)")
+    && bundle.includes("host.removeAttribute('title')") && bundle.includes("className: 'iw-quicktip'")
+    && bundle.includes('setAttribute(\'title\', active.title)'),
+  'the instant tip removes the native title while shown and restores it on leave')
+  const quicktip = mode.record.registrations.find((entry) => entry.id === 'dsh-ide-window:quicktip')
+  check(quicktip?.name === 'shell.overlay' && quicktip?.component?.name === 'IdeQuickTip',
+    'the instant-tip layer is mounted at shell level for every page')
 }
 
 /** Every fragment `ideFloatTranscript` needs, in one place (two tests build it). */

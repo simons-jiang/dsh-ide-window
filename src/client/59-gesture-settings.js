@@ -1020,6 +1020,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       key: 'find',
       icon: IdeSearchIcon,
       label: tr('menuFind'),
+      shortcut: 'find-in-file',
       run: run(() => store.setFindRequest({ query: String(name) })),
     },
   ]
@@ -1030,6 +1031,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
         key: 'data-window-table',
         icon: IdeFileIcon,
         label: tr('symbolMenuOpenTableInDataWindow'),
+        shortcut: 'open-table',
         run: run(() => { void ideDataWindowOpenEntity(store, tr, state.rootPath, menu.path) }),
       })
     }
@@ -1038,6 +1040,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
         key: 'data-window',
         icon: IdeLinkIcon,
         label: tr('symbolMenuOpenInDataWindow'),
+        shortcut: 'open-table',
         run: run(() => {
           void ideDataWindowOpenMapper(store, tr, state.rootPath, menu.path, symbolName, menu.line)
         }),
@@ -1047,6 +1050,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       key: 'chat',
       icon: IdeAtIcon,
       label: tr('symbolMenuReferenceToChat'),
+      shortcut: 'copy-reference',
       run: withReference((reference) => {
         void onReferenceToChat(menu.path, false, lineSuffix, reference)
       }),
@@ -1075,6 +1079,7 @@ function IdeSymbolMenu({ store, state, tr, copy, onReferenceToChat }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: item.run,
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),
@@ -1101,6 +1106,7 @@ function IdeGutterMenu({ store, state, tr }) {
       key: 'find',
       icon: IdeSearchIcon,
       label: tr('menuFind'),
+      shortcut: 'find-in-file',
       run: () => store.setFindRequest({ query: selection }),
     }]
     : [
@@ -1114,6 +1120,7 @@ function IdeGutterMenu({ store, state, tr }) {
         key: 'find',
         icon: IdeSearchIcon,
         label: tr('menuFind'),
+        shortcut: 'find-in-file',
         run: () => store.setFindRequest({ query: selection }),
       },
     ]
@@ -1140,6 +1147,7 @@ function IdeGutterMenu({ store, state, tr }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: run(item.run),
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),

@@ -158,6 +158,7 @@
   "noSourceInJar": "No sources in that jar",
   "shortcutToggle": "Code workspace: open / close",
   "shortcutBackToChat": "Code workspace: back to conversation",
+  "shortcutTip": "{label} ({shortcut})",
   "gestureSection": "Shortcuts",
   "gestureSectionHint": "Every shortcut of this plugin, viewable and editable here (kept out of DSH's own list)",
   "gestureEdit": "View",

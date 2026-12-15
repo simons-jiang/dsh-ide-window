@@ -570,6 +570,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
     key: 'copy-ref-chat',
     icon: IdeAtIcon,
     label: tr('treeReferenceToChat'),
+    shortcut: 'copy-reference',
     run: then(() => {
       // 文件级引用就是类名（com.x.Y）；不是源码时交给 @路径 兜底。
       const reference = ideCodeReferenceOf(path, '')
@@ -586,6 +587,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
       key: 'data-window',
       icon: IdeLinkIcon,
       label: tr('treeOpenInDataWindow'),
+      shortcut: 'open-table',
       run: then(() => { void ideDataWindowOpenEntity(store, tr, root, path) }),
     })
   }
@@ -616,6 +618,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
       type: 'button',
       role: 'menuitem',
       className: 'iw-menu-item',
+      ...ideShortcutTipAttributes(item.label, item.shortcut, state, tr),
       onClick: item.run,
     }, [
       h('span', { key: 'ic', className: 'iw-menu-icon' }, h(item.icon, { size: 13 })),

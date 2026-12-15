@@ -509,7 +509,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
         key: 'close',
         type: 'button',
         className: 'iw-gw-icon',
-        title: tr('gitWindowClose'),
+        ...ideShortcutTipAttributes(tr('gitWindowClose'), 'git-window', state, tr),
         'aria-label': tr('gitWindowClose'),
         onClick: () => store.setGitWindowOpen(false),
       }, h(IdeCloseIcon, { size: 11 })),

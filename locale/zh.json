@@ -158,6 +158,7 @@
   "noSourceInJar": "该 jar 没有源码",
   "shortcutToggle": "代码工作区: 打开 / 关闭",
   "shortcutBackToChat": "代码工作区: 返回对话",
+  "shortcutTip": "{label}（{shortcut}）",
   "gestureSection": "快捷键",
   "gestureSectionHint": "本插件的全部快捷键，就在这里查看与修改（不占用 DSH 自己的快捷键列表）",
   "gestureEdit": "查看",

@@ -132,10 +132,132 @@ function idePanelTakenByOther() {
   return typeof owner === 'string' && owner !== '' && owner !== IDE_PANEL_ID
 }
 
+/**
+ * Where the instant tooltip sits: above the anchor when there is room,
+ * otherwise below it (toolbar controls live on the top edge). Clamp both axes
+ * inside the viewport. 8px matches DSH's own Tooltip gap and margin.
+ */
+function ideQuickTipPlace(anchor, width, height, viewportWidth, viewportHeight) {
+  const margin = 8
+  const gap = 8
+  const above = anchor.top - gap - height
+  const below = anchor.bottom + gap
+  const top = above >= margin
+    ? above
+    : (below + height <= viewportHeight - margin
+      ? below
+      : Math.max(margin, viewportHeight - margin - height))
+  const centered = anchor.left + anchor.width / 2 - width / 2
+  const left = Math.max(margin, Math.min(centered, viewportWidth - width - margin))
+  return { left, top }
+}
+
+/**
+ * 插件内 `data-iw-tip` 控件的即时悬停提示。
+ *
+ * 原生 title 的等待时间由浏览器固定（半秒以上），快捷键说明不能等它。
+ * 这个组件挂在 shell 层只监听本插件标记过的控件：进入时立刻用自己的气泡
+ * 显示 title 文本，同时临时摘掉 title，避免浏览器稍后又弹一遍；离开、点击、
+ * 滚动或失焦时还原。
+ */
+function IdeQuickTip() {
+  const [tip, setTip] = useState(null)
+  const activeRef = useRef(null)
+  const bubbleRef = useRef(null)
+  const seqRef = useRef(0)
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined
+    const restore = () => {
+      const active = activeRef.current
+      if (active === null) return
+      activeRef.current = null
+      if (active.host.isConnected) active.host.setAttribute('title', active.title)
+    }
+    const hide = () => {
+      if (activeRef.current === null) return
+      restore()
+      setTip(null)
+    }
+    const onOver = (event) => {
+      const target = event.target instanceof Element ? event.target : null
+      const host = target === null ? null : target.closest('[data-iw-tip]')
+      if (host === activeRef.current?.host) return
+      if (host === null) {
+        if (activeRef.current !== null) hide()
+        return
+      }
+      const text = host.getAttribute('title') ?? ''
+      if (text.trim() === '') return
+      restore()
+      activeRef.current = { host, title: text }
+      host.removeAttribute('title')
+      const rect = host.getBoundingClientRect()
+      seqRef.current += 1
+      setTip({
+        id: seqRef.current,
+        text,
+        anchor: { left: rect.left, top: rect.top, width: rect.width, bottom: rect.bottom },
+      })
+    }
+    const onOut = (event) => {
+      const active = activeRef.current
+      if (active === null) return
+      const next = event.relatedTarget
+      if (next instanceof Node && active.host.contains(next)) return
+      hide()
+    }
+    document.addEventListener('pointerover', onOver, true)
+    document.addEventListener('pointerout', onOut, true)
+    document.addEventListener('pointerdown', hide, true)
+    document.addEventListener('keydown', hide, true)
+    document.addEventListener('scroll', hide, true)
+    globalThis.addEventListener('resize', hide)
+    globalThis.addEventListener('blur', hide)
+    return () => {
+      document.removeEventListener('pointerover', onOver, true)
+      document.removeEventListener('pointerout', onOut, true)
+      document.removeEventListener('pointerdown', hide, true)
+      document.removeEventListener('keydown', hide, true)
+      document.removeEventListener('scroll', hide, true)
+      globalThis.removeEventListener('resize', hide)
+      globalThis.removeEventListener('blur', hide)
+      restore()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (tip === null || tip.left !== undefined) return
+    const node = bubbleRef.current
+    if (node === null) return
+    const width = node.getBoundingClientRect().width
+    const height = node.getBoundingClientRect().height
+    const placed = ideQuickTipPlace(
+      tip.anchor,
+      width,
+      height,
+      Number(globalThis.innerWidth) || 0,
+      Number(globalThis.innerHeight) || 0,
+    )
+    setTip((current) => (current !== null && current.id === tip.id ? { ...current, ...placed } : current))
+  }, [tip])
+
+  if (tip === null) return null
+  return h('div', {
+    key: tip.id,
+    ref: bubbleRef,
+    className: 'iw-quicktip',
+    role: 'tooltip',
+    style: tip.left === undefined
+      ? { left: '0px', top: '0px', visibility: 'hidden', pointerEvents: 'none' }
+      : { left: `${tip.left}px`, top: `${tip.top}px`, pointerEvents: 'none' },
+  }, tip.text)
+}
+
 /** The always-available sidebar-foot control. */
 function IdeFooterAction({ t, wide, store, translate, openPanel, backToChat }) {
   const tr = ideTranslateOf({ t, translate })
-  void store
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   const onClick = () => {
     const layout = store.layout()
     const active = layout?.panelInfo?.getSnapshot?.()?.activePanelId
@@ -148,7 +270,7 @@ function IdeFooterAction({ t, wide, store, translate, openPanel, backToChat }) {
       key: 'button',
       type: 'button',
       className: 'iw-btn',
-      title: tr('title'),
+      ...ideShortcutTipAttributes(tr('title'), 'toggle', state, tr),
       'aria-label': tr('title'),
       onClick,
       style: wide === true ? { padding: '0 8px', gap: '6px' } : { minWidth: '26px', padding: '0 4px' },
@@ -646,10 +768,10 @@ function apply(ctx) {
     { id: 'refresh', labelKey: 'paletteActionRefresh', run: () => store.refreshAll() },
     { id: 'jump', labelKey: 'paletteActionJump', run: () => store.setJumpEnabled(!store.getState().jumpEnabled) },
     { id: 'closeTabs', labelKey: 'paletteActionCloseTabs', run: () => store.closeAllTabs() },
-    { id: 'back', labelKey: 'paletteActionBack', run: () => backToChat() },
+    { id: 'back', labelKey: 'paletteActionBack', shortcut: 'back', run: () => backToChat() },
     // Kept in the list on every runtime: in a browser the entry explains why the
     // feature needs the desktop app instead of silently doing nothing.
-    { id: 'screenshot', labelKey: 'paletteActionScreenshot', run: () => { void startScreenshot() } },
+    { id: 'screenshot', labelKey: 'paletteActionScreenshot', shortcut: 'screenshot', run: () => { void startScreenshot() } },
     { id: 'diagnostics', labelKey: 'paletteActionDiagnostics', run: () => { void exportDiagnostics() } },
   ]
 
@@ -1655,6 +1777,15 @@ function apply(ctx) {
       onClose: screenshotClose,
     }),
   }, IdeScreenshotEditor)), 'dsh-ide-window: screenshot editor')
+
+  // 原生 title 的显示延迟太长；快捷键等悬停文字由这个常驻浮层立即显示。
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: `${IDE_NS}:quicktip`,
+    order: 70,
+    registrant: IDE_NS,
+    inject: () => ({}),
+  }, IdeQuickTip)), 'dsh-ide-window: instant shortcut tips')
 
 
   /**

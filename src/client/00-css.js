@@ -36,6 +36,47 @@ const IDE_CSS = `
   border-bottom: 1px solid var(--dsw-alias-border-l1, #2c3038);
   background: var(--dsw-specific-sidebar-fill, var(--dsw-alias-bg-layer-1, #212429));
 }
+/* 返回对话：网页版是工具栏最左边的图标按钮；桌面端窗口条下方属于插件自己的
+   顶部留白（--dsh-frame-top-clearance），把它放到侧栏控件（leading clearance）
+   右边，才占得上左上角的空位。窗口条不存在的网页环境仍留在工具栏里。 */
+.iw-back-chat {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .iw-back-chat:hover { background: var(--dsw-alias-interactive-bg-hover); }
+}
+.iw-back-chat:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: 1px;
+}
+html[data-platform='darwin'] .iw-root .iw-back-chat,
+html[data-windows-titlebar] .iw-root .iw-back-chat {
+  position: absolute;
+  z-index: 6;
+  -webkit-app-region: no-drag;
+}
+/* macOS 的 leadingSeat 也是 top: 11px；clearance 已经把控件后的 8px 空气算进去，
+   所以直接接在它后面就是同样的 8px 节奏。 */
+html[data-platform='darwin'] .iw-root .iw-back-chat {
+  top: 11px;
+  left: var(--dsh-frame-leading-clearance, 8px);
+}
+html[data-windows-titlebar] .iw-root .iw-back-chat {
+  top: calc((var(--dsh-frame-top-clearance, 0px) - 28px) / 2);
+  left: 8px;
+}
 .iw-project {
   position: relative;
   display: flex;
@@ -98,6 +139,33 @@ const IDE_CSS = `
 .iw-btn:focus-visible {
   outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
   outline-offset: 1px;
+}
+/* 快捷键等提示不再等原生 title：IdeQuickTip 用同一份文字画这个气泡。 */
+.iw-quicktip {
+  position: fixed;
+  z-index: 1100;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 3px 7px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-tooltip-bg);
+  color: var(--dsw-alias-tooltip-label);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  animation: iw-quicktip-in 150ms var(--ds-ease-in-out);
+}
+@keyframes iw-quicktip-in {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iw-quicktip { animation: none; }
 }
 .iw-workarea {
   flex: 1 1 auto;
