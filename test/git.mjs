@@ -6,7 +6,7 @@
  * 把仓库从合并中拉出来。测试不碰任何真实项目。
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { diffWorkspace, gitCommand, parseBranchStatus, parseConflictMarkers, parseGitBranches, parseGitHistory, routeChangesWorkspace } from '../index.js'
@@ -363,6 +363,87 @@ try {
     equal(historyDiff.hunks[0]?.start, 2, 'historyFallback finds the last committed change line')
   } finally {
     rmSync(markerBase, { recursive: true, force: true })
+  }
+}
+
+// ── 回滚选中的未提交文件 ──────────────────────────────────────────
+{
+  const rollbackBase = mkdtempSync(join(tmpdir(), 'dsh-ide-git-rollback-'))
+  const rollbackRepo = join(rollbackBase, 'repo')
+  const run = (args) => {
+    const result = spawnSync('git', args, { cwd: rollbackRepo, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`)
+    return result.stdout.trim()
+  }
+  try {
+    mkdirSync(rollbackRepo)
+    run(['init', '-q'])
+    run(['config', 'user.email', 'test@example.com'])
+    run(['config', 'user.name', 'Test'])
+    writeFileSync(join(rollbackRepo, 'a.txt'), 'one\n')
+    writeFileSync(join(rollbackRepo, 'b.txt'), 'two\n')
+    run(['add', '.'])
+    run(['commit', '-qm', 'base'])
+
+    writeFileSync(join(rollbackRepo, 'a.txt'), 'staged\n')
+    run(['add', 'a.txt'])
+    writeFileSync(join(rollbackRepo, 'a.txt'), 'working\n')
+    writeFileSync(join(rollbackRepo, 'b.txt'), 'changed\n')
+    writeFileSync(join(rollbackRepo, 'new.txt'), 'new\n')
+    run(['add', 'new.txt'])
+    writeFileSync(join(rollbackRepo, 'untracked.txt'), 'untracked\n')
+    mkdirSync(join(rollbackRepo, 'newdir'))
+    writeFileSync(join(rollbackRepo, 'newdir', 'child.txt'), 'child\n')
+
+    const before = await gitCommand({ workspaceRoot: rollbackRepo, action: 'info' })
+    equal(before.dirty, 5, 'rollback lists tracked, staged, and untracked changes')
+    check(before.files.some((file) => file.path === 'newdir/'), 'an untracked directory is listed as one path')
+
+    // 只回滚选中的 a.txt 和未跟踪文件，其余改动原样保留。
+    const partial = await gitCommand({
+      workspaceRoot: rollbackRepo, action: 'rollback', paths: ['a.txt', 'untracked.txt'],
+    })
+    equal(readFileSync(join(rollbackRepo, 'a.txt'), 'utf8'), 'one\n', 'rollback resets both index and worktree')
+    check(!existsSync(join(rollbackRepo, 'untracked.txt')), 'rollback removes a selected untracked file')
+    equal(readFileSync(join(rollbackRepo, 'b.txt'), 'utf8'), 'changed\n', 'rollback leaves an unselected file untouched')
+    check(existsSync(join(rollbackRepo, 'new.txt')), 'rollback leaves an unselected staged addition')
+    equal(partial.info.dirty, 3, 'rollback only clears the selected entries')
+
+    const stale = await fails(gitCommand({
+      workspaceRoot: rollbackRepo, action: 'rollback', paths: ['a.txt'],
+    }))
+    equal(stale?.code, 'git-rollback-stale', 'a clean path cannot be rolled back again')
+
+    // 暂存新增会被移除，未跟踪目录会整目录清理，修改文件会恢复。
+    const rest = await gitCommand({
+      workspaceRoot: rollbackRepo, action: 'rollback', paths: ['b.txt', 'new.txt', 'newdir/'],
+    })
+    equal(rest.info.dirty, 0, 'rolling back the rest leaves a clean tree')
+    check(!existsSync(join(rollbackRepo, 'new.txt')), 'rollback removes a staged-only addition')
+    check(!existsSync(join(rollbackRepo, 'newdir')), 'rollback removes a selected untracked directory')
+    equal(readFileSync(join(rollbackRepo, 'b.txt'), 'utf8'), 'two\n', 'rollback restores a modified tracked file')
+
+    // 暂存的重命名必须把旧路径也还原，否则暂存区会留下一个删除。
+    run(['mv', 'a.txt', 'moved.txt'])
+    const renamed = await gitCommand({ workspaceRoot: rollbackRepo, action: 'info' })
+    const movedEntry = renamed.files.find((file) => file.path === 'moved.txt')
+    equal(movedEntry?.oldPath, 'a.txt', 'the info payload carries the old path of a rename')
+    const renameRollback = await gitCommand({
+      workspaceRoot: rollbackRepo, action: 'rollback', paths: ['moved.txt'],
+    })
+    check(existsSync(join(rollbackRepo, 'a.txt')), 'rolling back a staged rename restores the old path')
+    check(!existsSync(join(rollbackRepo, 'moved.txt')), 'rolling back a staged rename removes the new path')
+    equal(renameRollback.info.dirty, 0, 'the rename rollback leaves a clean tree')
+
+    const none = await fails(gitCommand({ workspaceRoot: rollbackRepo, action: 'rollback', paths: [] }))
+    equal(none?.code, 'git-no-paths', 'rollback requires at least one path')
+    const outside = await fails(gitCommand({
+      workspaceRoot: rollbackRepo, action: 'rollback', paths: ['../outside.txt'],
+    }))
+    equal(outside?.code, 'invalid-scope', 'rollback refuses a path outside the workspace')
+    check(routeChangesWorkspace('/dsh-ide/git', { action: 'rollback' }) === true, 'rollback is a write action')
+  } finally {
+    rmSync(rollbackBase, { recursive: true, force: true })
   }
 }
 

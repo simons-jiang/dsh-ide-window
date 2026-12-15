@@ -4434,6 +4434,25 @@ console.log('\nGit window: 左右两栏的宽度可以拖')
   check(typeof zh.gitWindowSplitLeft === 'string' && zh.gitWindowSplitLeft !== '', '分隔条有提示文案')
 }
 
+console.log('\nGit window: 回滚选中的未提交文件')
+{
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const rollbackStart = bundleText.indexOf('function IdeGitRollbackDialog')
+  const rollbackSource = rollbackStart < 0 ? '' : bundleText.slice(rollbackStart, rollbackStart + 6500)
+  check(rollbackSource !== '', '回滚弹窗的组件进了 bundle')
+  check(bundleText.includes("if (dialog.kind === 'rollback')"), '回滚弹窗按 gitDialog.kind 挂载')
+  check(bundleText.includes("ideGitRequest(root, 'rollback', { paths })"), '回滚把选中的路径交给宿主动作')
+  check(bundleText.includes("tr('gitWindowRollback')"), '右键菜单有回滚入口')
+  check(rollbackSource.includes("if (event.target?.tagName === 'INPUT') return"), '回滚列表里的复选框仍然可点')
+  check(rollbackSource.includes("tr('gitRollbackHint')"), '回滚弹窗说明了 HEAD 与不可撤销')
+  check(bundleText.includes("'git-rollback-stale': 'gitRollbackStale'"), '过期的回滚选择有独立提示')
+  const menuAt = bundleText.indexOf("label: tr('gitWindowRollback')")
+  const menu = menuAt < 0 ? '' : bundleText.slice(menuAt - 120, menuAt + 240)
+  check(menu.includes('disabled: git.repo !== true || git.dirty === 0'), '没有未提交改动时回滚菜单项是灰的')
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  check(zh.gitWindowRollback === '回滚…' && zh.gitRollbackConfirm === '确认回滚', '中文回滚文案已登记')
+}
+
 console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚本')
 {
   const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')

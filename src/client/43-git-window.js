@@ -273,6 +273,13 @@ function IdeGitWindow({ store, state, tr, detached }) {
       run: () => dialog('commit'),
     },
     {
+      key: 'rollback',
+      icon: IdeRollbackIcon,
+      label: tr('gitWindowRollback'),
+      disabled: git.repo !== true || git.dirty === 0,
+      run: () => dialog('rollback'),
+    },
+    {
       key: 'push',
       icon: IdePushIcon,
       label: tr('gitWindowPush'),

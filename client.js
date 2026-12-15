@@ -715,6 +715,11 @@ window.__ModuleLoader__.load({
     "gitCommitPushFailed": "Committed {sha}, but the push failed",
     "gitCommitEmptyMessage": "Enter a commit message",
     "gitCommitNone": "Select at least one file",
+    "gitRollbackTitle": "Roll back changes",
+    "gitRollbackHint": "Selected files will be reset to the last commit (HEAD) on the current branch. Changes in the working tree and index will be lost; this cannot be undone.",
+    "gitRollbackConfirm": "Roll back",
+    "gitRollbackDone": "Rolled back {count} files",
+    "gitRollbackStale": "The selected files have no changes left to roll back; reopen Roll back and try again",
     "gitPushTitle": "Push commits",
     "gitPushTo": "Push to {target}",
     "gitPushButton": "Push",
@@ -759,6 +764,7 @@ window.__ModuleLoader__.load({
     "gitOpFailedStep": "{step} failed",
     "gitStepAdd": "Staging",
     "gitStepCommit": "Commit",
+    "gitStepRollback": "Roll back",
     "gitStepPush": "Push",
     "gitStepPull": "Update",
     "gitStepMerge": "Merge",
@@ -872,6 +878,7 @@ window.__ModuleLoader__.load({
     "gitWindowLoadMore": "Load more",
     "gitWindowUpdate": "Update",
     "gitWindowCommit": "Commit",
+    "gitWindowRollback": "Roll back…",
     "gitWindowCheckoutBranch": "Check out {branch}",
     "gitWindowPush": "Push",
     "gitWindowMerge": "Merge",
@@ -1599,6 +1606,11 @@ window.__ModuleLoader__.load({
     "gitCommitPushFailed": "已提交 {sha}，但推送失败",
     "gitCommitEmptyMessage": "请填写提交信息",
     "gitCommitNone": "请至少选择一个文件",
+    "gitRollbackTitle": "回滚更改",
+    "gitRollbackHint": "选中的文件会恢复到当前分支最近一次提交（HEAD），工作区与暂存区的改动都会被丢弃，此操作不可撤销。",
+    "gitRollbackConfirm": "确认回滚",
+    "gitRollbackDone": "已回滚 {count} 个文件",
+    "gitRollbackStale": "选中的文件已经没有可回滚的改动了，请重新打开回滚窗口",
     "gitPushTitle": "推送提交",
     "gitPushTo": "推送到 {target}",
     "gitPushButton": "推送",
@@ -1643,6 +1655,7 @@ window.__ModuleLoader__.load({
     "gitOpFailedStep": "{step}失败",
     "gitStepAdd": "暂存文件",
     "gitStepCommit": "提交",
+    "gitStepRollback": "回滚",
     "gitStepPush": "推送",
     "gitStepPull": "更新",
     "gitStepMerge": "合并",
@@ -1756,6 +1769,7 @@ window.__ModuleLoader__.load({
     "gitWindowLoadMore": "加载更多",
     "gitWindowUpdate": "更新",
     "gitWindowCommit": "提交",
+    "gitWindowRollback": "回滚…",
     "gitWindowCheckoutBranch": "签出 {branch}",
     "gitWindowPush": "推送",
     "gitWindowMerge": "合并",
@@ -7717,6 +7731,14 @@ function IdeMergeIcon({ size = 14 }) {
     h('circle', { key: 'c', cx: 12, cy: 8, r: 1.6 }),
     h('path', { key: 'd', d: 'M5.6 4.6c2.4.6 4.2 1.8 4.9 4.1' }),
     h('path', { key: 'e', d: 'M5.6 11.4c2.4-.6 4.2-1.8 4.9-4.1' }),
+  ])
+}
+
+/** 回滚：掉头向下的弯箭头。 */
+function IdeRollbackIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M3 4.2v3.3h3.3' }),
+    h('path', { key: 'b', d: 'M3.1 7.2a5.2 5.2 0 1 1 1.3 3.6' }),
   ])
 }
 
@@ -15917,6 +15939,7 @@ const IDE_GIT_ERROR_KEYS = {
   'git-no-remote': 'gitNoRemote',
   'git-empty-message': 'gitCommitEmptyMessage',
   'git-no-paths': 'gitCommitNone',
+  'git-rollback-stale': 'gitRollbackStale',
   'git-invalid-branch-name': 'gitInvalidBranch',
   'git-branch-exists': 'gitBranchExists',
   'git-unknown-branch': 'gitUnknownBranch',
@@ -15941,6 +15964,7 @@ const IDE_GIT_ERROR_KEYS = {
 const IDE_GIT_STEP_KEYS = {
   add: 'gitStepAdd',
   commit: 'gitStepCommit',
+  rollback: 'gitStepRollback',
   push: 'gitStepPush',
   fetch: 'gitStepFetch',
   pull: 'gitStepPull',
@@ -16767,6 +16791,111 @@ function IdeGitCommitDialog({ store, state, tr, onClose }) {
   ])
 }
 
+/** 回滚：勾选要放弃的未提交文件，恢复它们到 HEAD。 */
+function IdeGitRollbackDialog({ store, state, tr, onClose }) {
+  const git = state.git ?? ideEmptyGit()
+  const files = Array.isArray(git.files) ? git.files : []
+  const [selected, setSelected] = useState(() => new Set(files.map((file) => file.path)))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const root = store.getState().rootPath
+  const selectedCount = files.filter((file) => selected.has(file.path)).length
+  const allSelected = files.length > 0 && selectedCount === files.length
+
+  const toggleAll = () => {
+    setSelected(allSelected ? new Set() : new Set(files.map((file) => file.path)))
+  }
+  const toggle = (path) => {
+    const next = new Set(selected)
+    if (next.has(path)) next.delete(path)
+    else next.add(path)
+    setSelected(next)
+  }
+
+  const submit = async () => {
+    if (busy) return
+    const paths = files.filter((file) => selected.has(file.path)).map((file) => file.path)
+    if (paths.length === 0) {
+      setError({ code: 'git-no-paths' })
+      return
+    }
+    setError(null)
+    setBusy(true)
+    const result = await ideGitRequest(root, 'rollback', { paths })
+    if (result.ok !== true) {
+      setBusy(false)
+      setError(result)
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.setGitDialog(null)
+    store.afterGitWrite()
+    store.setNotice(tr('gitRollbackDone', { count: result.value.files ?? paths.length }))
+  }
+
+  const footer = [
+    h('button', {
+      key: 'cancel',
+      type: 'button',
+      className: 'iw-btn',
+      disabled: busy,
+      onClick: onClose,
+    }, tr('gitCancel')),
+    h('button', {
+      key: 'rollback',
+      type: 'button',
+      className: 'iw-btn primary',
+      disabled: busy || files.length === 0,
+      onClick: () => void submit(),
+    }, busy ? tr('gitBusy') : tr('gitRollbackConfirm')),
+  ]
+
+  return h(IdeGitDialogCard, {
+    title: tr('gitRollbackTitle'),
+    subtitle: tr('gitCommitOn', { branch: git.detached === true ? tr('gitDetached') : git.branch }),
+    tr,
+    onClose,
+    busy,
+    footer,
+  }, [
+    h('div', { key: 'hint', className: 'iw-git-note' }, tr('gitRollbackHint')),
+    h('div', { key: 'files-head', className: 'iw-git-files-head' }, [
+      h('label', { key: 'all', className: 'iw-git-check' }, [
+        h('input', {
+          key: 'c',
+          type: 'checkbox',
+          checked: allSelected,
+          disabled: files.length === 0,
+          onChange: toggleAll,
+        }),
+        h('span', { key: 'l' }, tr('gitCommitSelected', { count: selectedCount, total: files.length })),
+      ]),
+    ]),
+    files.length === 0
+      ? h('div', { key: 'empty', className: 'iw-git-note' }, tr('gitNoChanges'))
+      : h('div', { key: 'files', className: 'iw-git-filelist' }, files.map((file) => h('label', {
+        key: file.path,
+        className: 'iw-git-filerow',
+        title: `${file.path} · ${tr('treeDiff')}`,
+        onClick: (event) => {
+          if (event.target?.tagName === 'INPUT') return
+          event.preventDefault()
+          if (root !== '') ideShowPatch(store, tr, root, file.path, 'HEAD', '')
+        },
+      }, [
+        h('input', {
+          key: 'c',
+          type: 'checkbox',
+          checked: selected.has(file.path),
+          onChange: () => toggle(file.path),
+        }),
+        h('span', { key: 's', className: 'iw-git-filestatus' }, file.status),
+        h('span', { key: 'p', className: 'iw-git-filename' }, file.path),
+      ]))),
+    h(IdeGitError, { key: 'err', error, tr }),
+  ])
+}
+
 /** 推送：列待推送提交；没有上游时是「发布分支」。 */
 function IdeGitPushDialog({ store, state, tr, onClose }) {
   const git = state.git ?? ideEmptyGit()
@@ -17099,6 +17228,7 @@ function IdeGitDialog({ store, state, tr }) {
   if (dialog === null || dialog === undefined) return null
   const close = () => store.setGitDialog(null)
   if (dialog.kind === 'commit') return h(IdeGitCommitDialog, { store, state, tr, onClose: close })
+  if (dialog.kind === 'rollback') return h(IdeGitRollbackDialog, { store, state, tr, onClose: close })
   if (dialog.kind === 'push') return h(IdeGitPushDialog, { store, state, tr, onClose: close })
   if (dialog.kind === 'update') return h(IdeGitUpdateDialog, { store, state, tr, onClose: close })
   if (dialog.kind === 'create') return h(IdeGitCreateDialog, { store, state, tr, onClose: close })
@@ -18598,6 +18728,13 @@ function IdeGitWindow({ store, state, tr, detached }) {
       label: tr('gitWindowCommit'),
       disabled: git.repo !== true || git.dirty === 0,
       run: () => dialog('commit'),
+    },
+    {
+      key: 'rollback',
+      icon: IdeRollbackIcon,
+      label: tr('gitWindowRollback'),
+      disabled: git.repo !== true || git.dirty === 0,
+      run: () => dialog('rollback'),
     },
     {
       key: 'push',

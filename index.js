@@ -704,8 +704,8 @@ const MAX_DIFF_HUNKS = 4000
  *
  * The status codes come straight from git so the card can say「M」/「A」/「?」
  * without inventing anything. In this form a rename or a copy is `XY <new> NUL
- * <old>`, so the old path's field carries no status prefix and is skipped: the
- * new path is the file that exists.
+ * <old>`; the old path carries no status prefix, so it is kept as `oldPath`
+ * (needed when rolling a rename back) and the loop skips its field.
  *
  * @param text - NUL-separated porcelain output.
  * @returns `{ path, status }` entries in git's own order.
@@ -719,9 +719,14 @@ export function parseStatus(text) {
     const status = field.slice(0, 2).trim() || '?'
     const path = field.slice(3)
     if (path === '') continue
-    entries.push({ path, status })
+    const entry = { path, status }
     // R and C both carry a second field (the original path) that has no status.
-    if (status.includes('R') || status.includes('C')) index += 1
+    if (status.includes('R') || status.includes('C')) {
+      const oldPath = fields[index + 1]
+      if (typeof oldPath === 'string' && oldPath !== '') entry.oldPath = oldPath
+      index += 1
+    }
+    entries.push(entry)
   }
   return entries
 }
@@ -1528,6 +1533,45 @@ async function gitCommit(root, payload) {
   }
 }
 
+/**
+ * 回滚选中的未提交改动：工作区与暂存区都恢复到 HEAD。
+ *
+ * 未跟踪的文件/目录不在 HEAD 里，git restore 对它们无能为力，用 git clean
+ * 删除；重命名要连旧路径一起恢复，否则暂存区会留下一个只删不加的旧路径。
+ */
+async function gitRollback(root, payload) {
+  const paths = gitPathsOf(payload)
+  if (paths.length === 0) throw new RouteError(400, 'git-no-paths', 'select at least one file')
+  const statusResult = await runCommand('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], root)
+  if (statusResult.code !== 0) throw gitFailure('rollback', statusResult)
+  const changed = parseStatus(statusResult.stdout)
+  const byPath = new Map(changed.map((entry) => [entry.path, entry]))
+  const missing = paths.filter((rel) => !byPath.has(rel))
+  if (missing.length > 0) {
+    throw new RouteError(400, 'git-rollback-stale', 'the selected files have no changes to roll back', '', { paths: missing })
+  }
+  const tracked = new Set()
+  const untracked = []
+  for (const rel of paths) {
+    const entry = byPath.get(rel)
+    if (entry.status === '??') {
+      untracked.push(rel)
+      continue
+    }
+    tracked.add(entry.path)
+    if (typeof entry.oldPath === 'string' && entry.oldPath !== '') tracked.add(entry.oldPath)
+  }
+  if (tracked.size > 0) {
+    const restored = await runCommand('git', ['restore', '--source=HEAD', '--staged', '--worktree', '--', ...tracked], root)
+    if (restored.code !== 0) throw gitFailure('rollback', restored, { paths: [...tracked] })
+  }
+  if (untracked.length > 0) {
+    const cleaned = await runCommand('git', ['clean', '-f', '-d', '--', ...untracked], root)
+    if (cleaned.code !== 0) throw gitFailure('rollback', cleaned, { paths: untracked })
+  }
+  return { files: paths.length, paths, info: await gitInfo(root) }
+}
+
 /** 推送当前分支；没有上游时按「发布分支」处理。 */
 async function gitPush(root, payload) {
   const info = await gitInfo(root)
@@ -1953,6 +1997,8 @@ export async function gitCommand(payload) {
       return gitPush(root, payload)
     case 'commit':
       return gitCommit(root, payload)
+    case 'rollback':
+      return gitRollback(root, payload)
     case 'create-branch':
       return gitCreateBranch(root, payload)
     case 'switch':

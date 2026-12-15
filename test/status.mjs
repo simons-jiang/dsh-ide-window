@@ -54,6 +54,7 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
   const entries = parseStatus(nul(['R  新 名字.txt', 'old name.txt', '?? other.md']))
   check(entries.length === 2, 'a rename is one entry, not two', JSON.stringify(entries))
   check(entries[0].path === '新 名字.txt', 'a rename keeps the new path', JSON.stringify(entries[0]))
+  check(entries[0].oldPath === 'old name.txt', 'a rename keeps the original path for rollback', JSON.stringify(entries[0]))
   check(entries[1].path === 'other.md', 'the entry after a rename is still parsed', JSON.stringify(entries[1]))
 }
 
@@ -61,8 +62,10 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
 {
   const copy = parseStatus(nul(['C  copy.java', 'orig.java']))
   check(copy.length === 1 && copy[0].path === 'copy.java', 'a copy skips its source field', JSON.stringify(copy))
+  check(copy[0].oldPath === 'orig.java', 'a copy keeps its source path', JSON.stringify(copy))
   const worktree = parseStatus(nul([' R moved.java', 'was.java']))
   check(worktree.length === 1 && worktree[0].path === 'moved.java', 'a worktree rename is still one entry', JSON.stringify(worktree))
+  check(worktree[0].oldPath === 'was.java', 'a worktree rename keeps its original path', JSON.stringify(worktree))
 }
 
 // ⑤ 引号与反斜杠不应被解开或丢掉

@@ -602,3 +602,11 @@ function IdeMergeIcon({ size = 14 }) {
     h('path', { key: 'e', d: 'M5.6 11.4c2.4-.6 4.2-1.8 4.9-4.1' }),
   ])
 }
+
+/** 回滚：掉头向下的弯箭头。 */
+function IdeRollbackIcon({ size = 14 }) {
+  return ideSvg(size, [
+    h('path', { key: 'a', d: 'M3 4.2v3.3h3.3' }),
+    h('path', { key: 'b', d: 'M3.1 7.2a5.2 5.2 0 1 1 1.3 3.6' }),
+  ])
+}
