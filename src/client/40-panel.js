@@ -90,13 +90,13 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
     h('button', {
       key: 'btn',
       type: 'button',
-      className: 'iw-project-btn',
+      className: `iw-project-btn${open ? ' open' : ''}`,
       title: tr('projectSwitch'),
       onClick: () => setOpen(!open),
     }, [
       h(IdeFileIcon, { key: 'ic', lang: '', size: 15 }),
       h('span', { key: 'nm', className: 'iw-project-name' }, current),
-      h('span', { key: 'c', className: 'iw-project-caret' }, '\u25be'),
+      h('span', { key: 'c', className: 'iw-project-caret', 'aria-hidden': 'true' }),
     ]),
     open
       ? h('div', { key: 'menu', className: 'iw-project-menu' }, rows.map((row) => h('button', {

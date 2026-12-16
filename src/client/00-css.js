@@ -1273,7 +1273,18 @@ html.iw-select-code .iw-code .iw-vision {
   cursor: pointer;
 }
 .iw-project-btn:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
-.iw-project-caret { font-size: 9px; opacity: 0.7; }
+/* 项目切换的倒三角与旁边的分支徽标保持同一套几何尺寸。 */
+.iw-project-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  transition: transform 120ms ease;
+}
+.iw-project-btn.open .iw-project-caret { transform: rotate(180deg); }
 .iw-project-menu {
   position: absolute;
   top: calc(100% + 6px);

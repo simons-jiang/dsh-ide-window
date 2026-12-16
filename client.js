@@ -536,6 +536,9 @@ window.__ModuleLoader__.load({
     "settingsGitWindowOpenHint": "When off, opening the code workspace no longer expands the Git window; use the shortcut whenever you need it. On by default.",
     "settingsGitDetach": "Detach from the code workspace",
     "settingsGitDetachHint": "When on, the Git window stays pinned to the bottom of the whole window and remains visible in the conversation, the data window and other panels. When off it only appears at the bottom of the code workspace. Off by default.",
+    "settingsSidebarGroup": "Sidebar",
+    "settingsSidebarDefaultCollapsed": "Collapse the sidebar by default",
+    "settingsSidebarDefaultCollapsedHint": "When on, opening the code workspace collapses DSH's left navigation column. When off, it stays expanded; the toolbar button still toggles it manually. On by default.",
     "settingsFloatFollow": "Follow the current conversation",
     "settingsFloatFollowHint": "When off, switching conversations in DSH leaves the card alone; switch inside the card's title menu instead",
     "floatPinnedHint": "Not following DSH · pick a conversation below",
@@ -1427,6 +1430,9 @@ window.__ModuleLoader__.load({
     "settingsGitWindowOpenHint": "关闭后，打开代码工作区时不再自动展开 Git 窗口，可以用快捷键随时叫出来。默认开启。",
     "settingsGitDetach": "脱离代码工作区",
     "settingsGitDetachHint": "开启后 Git 窗口固定在整个窗口的底部，切到对话、数据窗口或其他面板时依然在；关闭时只出现在代码工作区底部。默认关闭。",
+    "settingsSidebarGroup": "侧边栏",
+    "settingsSidebarDefaultCollapsed": "默认收起侧边栏",
+    "settingsSidebarDefaultCollapsedHint": "开启后，进入代码工作区时自动收起 DSH 的左侧导航栏；关闭后保持展开，仍可用工具栏按钮手动收起。默认开启。",
     "settingsFloatFollow": "跟随当前会话",
     "settingsFloatFollowHint": "关闭后，在 DSH 里切换会话不会带动悬浮卡；只能在悬浮卡标题菜单里手动切换",
     "floatPinnedHint": "不跟随当前会话 · 在下面手动切换",
@@ -3076,7 +3082,18 @@ html.iw-select-code .iw-code .iw-vision {
   cursor: pointer;
 }
 .iw-project-btn:hover { background: var(--dsw-alias-bg-layer-2, #2a2e35); }
-.iw-project-caret { font-size: 9px; opacity: 0.7; }
+/* 项目切换的倒三角与旁边的分支徽标保持同一套几何尺寸。 */
+.iw-project-caret {
+  flex: 0 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  transition: transform 120ms ease;
+}
+.iw-project-btn.open .iw-project-caret { transform: rotate(180deg); }
 .iw-project-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -9439,6 +9456,11 @@ function ideCreateStore(refs) {
     /** Whether opening a file address anywhere in the shell jumps this panel. */
     jumpEnabled: prefs.jumpEnabled !== false,
     /**
+     * 进入代码工作区时是否默认收起 DSH 的左侧导航栏（默认收起）。
+     * 只影响进入时的默认动作，面板工具栏的手动开关照常可用。
+     */
+    sidebarDefaultCollapsed: prefs.sidebarDefaultCollapsed !== false,
+    /**
      * Keyboard bindings this plugin owns, keyed by registry id. A missing entry
      * uses the shipped default; nothing is registered in DSH's catalog, so DSH's
      * own 「编辑快捷键」 dialog never lists these.
@@ -10987,6 +11009,13 @@ function ideCreateStore(refs) {
     setJumpEnabled: (jumpEnabled) => {
       ideWritePrefs({ jumpEnabled })
       patch({ jumpEnabled })
+    },
+    /** 设置「进入代码工作区时默认收起左侧导航栏」。 */
+    setSidebarDefaultCollapsed: (collapsed) => {
+      const next = collapsed === true
+      if (state.sidebarDefaultCollapsed === next) return
+      ideWritePrefs({ sidebarDefaultCollapsed: next })
+      patch({ sidebarDefaultCollapsed: next })
     },
     /** Point dependency-source lookups at another Maven repository. */
     setMavenRepo: (path) => {
@@ -14866,13 +14895,13 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
     h('button', {
       key: 'btn',
       type: 'button',
-      className: 'iw-project-btn',
+      className: `iw-project-btn${open ? ' open' : ''}`,
       title: tr('projectSwitch'),
       onClick: () => setOpen(!open),
     }, [
       h(IdeFileIcon, { key: 'ic', lang: '', size: 15 }),
       h('span', { key: 'nm', className: 'iw-project-name' }, current),
-      h('span', { key: 'c', className: 'iw-project-caret' }, '\u25be'),
+      h('span', { key: 'c', className: 'iw-project-caret', 'aria-hidden': 'true' }),
     ]),
     open
       ? h('div', { key: 'menu', className: 'iw-project-menu' }, rows.map((row) => h('button', {
@@ -20344,7 +20373,7 @@ function IdeVersionBadge({ tr }) {
  * navigation (like 归档管理), so the content is always visible.
  */
 function IdeWorkspaceSettingsSection(props) {
-  const { store, platform, runtime, onPick, onRecord, onReset } = props
+  const { store, platform, runtime, onPick, onRecord, onReset, onSidebarDefaultChange } = props
   const tr = ideTranslateOf(props)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   // 左栏当前选中的分区 id；右栏只画这一块（版面参考 dsh-im 的设置页）。
@@ -20806,8 +20835,28 @@ function IdeWorkspaceSettingsSection(props) {
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsGitDetachHint')),
   ])
 
+  // 默认收起侧边栏：只决定进入代码工作区时要不要收起，工具栏的手动开关照常可用。
+  const sidebarBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h('div', { key: 'collapse', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsSidebarDefaultCollapsed')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.sidebarDefaultCollapsed !== false ? ' on' : ''}`,
+        title: tr('settingsSidebarDefaultCollapsedHint'),
+        onClick: () => {
+          const next = state.sidebarDefaultCollapsed === false
+          if (typeof onSidebarDefaultChange === 'function') onSidebarDefaultChange(next)
+          else store.setSidebarDefaultCollapsed(next)
+        },
+      }, state.sidebarDefaultCollapsed !== false ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsSidebarDefaultCollapsedHint')),
+  ])
+
   const panes = [
     { id: 'shortcuts', label: tr('gestureSection'), body: shortcutsBody },
+    { id: 'sidebar', label: tr('settingsSidebarGroup'), body: sidebarBody },
     { id: 'font', label: tr('settingsFont'), body: fontBody },
     { id: 'deps', label: tr('settingsDepsGroup'), body: depsBody },
     { id: 'lsp', label: tr('settingsLspGroup'), count: IDE_LSP_SERVERS.length + 1, body: lspBody },
@@ -31936,6 +31985,9 @@ function apply(ctx) {
 
   /** Hide the navigation column, unless it is already closed. */
   function hideSidebar() {
+    // 「默认收起侧边栏」关掉后，进入工作区保持导航栏现状；手动开关仍走
+    // toggleSidebarManually，不受这个默认值影响。
+    if (store.getState().sidebarDefaultCollapsed === false) return
     const layout = refs.layout.current
     if (layout === undefined) return
     if ((Number(globalThis.innerWidth) || 0) < IDE_WIDE_LAYOUT) return
@@ -32146,6 +32198,19 @@ function apply(ctx) {
   function toggleSidebarManually() {
     ideSetFoldLedger(false)
     refs.layout.current?.toggleSidebar()
+  }
+
+  /**
+   * 设置页切「默认收起侧边栏」：保存偏好，并在当前正停在工作区时立即生效。
+   * 设置弹层盖在工作区上，面板不会重新挂载，所以不能只等下一次 enter()。
+   */
+  function applySidebarDefaultFromSettings(value) {
+    const before = store.getState().sidebarDefaultCollapsed !== false
+    store.setSidebarDefaultCollapsed(value)
+    const after = store.getState().sidebarDefaultCollapsed !== false
+    if (!immersive || before === after) return
+    if (after) hideSidebar()
+    else restoreSidebar()
   }
 
   // ---- registrations ------------------------------------------------------
@@ -32457,6 +32522,7 @@ function apply(ctx) {
       },
       onRecord: startShortcutRecord,
       onReset: resetShortcut,
+      onSidebarDefaultChange: applySidebarDefaultFromSettings,
     }),
   }, IdeWorkspaceSettingsSection)), 'dsh-ide-window: workspace settings')
 

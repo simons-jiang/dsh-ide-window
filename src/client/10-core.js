@@ -1217,6 +1217,11 @@ function ideCreateStore(refs) {
     /** Whether opening a file address anywhere in the shell jumps this panel. */
     jumpEnabled: prefs.jumpEnabled !== false,
     /**
+     * 进入代码工作区时是否默认收起 DSH 的左侧导航栏（默认收起）。
+     * 只影响进入时的默认动作，面板工具栏的手动开关照常可用。
+     */
+    sidebarDefaultCollapsed: prefs.sidebarDefaultCollapsed !== false,
+    /**
      * Keyboard bindings this plugin owns, keyed by registry id. A missing entry
      * uses the shipped default; nothing is registered in DSH's catalog, so DSH's
      * own 「编辑快捷键」 dialog never lists these.
@@ -2765,6 +2770,13 @@ function ideCreateStore(refs) {
     setJumpEnabled: (jumpEnabled) => {
       ideWritePrefs({ jumpEnabled })
       patch({ jumpEnabled })
+    },
+    /** 设置「进入代码工作区时默认收起左侧导航栏」。 */
+    setSidebarDefaultCollapsed: (collapsed) => {
+      const next = collapsed === true
+      if (state.sidebarDefaultCollapsed === next) return
+      ideWritePrefs({ sidebarDefaultCollapsed: next })
+      patch({ sidebarDefaultCollapsed: next })
     },
     /** Point dependency-source lookups at another Maven repository. */
     setMavenRepo: (path) => {

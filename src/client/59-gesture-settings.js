@@ -350,7 +350,7 @@ function IdeVersionBadge({ tr }) {
  * navigation (like 归档管理), so the content is always visible.
  */
 function IdeWorkspaceSettingsSection(props) {
-  const { store, platform, runtime, onPick, onRecord, onReset } = props
+  const { store, platform, runtime, onPick, onRecord, onReset, onSidebarDefaultChange } = props
   const tr = ideTranslateOf(props)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
   // 左栏当前选中的分区 id；右栏只画这一块（版面参考 dsh-im 的设置页）。
@@ -812,8 +812,28 @@ function IdeWorkspaceSettingsSection(props) {
     h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsGitDetachHint')),
   ])
 
+  // 默认收起侧边栏：只决定进入代码工作区时要不要收起，工具栏的手动开关照常可用。
+  const sidebarBody = h('div', { key: 'body', className: 'iw-settings-pane-body' }, [
+    h('div', { key: 'collapse', className: 'iw-settings-item' }, [
+      h('span', { key: 'l', className: 'iw-settings-item-label' }, tr('settingsSidebarDefaultCollapsed')),
+      h('button', {
+        key: 'b',
+        type: 'button',
+        className: `iw-gesture-chip${state.sidebarDefaultCollapsed !== false ? ' on' : ''}`,
+        title: tr('settingsSidebarDefaultCollapsedHint'),
+        onClick: () => {
+          const next = state.sidebarDefaultCollapsed === false
+          if (typeof onSidebarDefaultChange === 'function') onSidebarDefaultChange(next)
+          else store.setSidebarDefaultCollapsed(next)
+        },
+      }, state.sidebarDefaultCollapsed !== false ? tr('settingsOn') : tr('settingsOff')),
+    ]),
+    h('div', { key: 'hint', className: 'iw-gesture-hint' }, tr('settingsSidebarDefaultCollapsedHint')),
+  ])
+
   const panes = [
     { id: 'shortcuts', label: tr('gestureSection'), body: shortcutsBody },
+    { id: 'sidebar', label: tr('settingsSidebarGroup'), body: sidebarBody },
     { id: 'font', label: tr('settingsFont'), body: fontBody },
     { id: 'deps', label: tr('settingsDepsGroup'), body: depsBody },
     { id: 'lsp', label: tr('settingsLspGroup'), count: IDE_LSP_SERVERS.length + 1, body: lspBody },

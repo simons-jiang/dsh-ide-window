@@ -1004,6 +1004,9 @@ function apply(ctx) {
 
   /** Hide the navigation column, unless it is already closed. */
   function hideSidebar() {
+    // 「默认收起侧边栏」关掉后，进入工作区保持导航栏现状；手动开关仍走
+    // toggleSidebarManually，不受这个默认值影响。
+    if (store.getState().sidebarDefaultCollapsed === false) return
     const layout = refs.layout.current
     if (layout === undefined) return
     if ((Number(globalThis.innerWidth) || 0) < IDE_WIDE_LAYOUT) return
@@ -1214,6 +1217,19 @@ function apply(ctx) {
   function toggleSidebarManually() {
     ideSetFoldLedger(false)
     refs.layout.current?.toggleSidebar()
+  }
+
+  /**
+   * 设置页切「默认收起侧边栏」：保存偏好，并在当前正停在工作区时立即生效。
+   * 设置弹层盖在工作区上，面板不会重新挂载，所以不能只等下一次 enter()。
+   */
+  function applySidebarDefaultFromSettings(value) {
+    const before = store.getState().sidebarDefaultCollapsed !== false
+    store.setSidebarDefaultCollapsed(value)
+    const after = store.getState().sidebarDefaultCollapsed !== false
+    if (!immersive || before === after) return
+    if (after) hideSidebar()
+    else restoreSidebar()
   }
 
   // ---- registrations ------------------------------------------------------
@@ -1525,6 +1541,7 @@ function apply(ctx) {
       },
       onRecord: startShortcutRecord,
       onReset: resetShortcut,
+      onSidebarDefaultChange: applySidebarDefaultFromSettings,
     }),
   }, IdeWorkspaceSettingsSection)), 'dsh-ide-window: workspace settings')
 

@@ -4235,6 +4235,62 @@ check(narrow.record.sidebarToggles === undefined, 'a narrow layout never restore
 narrowInject.store.dispose()
 sandbox.innerWidth = 1440
 
+// ---- 默认收起侧边栏：关闭设置后进入工作区保持导航栏展开 ----------------------
+{
+  check(modeStore.getState().sidebarDefaultCollapsed === true, '侧边栏默认收起（默认开启）')
+  check(column.collapsed === false, '这一步开始前导航栏是展开的')
+  const togglesBeforeOff = mode.record.sidebarToggles ?? 0
+  modeStore.setSidebarDefaultCollapsed(false)
+  check(modeStore.getState().sidebarDefaultCollapsed === false, '设置可以关闭默认收起')
+  const savedPrefs = JSON.parse(sandbox.localStorage.getItem('dsh-ide-window:v1') ?? '{}')
+  check(savedPrefs.sidebarDefaultCollapsed === false, '关闭默认收起写进偏好')
+  const leaveDefaultOff = mainInject.onEnter()
+  check((mode.record.sidebarToggles ?? 0) === togglesBeforeOff,
+    '关闭默认收起后进入工作区不折叠导航栏', String(mode.record.sidebarToggles))
+  check(column.collapsed === false, '关闭默认收起后导航栏保持展开')
+  leaveDefaultOff()
+  await tick()
+  check((mode.record.sidebarToggles ?? 0) === togglesBeforeOff,
+    '关闭默认收起后离开工作区不还原导航栏', String(mode.record.sidebarToggles))
+  check(column.collapsed === false, '关闭默认收起后导航栏依然展开')
+  modeStore.setSidebarDefaultCollapsed(true)
+  check(modeStore.getState().sidebarDefaultCollapsed === true, '设置可以重新开启默认收起')
+  const leaveDefaultOn = mainInject.onEnter()
+  check(mode.record.sidebarToggles === togglesBeforeOff + 1,
+    '重新开启默认收起后进入工作区自动收起导航栏', String(mode.record.sidebarToggles))
+  check(column.collapsed === true, '重新开启默认收起后导航栏收起')
+  leaveDefaultOn()
+  await tick()
+  check(mode.record.sidebarToggles === togglesBeforeOff + 2,
+    '重新开启默认收起后离开工作区还原导航栏', String(mode.record.sidebarToggles))
+  check(column.collapsed === false, '离开工作区后导航栏恢复展开')
+}
+
+// 设置弹层盖在工作区上时，改设置要立即收起/展开，不必等下一次进入。
+{
+  const settingsRow = mode.record.registrations
+    .filter((entry) => entry.name === 'settings.section')
+    .find((entry) => String(entry.id ?? '') === 'dsh-ide-window')
+  const settingsInject = settingsRow?.inject?.() ?? {}
+  check(typeof settingsInject.onSidebarDefaultChange === 'function', '设置页把侧边栏默认值接到工作区')
+  const togglesBeforeImmediate = mode.record.sidebarToggles ?? 0
+  const leaveImmediate = mainInject.onEnter()
+  check(column.collapsed === true, '即时生效测试：进入工作区先收起导航栏')
+  settingsInject.onSidebarDefaultChange(false)
+  check(column.collapsed === false, '当前在工作区时关闭默认收起，立即展开导航栏')
+  check(mode.record.sidebarToggles === togglesBeforeImmediate + 2,
+    '展开导航栏确实经过了切换', String(mode.record.sidebarToggles))
+  settingsInject.onSidebarDefaultChange(true)
+  check(column.collapsed === true, '当前在工作区时重新开启默认收起，立即收起导航栏')
+  check(mode.record.sidebarToggles === togglesBeforeImmediate + 3,
+    '收起导航栏确实经过了切换', String(mode.record.sidebarToggles))
+  leaveImmediate()
+  await tick()
+  check(column.collapsed === false, '离开工作区后导航栏恢复展开')
+  check(mode.record.sidebarToggles === togglesBeforeImmediate + 4,
+    '恢复展开也经过了切换', String(mode.record.sidebarToggles))
+}
+
 // ---- textual caller classification -----------------------------------------
 {
   const api = new Function([

@@ -8,7 +8,7 @@
 ## 一、一句话说清项目
 
 给 **DeepSeek Harness（DSH）** 写的一个客户端插件：把中央区域做成**代码工作区**——
-左侧文件树 + 编辑标签页 + 实时源码，进入时自动收起 DSH 自己的左侧导航栏，
+左侧文件树 + 编辑标签页 + 实时源码，进入时默认收起 DSH 自己的左侧导航栏（可在设置里关掉），
 对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区 / `⌥1` 开关底部 Git 窗口）。
 
 - 仓库：`https://github.com/simons-jiang/dsh-ide-window`（分支 `main`）
@@ -412,6 +412,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - **引用格式**：`com.x.Y` / `com.x.Y#member`（`ideCodeReferenceOf`，只对 `src/main|test/java|kotlin|…` 下的源码有效，其他文件退回 `@路径#L行 名字`）；**同名方法（重载）要带全限定参数类型**（`ideSymbolReferenceOf` 读文件后判断：`#generate(java.lang.String, java.lang.Long)`，`java.lang.*` 与 import 进来的类型都补全，泛型参数也补），没有重载时保持短格式；符号菜单、文件树、⌘⇧C 都走它。
 - **符号右键菜单**：复制名称 / 复制引用 / 复制引用回对话。引用 = `@相对路径` + `#L{n} 名字`（来自 span 的 `data-iw-line`/`data-iw-sym`）；只给路径是信息缺失。chip 要保持是 chip，行号另打字补上；jar 标签页只有「复制名称」
 - **左边栏的归属（面板家族约定，两个全局标记）**：
+  - **默认收起侧边栏**：偏好 `sidebarDefaultCollapsed`（默认 `true`）。关掉后 `enter()` 不调用 `hideSidebar()`，面板工具栏的手动开关仍走 `toggleSidebarManually()`；设置页「侧边栏」里切换时，若当前工作区仍挂载，由 `applySidebarDefaultFromSettings()` 立即生效。
   - `globalThis.__DSH_ACTIVE_PANEL__`：面板挂载时写自己的 id，卸载时**延后一拍**再看——被别的面板改掉说明换到了兄弟面板，导航栏继续收着；还是自己的 id 才是回对话。
   - `globalThis.__DSH_PANEL_SIDEBAR_FOLDED__`：**这一轮是不是面板家族把栏收起的**。谁收谁置 true；离开家族时由最后走的一方还原并清掉。
   - 为什么要有台账：收起可能是兄弟面板（数据窗口）做的，再切回对话时收起的那个实例早没了，「我收的我负责还原」的实例标志会丢归属——用户实测 ⌘3→⌘1、⌘2→⌘3→⌘1 栏都不回来。还原前还要看 `ideSidebarCollapsed()`：用户自己又展开了就别再把它收回去。
