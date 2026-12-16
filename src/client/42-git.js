@@ -389,7 +389,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     store.setGitWindowBranch(result.value.branch)
     store.afterGitWrite()
     onClose()
-    store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
+    store.setGitNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
   }
 
   const updateBranch = async (row) => {
@@ -408,12 +408,12 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     setBusy('')
     if (result.ok !== true) {
       setError(result)
-      store.setNotice(ideGitErrorText(result, tr))
+      store.setGitNotice(ideGitErrorText(result, tr))
       return
     }
     store.setGitInfo(result.value.info)
     store.afterGitWrite()
-    store.setNotice(result.value.updated === true
+    store.setGitNotice(result.value.updated === true
       ? tr('gitBranchUpdated', {
         branch: result.value.branch,
         to: result.value.to,
@@ -434,7 +434,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
         onClose()
         void store.refreshGit?.({ force: true })
         store.setGitDialog({ kind: 'conflicts' })
-        store.setNotice(tr('gitConflictNotice'))
+        store.setGitNotice(tr('gitConflictNotice'))
         return
       }
       setBusy('')
@@ -445,7 +445,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(tr('gitMergeSuccess', { name: result.value.merged }))
+    store.setGitNotice(tr('gitMergeSuccess', { name: result.value.merged }))
     onClose()
   }
 
@@ -463,7 +463,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     }
     store.setGitInfo(result.value.info)
     store.afterGitWrite()
-    store.setNotice(result.value.published === true
+    store.setGitNotice(result.value.published === true
       ? tr('gitPushPublished', { branch: result.value.branch, remote: result.value.remote })
       : tr('gitPushSuccess', { branch: result.value.branch }))
     onClose()
@@ -481,7 +481,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     }
     store.setGitInfo(result.value.info)
     store.afterGitWrite()
-    store.setNotice(tr('gitAbortSuccess'))
+    store.setGitNotice(tr('gitAbortSuccess'))
   }
 
   const refresh = async () => {
@@ -834,18 +834,18 @@ function IdeGitCommitDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(tr('gitCommitSuccess', { sha: result.value.sha, subject: result.value.subject }))
+    store.setGitNotice(tr('gitCommitSuccess', { sha: result.value.sha, subject: result.value.subject }))
     if (!andPush) return
     const info = result.value.info ?? ideEmptyGit()
     const push = await ideGitRequest(root, 'push', info.upstream === '' ? { setUpstream: true } : {})
     if (push.ok !== true) {
-      store.setNotice(tr('gitCommitPushFailed', { sha: result.value.sha }))
+      store.setGitNotice(tr('gitCommitPushFailed', { sha: result.value.sha }))
       store.setGitDialog({ kind: 'push', error: push })
       return
     }
     store.setGitInfo(push.value.info)
     store.afterGitWrite()
-    store.setNotice(push.value.published === true
+    store.setGitNotice(push.value.published === true
       ? tr('gitPushPublished', { branch: push.value.branch, remote: push.value.remote })
       : tr('gitPushSuccess', { branch: push.value.branch }))
   }
@@ -977,7 +977,7 @@ function IdeGitRollbackDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(tr('gitRollbackDone', { count: result.value.files ?? paths.length }))
+    store.setGitNotice(tr('gitRollbackDone', { count: result.value.files ?? paths.length }))
   }
 
   const footer = [
@@ -1066,7 +1066,7 @@ function IdeGitPushDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(result.value.published === true
+    store.setGitNotice(result.value.published === true
       ? tr('gitPushPublished', { branch: result.value.branch, remote: result.value.remote })
       : tr('gitPushSuccess', { branch: result.value.branch }))
   }
@@ -1135,7 +1135,7 @@ function IdeGitUpdateDialog({ store, state, tr, onClose }) {
       if (result.details?.merging === true || result.details?.rebasing === true) {
         void store.refreshGit?.({ force: true })
         store.setGitDialog({ kind: 'conflicts' })
-        store.setNotice(tr('gitConflictNotice'))
+        store.setGitNotice(tr('gitConflictNotice'))
         return
       }
       setBusy(false)
@@ -1146,7 +1146,7 @@ function IdeGitUpdateDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(behind > 0
+    store.setGitNotice(behind > 0
       ? tr('gitPullDone', { branch: result.value.branch, count: behind })
       : tr('gitUpToDate'))
   }
@@ -1231,7 +1231,7 @@ function IdeGitCreateDialog({ store, state, tr, onClose }) {
     store.setGitDialog(null)
     if (checkout) store.afterGitWrite()
     else void store.refreshGit?.({ force: true })
-    store.setNotice(checkout
+    store.setGitNotice(checkout
       ? tr('gitCreateSuccess', { branch: result.value.branch })
       : tr('gitCreateDone', { branch: result.value.branch }))
   }
@@ -1308,7 +1308,7 @@ function IdeGitMergeDialog({ store, state, tr, onClose }) {
       if (result.details?.merging === true || result.details?.rebasing === true) {
         void store.refreshGit?.({ force: true })
         store.setGitDialog({ kind: 'conflicts' })
-        store.setNotice(tr('gitConflictNotice'))
+        store.setGitNotice(tr('gitConflictNotice'))
         return
       }
       setBusy(false)
@@ -1319,7 +1319,7 @@ function IdeGitMergeDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(tr('gitMergeSuccess', { name: result.value.merged }))
+    store.setGitNotice(tr('gitMergeSuccess', { name: result.value.merged }))
   }
 
   const footer = [
@@ -1977,7 +1977,7 @@ function IdeGitConflictsDialog({ store, state, tr, onClose }) {
     store.setGitInfo(result.value.info)
     store.setGitDialog(null)
     store.afterGitWrite()
-    store.setNotice(tr('gitAbortSuccess'))
+    store.setGitNotice(tr('gitAbortSuccess'))
   }
 
   const footer = [
@@ -2401,7 +2401,7 @@ function IdeGitConflictEditorDialog({ store, state, tr, onClose }) {
     }
     store.setGitInfo(result.value.info)
     store.setGitDialog({ kind: 'conflicts' })
-    store.setNotice(tr('gitConflictFileResolved', { path }))
+    store.setGitNotice(tr('gitConflictFileResolved', { path }))
     void store.refreshVcs?.()
     void store.refreshTabs?.()
   }
@@ -2418,7 +2418,7 @@ function IdeGitConflictEditorDialog({ store, state, tr, onClose }) {
     }
     store.setGitInfo(result.value.info)
     store.setGitDialog({ kind: 'conflicts' })
-    store.setNotice(tr('gitConflictFileResolved', { path }))
+    store.setGitNotice(tr('gitConflictFileResolved', { path }))
     void store.refreshVcs?.()
   }
 

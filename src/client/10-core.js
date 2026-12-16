@@ -1299,6 +1299,8 @@ function ideCreateStore(refs) {
     liveNotice: '',
     /** Toast tone: info / success / warning / error; drives the message colour. */
     noticeTone: 'info',
+    /** Origin of the current toast: only `git` may reuse it as the Git window flash. */
+    noticeSource: 'general',
     /** Monotonic key so a second notice restarts the enter animation. */
     noticeSeq: 0,
     /** workspace-relative directory path → one directory node. */
@@ -1368,8 +1370,8 @@ function ideCreateStore(refs) {
   /** Drop the toast now and cancel its timer (used when a view resets). */
   function clearNotice() {
     clearNoticeTimer()
-    if (state.liveNotice !== '' || state.noticeTone !== 'info') {
-      patch({ liveNotice: '', noticeTone: 'info' })
+    if (state.liveNotice !== '' || state.noticeTone !== 'info' || state.noticeSource !== 'general') {
+      patch({ liveNotice: '', noticeTone: 'info', noticeSource: 'general' })
     }
   }
 
@@ -1377,7 +1379,7 @@ function ideCreateStore(refs) {
    * Show a transient toast. It is logged because "nothing happened" reports
    * rely on this buffer; the timer is unref'd so it never holds the Host open.
    */
-  function showNotice(message, tone) {
+  function showNotice(message, tone, source = 'general') {
     clearNoticeTimer()
     if (typeof message !== 'string' || message === '') {
       clearNotice()
@@ -1385,11 +1387,16 @@ function ideCreateStore(refs) {
     }
     const nextTone = ideNoticeToneOf(message, tone)
     ideLogRecord('notice', 'ui', message)
-    patch({ liveNotice: message, noticeTone: nextTone, noticeSeq: (state.noticeSeq ?? 0) + 1 })
+    patch({
+      liveNotice: message,
+      noticeTone: nextTone,
+      noticeSource: source === 'git' ? 'git' : 'general',
+      noticeSeq: (state.noticeSeq ?? 0) + 1,
+    })
     noticeTimer = setTimeout(() => {
       noticeTimer = undefined
       if (disposed) return
-      patch({ liveNotice: '', noticeTone: 'info' })
+      patch({ liveNotice: '', noticeTone: 'info', noticeSource: 'general' })
     }, 4200)
     noticeTimer?.unref?.()
   }
@@ -1613,9 +1620,9 @@ function ideCreateStore(refs) {
     for (const [path] of watchers) unwatchDir(path)
     tabByAbsolute.clear()
     if (options.keepView === true) {
-      patch({ dirs: {}, liveNotice: '' })
+      patch({ dirs: {}, liveNotice: '', noticeSource: 'general' })
     } else {
-      patch({ dirs: {}, expanded: [], tabs: [], activePath: null, liveNotice: '' })
+      patch({ dirs: {}, expanded: [], tabs: [], activePath: null, liveNotice: '', noticeSource: 'general' })
     }
     // A listing speaks workspace-relative paths, so it only needs a Session.
     // Watching speaks absolute paths, so it waits for the resolved root.
@@ -2654,7 +2661,7 @@ function ideCreateStore(refs) {
   function setWatching(watching) {
     if (watching === state.watching) return
     clearNoticeTimer()
-    patch({ watching, liveNotice: '' })
+    patch({ watching, liveNotice: '', noticeSource: 'general' })
     if (!watching) {
       for (const [path] of watchers) unwatchDir(path)
       return
@@ -2858,6 +2865,8 @@ function ideCreateStore(refs) {
     },
     /** Show a transient toast (empty clears it); `tone` overrides the guess. */
     setNotice: (liveNotice, tone) => showNotice(liveNotice, tone),
+    /** Git 操作的消息同时显示在顶部与 Git 窗口标题处；其他消息不会进入 Git 窗口。 */
+    setGitNotice: (liveNotice, tone) => showNotice(liveNotice, tone, 'git'),
     /** Re-read everything the panel shows; the panel also re-resolves its target. */
     retryResolve: () => restart(),
     toggleDir,

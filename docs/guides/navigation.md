@@ -1,103 +1,56 @@
 # 代码导航安装引导（给 AI 用）
 
-> **这份文件是给 AI 助手读的，不是给用户读的。** 用户会把整段贴给你，请你在这台机器上
-> 把 DSH（DeepSeek Harness）的**代码导航**装好——现在的 Java 语言服务器是
-> [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java)：一个只读的 npm 包
-> （约 600 KB），用 tree-sitter 建索引，索引放在**工作区之外**，不需要账号、
-> 不需要下载几百 MB 的 IDE。用户不需要懂命令：命令由你执行，解释用一句话。一步一步来。
+> 在 DSH 的 `desktop` profile 里装好只读 Java 语言服务器 `dsh-lsp-java`，让 `ctx.lsp` 在下次启动 DSH 时可用。
 >
-> 目标状态：DSH 的 `ctx.lsp` 挂载成功，代码工作区的「代码导航未就绪」横幅消失，
-> 双击方法能跳转、`⌥+单击` 能看调用链。
+> **只做安装**：不要读 DSH／插件源码或 README，不要浏览界面、列服务、跑构建或测试、启动语言服务器做协议验证，也不要逐步汇报——验收是开发者的事，用户不需要验证。命令尽量合并成一次执行；最后只用三句话交代：做了什么、现在状态、用户还需要做什么。
 
-## 0. 先看清这台机器（不要跳过）
+## 0. 一次完成探测和安装
 
-按平台执行下面几条，**把结果先在回复里用一行列出来**，再动手：
+按当前系统选一块，**整块执行**。始终用 DSH 自带的 Node，直接装到用户目录（不要 `npm -g`、不要 sudo）：
 
-| 要探明 | macOS | Windows |
-|---|---|---|
-| 系统与架构 | `uname -sm`（`Darwin arm64` / `Darwin x86_64`） | `$env:PROCESSOR_ARCHITECTURE`（`ARM64` / `AMD64`） |
-| DSH 版本 | `defaults read "/Applications/DeepSeek Harness.app/Contents/Info.plist" CFBundleShortVersionString` | `(Get-Item "$env:LOCALAPPDATA\Programs\DeepSeek Harness\DeepSeek Harness.exe").VersionInfo.ProductVersion` |
-| profile 名 | 默认 `desktop`；`ls ~/.dsh/profiles` 看还有没有 `web` 等 | `dir %USERPROFILE%\.dsh\profiles` |
-| 管道包是否已装 | `ls ~/.dsh/profiles/<profile>/node_modules/@deepseek-ai` | 同上 |
-| 服务器是否已有 | `npm ls -g --depth=0 dsh-lsp-java` + `npm root -g` | 同上 |
-| DSH 自带 Node | `~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node -v` | `...\dependencies\node\node.exe -v` |
-
-- **profile 名**：用户平时打开应用用的就是 `desktop`（DSH 桌面版）；只有明确用过 Web profile 才是 `web`。拿不准就问一句。
-- **版本号就是管道包的版本号**：`0.2.2-rc.5` 这类，**必须和 DSH 本体一致**，写死会随升级失效。
-- 下面的 `$DSH` 指 `~/.dsh`（Windows 是 `%USERPROFILE%\.dsh`），`$P` 指 profile 名，`$DSH_VERSION` 指第 0 步读到的版本号（如 `0.2.2-rc.5`）。
-- `dsh-lsp-java` 只要求 Node >= 20；DSH 自带 24.x，直接用它，不依赖 PATH。
-
-## 1. 装服务器（`dsh-lsp-java`，一个 npm 包）
+macOS：
 
 ```sh
-# macOS
-npm install -g dsh-lsp-java@latest
-SERVER="$(npm root -g)/dsh-lsp-java/bin/dsh-lsp-java.mjs"
-echo "$SERVER"; ls -l "$SERVER"        # 必须能看到这个文件
+set -euo pipefail
+DSH="$HOME/.dsh"; P=desktop
+NODE="$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node"
+DSH_VERSION="$(defaults read "/Applications/DeepSeek Harness.app/Contents/Info.plist" CFBundleShortVersionString)"
+LSP="$HOME/.local/lib/dsh-lsp"
+SERVER="$LSP/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs"
+PNPM="$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.cjs"
+uname -sm; "$NODE" -v; printf '%s\n' "$DSH_VERSION"
+npm install --prefix "$LSP" --cache "$HOME/.npm-cache-dsh" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest
+test -x "$SERVER"
+( cd "$DSH/profiles/$P" && "$NODE" "$PNPM" add --save-exact "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION" )
 ```
+
+Windows（PowerShell）：
 
 ```powershell
-# Windows（PowerShell）
-npm install -g dsh-lsp-java@latest
-$SERVER = (npm root -g) + "\dsh-lsp-java\bin\dsh-lsp-java.mjs"
-$SERVER; Test-Path $SERVER
+$ErrorActionPreference = 'Stop'
+$DSH = "$env:USERPROFILE\.dsh"; $P = 'desktop'
+$NODE = "$DSH\dsh-runtimes\dsh-primary-runtime\dependencies\node\node.exe"
+$DSH_VERSION = (Get-Item "$env:LOCALAPPDATA\Programs\DeepSeek Harness\DeepSeek Harness.exe").VersionInfo.ProductVersion
+$LSP = "$env:USERPROFILE\.local\lib\dsh-lsp"
+$SERVER = "$LSP\node_modules\dsh-lsp-java\bin\dsh-lsp-java.mjs"
+$PNPM = "$DSH\dsh-runtimes\dsh-primary-runtime\dependencies\pnpm\bin\pnpm.cjs"
+$env:PROCESSOR_ARCHITECTURE; & $NODE -v; $DSH_VERSION
+npm.cmd install --prefix $LSP --cache "$env:USERPROFILE\.npm-cache-dsh" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest
+if (-not (Test-Path $SERVER)) { throw "missing $SERVER" }
+Set-Location "$DSH\profiles\$P"
+& $NODE $PNPM add --save-exact "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION"
 ```
 
-- **全局装失败不要 sudo 改 npm 缓存**（`EACCES` / `EPERM`，常见于缓存里有 root 拥有的文件）。
-  改成装到用户目录，并把 `SERVER` 指到 `node_modules` 下：
+- `P` 默认就是 `desktop`；只有用户明确说要使用 Web profile 才改成 `web`。不要为了探测去枚举 profile。
+- `DSH_VERSION` 必须与 DSH 本体一致，不能写死；`dsh-lsp-java` 要求 Node ≥ 20。若 Node 或自带 pnpm 不存在，才找 `~/.dsh/dsh-runtimes/*/dependencies/node/` 和 `.../pnpm/bin/` 下的实际路径；不要退回 PATH 的 Node，不要 sudo。
+- 自带 pnpm 缺失时才用 PATH 的 pnpm；否则 store 不一致会报 `ERR_PNPM_UNEXPECTED_STORE`。安装包若报版本 404，换 `@latest` 重试一次并说明；「declares no dsh.bundle」提示可忽略。
+- 本引导只需要 `dsh-lsp` 和 `dsh-lsp-stdio`。若 profile 原本已装 `@deepseek-ai/dsh-tool-lsp`，把它追加到同一条 `pnpm add` 命令并保持同版本；没装就不要加。
 
-```sh
-npm install --prefix "$HOME/.local/lib/dsh-lsp" --cache "$HOME/.npm-cache-dsh" dsh-lsp-java@latest
-SERVER="$HOME/.local/lib/dsh-lsp/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs"
-```
+## 1. 改 profile 的 `cordis.patch.yml`
 
-- 机器上已有源码仓库时也可以直接用源码路径（`SERVER=/path/to/dsh-lsp-java/bin/dsh-lsp-java.mjs`），
-  但**必须先在包目录装过依赖**：`npm install --omit=dev`（或 `pnpm install --prod`）。
-  只拷 `src/` 会报 `Cannot find module 'vscode-languageserver'`。
-- 记下版本（报告里写清楚）：`npm ls -g --depth=0 dsh-lsp-java`。
+只读 `$DSH/profiles/$P/cordis.patch.yml`；它是顶层 YAML 数组。
 
-`command` 那个 Node 也用**绝对路径**，优先 DSH 自带的（GUI 的 PATH 常常只有 `/usr/bin:/bin`）：
-
-| macOS | `$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` |
-|---|---|
-| Windows | `%USERPROFILE%\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\node.exe` |
-
-先跑一次 `<NODE> -v` 确认 >= 20；路径不存在就 `ls ~/.dsh/dsh-runtimes/*/dependencies/node/` 找实际的，
-不要退回可能不存在的系统 `node`。
-
-## 2. 装管道包（LSP 的管道，不是服务器本体）
-
-管道包是 DSH 自己发布的两个 npm 包，版本**跟着 DSH 版本走**：
-
-```sh
-# macOS
-cd ~/.dsh/profiles/$P
-pnpm add "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION"
-```
-
-```powershell
-# Windows（PowerShell，在 profile 目录里执行）
-cd "$env:USERPROFILE\.dsh\profiles\$P"
-pnpm add "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION"
-```
-
-- **pnpm 用 DSH 自带的**，否则 store 版本不一致会报 `ERR_PNPM_UNEXPECTED_STORE`：
-  - macOS：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node` + `.../pnpm/bin/pnpm.cjs`
-  - Windows：`~/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/node.exe` + `...\pnpm\bin\pnpm.cjs`
-  - 自带的不存在时再用 PATH 上的 `pnpm`；都没有就 `npm i -g pnpm`（用户目录，别 sudo）。
-- **装不上**（该版本还没发布）：换 `@latest` 重试一次，并在报告里说明用的是 latest。
-- 装完会提示「declares no dsh.bundle」——**这是正常的**，管道包靠第 3 步的 `cordis.patch.yml` 挂载。
-- 想让 **agent 也能用 `lsp` 工具**（查定义/引用/实现/悬停）就顺带装
-  `@deepseek-ai/dsh-tool-lsp@$DSH_VERSION`，并把它作为一条 `insert` 写进第 3 步的 patch；
-  只给代码工作区用可以跳过。
-
-## 3. 改 profile 的 `cordis.patch.yml`
-
-文件在 `$DSH/profiles/$P/cordis.patch.yml`，**它是一个顶层 YAML 数组**。
-
-### 情况 A：profile 里还没有 `lsp` / `lsp-stdio`
-
-把下面这段插到**最前面**（文件不存在就新建），把 `<…>` 换成第 1 步探到的真实绝对路径：
+- **没有 `lsp` / `lsp-stdio`**：在数组最前面插入整块：
 
 ```yaml
 # 代码导航：dsh-lsp-java（只读 Java 语言服务器）
@@ -109,112 +62,35 @@ pnpm add "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VE
       config:
         servers:
           java:
-            command: <NODE 绝对路径>
+            command: <NODE>
             extensionToLanguage:
               ".java": java
             args:
-              - <SERVER 绝对路径>
+              - <SERVER>
               - --stdio
-            initializationOptions:
-              indexDir: <$DSH>/lsp-data/dsh-lsp-java
-              mavenRepo: <$HOME>/.m2/repository
-            maxDocumentBytes: 4000000
 ```
 
-### 情况 B：profile 里已经挂着 `lsp-stdio`（以前接语言服务时留下的）
+- **已有 `lsp` / `lsp-stdio`**（包括原有 `insert` 里或顶层 `id: lsp-stdio` 覆盖段）：**不要重复 insert**。只把已有 `lsp-stdio` 的 `config.servers.java` 换成上面同样的 `java` 段，其他语言原样保留。旧 Java 启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）和旧 `command:` 全部删掉。
 
-**不要重复 `insert`**，直接用 id 覆盖 `servers.java`：
+`<NODE>`、`<SERVER>` 必须是绝对路径（不展开 `~` 或环境变量）；Windows 用正斜杠，路径含空格时加引号。`indexDir`、`mavenRepo`、`maxDocumentBytes` 都不用写：索引默认在 `$DSH/lsp-data/dsh-lsp-java`（不要指到工作区），Maven 仓库会自动检测，单文件上限默认 4000000。只有 Maven 仓库在别处时才加 `initializationOptions.mavenRepo`。
 
-```yaml
-- id: lsp-stdio
-  config:
-    servers:
-      java:
-        command: <NODE 绝对路径>
-        extensionToLanguage:
-          ".java": java
-        args:
-          - <SERVER 绝对路径>
-          - --stdio
-        initializationOptions:
-          indexDir: <$DSH>/lsp-data/dsh-lsp-java
-        maxDocumentBytes: 4000000
-```
+## 2. 重启 DSH
 
-旧的启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…` 这一类）
-和指向旧服务器的 `command:` **全部删掉**，只保留上面这份配置：留着它们服务器会起不来。
-旧配置里如果还有 `servers` 下的别的语言项，保留不动。
-
-### 路径要点
-
-- `command` 和 `args[0]` 必须是**绝对路径**：DSH 直接用 `spawn`，不经过 shell，`~` 和环境变量不会展开。
-- `indexDir` 可省略，默认 `${DSH_HOME:-~/.dsh}/lsp-data/dsh-lsp-java`；写了必须是绝对路径，
-  且**不能落在工作区里**（服务器会拒绝并回退到默认目录，同时在 stderr 告警）。
-- `mavenRepo` 可省略（自动读 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository`）；
-  只有仓库在别处才写。外部依赖的跳转依赖 `*-sources.jar`。
-- `maxDocumentBytes: 4000000` 是 `dsh-lsp-stdio` 的单文件上限；服务器自身默认只解析 2 MB 的文件。
-- 缩进是 4 个空格一层，`- insert:` 前面没有别的列表项吃掉它。Windows 路径用正斜杠最稳
-  （`C:/Users/<你>/.dsh/...`），含空格时 YAML 里加引号。
-
-## 4. 重启 DSH（必须完全退出）
-
-profile 的 patch 在**进程启动时**读，普通关窗和刷新页面都不算：
+配置只在进程启动时读取。若当前会话就在 DSH 里，不要自己退出或结束进程，否则连接会中断。**只让用户完全退出并重开**：
 
 - macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；
-- Windows：托盘图标右键 → 退出，或任务管理器结束进程。
+- Windows：托盘图标右键退出，或任务管理器结束进程。
 
-重启后请用户在**代码工作区**（`⌘2` / `Ctrl+2`）里看横幅是否还在。
+不要让用户点「重新检测」、打开设置、试双击或查看日志；用户不需要验证。只有用户主动反馈仍有问题，才看下一节。
 
-## 5. 验证
+## 3. 仅在失败时
 
-1. **用户可见**：打开代码工作区，原来的「代码导航未就绪」横幅消失；双击一个 Java 方法能跳转；
-   `⌘+单击`（Windows `Ctrl+单击`）能看实现/调用方；`⌥+单击`（Windows `Alt+单击`）能弹出调用链；
-   `@Data` 类的 getter 调用能跳到字段。
-2. **文件层**（你自己确认）：
-   - `$DSH/profiles/$P/node_modules/@deepseek-ai/dsh-lsp` 与 `dsh-lsp-stdio` 存在；
-   - `$DSH/profiles/$P/cordis.patch.yml` 里有 `id: lsp` / `id: lsp-stdio`（或 `lsp-stdio` 覆盖段），
-     且 `command:` 指向 Node、`args[0]` 指向 `dsh-lsp-java.mjs`；
-   - 索引已生成：`find ~/.dsh/lsp-data/dsh-lsp-java -maxdepth 2 -type f` 能看到
-     `manifest.json` 与 `index.json.gz`；
-   - **工作区里不应出现** `.project` / `.classpath` / `.settings` 或任何索引文件。
-3. **设置**（装完顺手确认一次）：DSH →「设置」→「代码工作区」→「jar 源码扫描上限」，
-   默认 **3000**（查依赖源码时最多扫多少个 `-sources.jar`）。本地仓库特别大、依赖源码排在很后面、
-   双击依赖方法提示「该 jar 没有源码」时可以调大（上限 20000），代价只是每次查找慢一点。
-4. **日志**（仍然不对时看这里）：
-   - 插件侧：`~/.dsh/logs/dsh-ide-window.log`（路由失败、LSP 报错）；
-   - 服务器侧 stderr（`dsh-lsp-stdio` 保留尾部）：`initialize root=… indexDir=…`、
-     `indexed N Java files …` 或 `loaded index: N Java files …`、`Maven sources repository: …`。
+先只读 `~/.dsh/logs/dsh-ide-window.log` 的最后 30 行，不要扫整份日志；`dsh-lsp-stdio` 的 stderr 尾部（如可见）也有 `initialized root=…` 和 `indexed N Java files …` / `loaded index: …`。
 
-## 6. 失败对照
+- `spawn … ENOENT`：`command` / `args[0]` 不是绝对路径，或路径写错。
+- `ERR_PNPM_UNEXPECTED_STORE`：用了非 DSH 自带的 pnpm。
+- `LSP_UNAVAILABLE` / 重启后横幅还在：先核对用户实际使用的 profile 与 patch；没有 `indexed` / `loaded index` 时，再确认工作区有 `.java`、`indexDir` 没有指进工作区。
 
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| `spawn … ENOENT` | `command` / `args[0]` 不是绝对路径，或 Node 路径写错 | 用第 1 步 `echo` 出来的真实路径重写 |
-| `Cannot find module 'vscode-languageserver'` | 包的运行依赖没装（只拷了 `src/`） | 在包目录 `npm install --omit=dev` |
-| 所有查询为空 | 索引没建起来，或工作区根不对 | 看 stderr 有没有 `indexed` / `loaded index`；确认工作区里确实有 `.java` |
-| 外部依赖跳不进去 | 本地仓库缺 `*-sources.jar` | 配 `mavenRepo`，或对依赖执行 `mvn dependency:sources` |
-| `LSP_FILE_OUTSIDE_WORKSPACE` | 从 jar 标签页发起查询 | 本设计只支持「工作区 → jar」单向，回工作区文件里查 |
-| `indexDir … inside the workspace` | `indexDir` 指到了工作区里 | 删掉这一项（用默认目录）或换成工作区外的绝对路径 |
-| `LSP_UNAVAILABLE` | 管道包没装进这个 profile，或 patch 行没生效 | 核对 profile 名与第 2、3 步 |
-| `ERR_PNPM_UNEXPECTED_STORE` | 用了系统 pnpm | 改用第 2 步的 DSH 自带 pnpm |
-| pnpm 报 404 / 拿不到包 | 该 DSH 版本的管道包还没发布 | 换 `@latest` 重试，报告里说明 |
-| Node 版本报错 | 低于 20 | 用 DSH 自带的 Node 24 |
-| 重启后横幅还在 | 没有完全退出（只刷新了页面） | `⌘Q` / 托盘退出后重开，再点「重新检测」 |
+## 4. 边界与回滚
 
-## 7. 回滚与卸载
-
-1. 从 `cordis.patch.yml` 删掉 `insert` 段或 `lsp-stdio` 覆盖段，完全重启 DSH；
-2. 删服务器：`npm uninstall -g dsh-lsp-java`（装到用户目录的删 `rm -rf "$HOME/.local/lib/dsh-lsp"`）；
-3. 删索引：`rm -rf ~/.dsh/lsp-data/dsh-lsp-java`；
-4. 装了 `dsh-tool-lsp` 且不再需要，删掉它的 patch 条目并 `pnpm remove @deepseek-ai/dsh-tool-lsp`；
-5. 旧方案留下的 `~/.dsh/lsp-bin/`（如果存在）不再被引用，可以删——**删之前先告诉用户**；
-   想回到旧方案就恢复 `cordis.patch.yml.bak-*` 备份。
-
-## 8. 边界（务必遵守）
-
-- 只写 `~/.dsh` 下的 `profiles/`、`lsp-data/`、`logs/`；用户的工作区只读。
-- **绝不修改 DSH 应用本体**（`/Applications/DeepSeek Harness.app`、Windows 安装目录），
-  也不要改用户业务仓库里的代码、不跑用户的构建。
-- 不改用户的 `package.json` 版本号、不 `git commit`、不 `npm publish`、不 sudo 改系统与 npm 缓存。
-- 不联网查资料也能装完（只有 `npm install` 和 `pnpm add` 会访问网络）。
-- 装完把「做了什么、现在什么状态、还差用户做什么」三句话交代清楚。
+只写 `$DSH` 下的 `profiles/`、`lsp-data/`、`logs/`，以及用户目录的 npm 前缀（`~/.local/lib/dsh-lsp`）和缓存（`~/.npm-cache-dsh`）；用户工作区只读。绝不改 DSH 应用本体、业务代码或版本号，不跑用户构建，不 `git commit`，不 `npm publish`，不 sudo。只有用户明确要求时才回滚：删对应 patch 段，删服务器和索引，完全退出后重开 DSH。

@@ -393,6 +393,18 @@ check(store.getState().annotate?.['Main.java'] === true, 'Git annotate turns on'
 store.toggleAnnotate('Main.java')
 check(store.getState().annotate?.['Main.java'] !== true, 'Git annotate turns off again')
 
+// 顶部 toast 是所有功能的共用横幅，但 Git 窗口标题处只能用 Git 操作自己的消息。
+check(typeof store.setGitNotice === 'function', 'the store exposes a Git-scoped notice')
+store.setGitNotice('git ok')
+check(store.getState().liveNotice === 'git ok' && store.getState().noticeSource === 'git',
+  'a Git operation marks its notice as Git-scoped', JSON.stringify(store.getState().noticeSource))
+store.setNotice('no definition')
+check(store.getState().liveNotice === 'no definition' && store.getState().noticeSource === 'general',
+  'a code navigation notice replaces the Git scope', JSON.stringify(store.getState().noticeSource))
+store.setNotice('')
+check(bundle.includes("state.liveNotice === '' || state.noticeSource !== 'git'"),
+  'the Git window only renders the notice when it is Git-scoped')
+
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 store.rememberSession('session-1')
 store.setRoot('/tmp/workspace-only')
@@ -1914,6 +1926,20 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     'a call inside another method is not the declaration line',
     String(jarLineOf(['public class A {', '  void run() { upload(x); }', '  ApiResponse upload(Req r) { }', '}'], 'upload')))
   check(jarLineOf(jarInterface, 'save') === -1, 'an absent method reports no line')
+  const jarTypeLineOf = new Function(
+    `${grabSource('ideRegexEscape', '65-lsp.js')}\n${grabSource('ideIsTypeDeclaration', '65-lsp.js')}\n${grabSource('ideJarTypeDeclarationLine', '30-code.js')}\nreturn ideJarTypeDeclarationLine`,
+  )()
+  const jarClass = [
+    'package com.example.product;',
+    '',
+    'public class BlueWhaleAdminProductClient {',
+    '    public void detailByCode(String code) {}',
+    '}',
+  ]
+  check(jarTypeLineOf(jarClass, 'BlueWhaleAdminProductClient') === 2,
+    'a jar type declaration is not rejected as a method without parentheses',
+    String(jarTypeLineOf(jarClass, 'BlueWhaleAdminProductClient')))
+  check(jarTypeLineOf(jarClass, 'detailByCode') === -1, 'a method is not a type declaration')
 
   // 形参列表和实参列表都可能跨行：数的时候要从本文件的行往后数，别只看 grep 那一行。
   const wrappedDeclaration = [
@@ -2040,6 +2066,15 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     'a generic argument is a type')
   check(typePosition('    public String greet() {', 18, 'greet') === false,
     'a method declaration is not a type')
+  const fieldTypeLine = '    private final BlueWhaleAdminProductClient blueWhaleAdminProductClient;'
+  check(typePosition(fieldTypeLine, fieldTypeLine.indexOf('BlueWhaleAdminProductClient'), 'BlueWhaleAdminProductClient') === true,
+    'a field declaration type is a type position, not a method call')
+  const importTypeLine = 'import com.yibuyun.bluewhale.product.sdk.client.BlueWhaleAdminProductClient;'
+  check(typePosition(importTypeLine, importTypeLine.indexOf('BlueWhaleAdminProductClient'), 'BlueWhaleAdminProductClient') === true,
+    'an imported dependency type is a type position')
+  const upperConstantLine = '    private String MAX_VALUE = "";'
+  check(typePosition(upperConstantLine, upperConstantLine.indexOf('MAX_VALUE'), 'MAX_VALUE') === false,
+    'an uppercase field constant is not mistaken for a type')
 
   const lombokOf = new Function(`${grabSource('ideLombokFieldInfo', '30-code.js')}\nreturn ideLombokFieldInfo`)()
   const dataLines = ['@Data', 'public class Entity {', '    private Long creatorId;', '}']
@@ -2207,6 +2242,22 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     check(mapped.length === 1, 'an external type position opens its jar source', JSON.stringify(mapped))
     check(!calls.includes('goToImplementation'),
       'a type position never asks for implementations', calls.join(','))
+  }
+
+  // 字段类型（截图里双击 BlueWhaleAdminProductClient 的场景）也属于类型位置：
+  // LSP 已给外部 jar-source 位置时直接打开，不能误把它当方法再找实现而落到「未找到定义」。
+  {
+    const mapped = []
+    const fieldType = build({
+      definition: async () => ({ locations: [
+        { path: '/tmp/index/jar-sources/x/com/yibuyun/bluewhale/product/sdk/client/BlueWhaleAdminProductClient.java', line: 38 },
+      ], ms: 2 }),
+    }, false, {
+      lines: [fieldTypeLine],
+      openLspJarLocation: async (location) => { mapped.push(location); return true },
+    })
+    await fieldType.api.jump('BlueWhaleAdminProductClient', { line: 0, character: fieldTypeLine.indexOf('BlueWhaleAdminProductClient') }, { clientX: 10, clientY: 10 })
+    check(mapped.length === 1, 'a dependency field type opens its LSP jar-source location', JSON.stringify(mapped))
   }
 
   // 访问器兜底已删除：LSP 没有答案时，IDE 不再自己猜字段。
@@ -4572,6 +4623,11 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
     'the list owns the numbering')
   check(zh.setupStepGuide.includes('复制安装引导') && zh.setupStepRestart.includes('退出 DSH'),
     'the steps name the copy button and the restart in order')
+  check(!zh.setupStepRestart.includes('重新检测') && !en.setupStepRestart.includes('Check again'),
+    'the restart step does not ask the user to verify the installation')
+  check(!zh.setupGuidePrefix.includes('验证') && !zh.setupGuideCopied.includes('验证')
+    && !/\bverify\b/i.test(en.setupGuidePrefix) && !/\bverifies\b/i.test(en.setupGuideCopied),
+  'the copied installation prompt does not ask the AI to verify for the user')
   check(bundleText.includes('setupChooseLanguage') && bundleText.includes('setupLanguageOther'),
     'the first-run dialog asks for a main language first')
   check(bundleText.includes('iw-setup-menu') && bundleText.includes('iw-setup-select'), 'the language picker is a dropdown')
@@ -4660,7 +4716,9 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(!install.includes('<npm 全局前缀>'), 'the snippet no longer calls the package directory an npm prefix')
   check(install.includes('npm root -g') && install.includes("'<npm 全局包目录>/typescript-language-server/lib/cli.mjs'"),
     'the snippet resolves the server entry under the package directory')
-  check(install.includes('"capabilities"') && install.includes('Content-Length'), 'the guide has a preflight initialize check before restarting')
+  check(!install.includes('"capabilities"') && !install.includes('Content-Length'),
+    'the install guide skips the protocol self-test before restarting')
+  check(install.includes('用户不需要验证'), 'the install guide explicitly skips user verification')
   check(!install.includes('{{'), 'no placeholder survives the install guide')
   const remove = sandbox.ideLspGuide(typescript, 'remove', trZh)
   check(remove.includes('npm uninstall -g typescript typescript-language-server'), 'the remove guide carries the removal command')

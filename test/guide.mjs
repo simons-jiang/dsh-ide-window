@@ -28,6 +28,7 @@ const bundle = readFileSync(join(here, '..', 'client.js'), 'utf8')
 
 check(navigation.length > 2000 && install.length > 1000, 'both guides are substantial',
   `${navigation.length} / ${install.length} bytes`)
+check(navigation.length < 5000, 'the navigation guide stays compact', `${navigation.length} chars`)
 // 引导是内联进 bundle 的（不走宿主路由）：宿主没重启也能复制，断网也能复制。
 check(bundle.includes('# 代码导航安装引导（给 AI 用）'), 'the bundle carries the navigation guide')
 check(bundle.includes('# 插件安装引导（给 AI 用）'), 'the bundle carries the install guide')
@@ -38,7 +39,8 @@ check(navigation.includes('--system-path='), 'the guide tells the AI to delete s
 
 // 语言服务的安装/卸载引导：模板随包发出，运行时按条目替换占位符。
 check(lspInstall.length > 1000 && lspRemove.length > 600, 'both language-server guides are substantial',
-  `${lspInstall.length} / ${lspRemove.length} bytes`)
+  `${lspInstall.length} / ${lspRemove.length} chars`)
+check(lspInstall.length < 3500, 'the generic LSP install guide stays compact', `${lspInstall.length} chars`)
 check(bundle.includes('# 给 AI：在 DSH 里安装'), 'the bundle carries the language-server install guide')
 check(bundle.includes('# 给 AI：从 DSH 卸载'), 'the bundle carries the language-server remove guide')
 check(bundle.includes('# 给 AI：在 DSH 里安装 PHP 语言服务'), 'the bundle carries the PHP install guide')
@@ -51,7 +53,6 @@ for (const [needle, label] of [
   ['≥ 22.22.2', 'install: states the Node floor'],
   ['npm root -g', 'install: sends the AI to npm root -g for the package directory'],
   ['initializationOptions', 'install: says initializationOptions must not be dropped'],
-  ['"capabilities"', 'install: has a preflight initialize before restarting'],
   ['dsh-lsp-java', 'install: warns Java is owned by dsh-lsp-java'],
   ['{{SERVER_ID}}', 'remove: names the server entries to delete'],
   ['{{REMOVE}}', 'remove: leaves a slot for the removal command'],
@@ -61,6 +62,7 @@ for (const [needle, label] of [
 
 // PHP 引导：只读服务器、不写项目、按 Composer autoload 按需解析 vendor。
 check(lspPhpInstall.length > 1000, 'the PHP install guide is substantial', `${lspPhpInstall.length} bytes`)
+check(lspPhpInstall.length < 3500, 'the PHP install guide stays compact', `${lspPhpInstall.length} chars`)
 for (const [needle, label] of [
   ['npm install -g dsh-lsp-php', 'PHP: installs from npm'],
   ['github:simons-jiang/dsh-lsp-php', 'PHP: covers the GitHub fallback'],
@@ -69,8 +71,13 @@ for (const [needle, label] of [
   ['dsh-lsp-php.mjs', 'PHP: points at the server entry point'],
   ['lsp-data/dsh-lsp-php', 'PHP: keeps the index outside the workspace'],
   ['不需要安装 PHP', 'PHP: states that no PHP runtime is needed'],
-  ['"capabilities"', 'PHP: has a preflight initialize'],
 ]) check(lspPhpInstall.includes(needle), `PHP guide: ${label}`)
+for (const [guide, name] of [[lspInstall, 'generic'], [lspPhpInstall, 'PHP']]) {
+  check(!guide.includes('"capabilities"') && !guide.includes('Content-Length'),
+    `${name} LSP install guide skips the protocol self-test`)
+  check(guide.includes('用户不需要验证'), `${name} LSP install guide explicitly skips user verification`)
+  check(!/^##\s+\d+\.\s*验证/mu.test(guide), `${name} LSP install guide has no verify section`)
+}
 
 
 // 导航引导：AI 要照着装的每一步都得在（服务器现在是 dsh-lsp-java 这个 npm 包）。
@@ -78,8 +85,11 @@ for (const [needle, label] of [
   ['## 0.', 'starts by probing the machine'],
   ['CFBundleShortVersionString', 'reads the DSH version on macOS'],
   ['ProductVersion', 'reads the DSH version on Windows'],
-  ['npm install -g dsh-lsp-java', 'installs the language server from npm'],
-  ['--prefix "$HOME/.local/lib/dsh-lsp"', 'covers a per-user install when global npm fails'],
+  ['LSP="$HOME/.local/lib/dsh-lsp"', 'installs the server into the user directory'],
+  ['--prefix "$LSP"', 'passes the user prefix to npm'],
+  ['--cache "$HOME/.npm-cache-dsh"', 'uses a dedicated npm cache'],
+  ['--no-audit --no-fund --loglevel=error', 'keeps npm output short'],
+  ['--save-exact', 'pins the pipeline packages to the DSH version'],
   ['dsh-lsp-java.mjs', 'points the config at the server entry point'],
   ['@deepseek-ai/dsh-lsp', 'installs the pipeline packages'],
   ['dsh-lsp-stdio', 'mounts the stdio provider'],
@@ -88,11 +98,17 @@ for (const [needle, label] of [
   ['indexDir', 'keeps the index outside the workspace'],
   ['- --stdio', 'starts the server over stdio'],
   ['⌘Q', 'explains the full restart'],
-  ['index.json.gz', 'verifies the index lands outside the workspace'],
-  ['LSP_FILE_OUTSIDE_WORKSPACE', 'maps the workspace-boundary failure'],
 ]) {
   check(navigation.includes(needle), `navigation guide: ${label}`)
 }
+check(!navigation.includes('npm install -g dsh-lsp-java'),
+  'navigation guide does not try a global install first')
+check(!navigation.includes('index.json.gz'),
+  'navigation guide does not require a generated-index check')
+check(!/^##\s+\d+\.\s*验证/mu.test(navigation) && navigation.includes('用户不需要验证'),
+  'navigation guide stops after restart and explicitly skips verification')
+check(navigation.includes('只有用户主动反馈仍有问题'),
+  'navigation guide reads logs only after the user reports a failure')
 
 // 安装引导：装/确认/升级/恢复/卸载 五条路都要有。
 for (const [needle, label] of [

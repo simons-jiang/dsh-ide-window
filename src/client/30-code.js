@@ -696,6 +696,17 @@ function ideTypePositionAt(line, character, name) {
   // A generic argument: `ServiceImpl<A, B>` / `List<Entity>`.
   const before = prefix.slice(0, prefix.length - name.length)
   if (/[<,]\s*$/.test(before) && /^[A-Z]/.test(name)) return true
+  if (!/^[A-Z]/.test(name)) return false
+  // Field / local / parameter / return types (`private final Client client;`,
+  // `Client make()`), imports, annotations, static access, class literals and
+  // casts are type positions too. Without these a double click on a dependency
+  // type was mistaken for a method call and skipped its jar-source location.
+  const after = at >= 0 && at + name.length <= line.length ? line.slice(at + name.length) : ''
+  if (/^\s*(?:\.|::|<)/.test(after)) return true
+  if (/^\s*(?:\[\s*\]|\.\.\.)*\s+[A-Za-z_$][\w$]*/.test(after)) return true
+  if (/\b(?:instanceof|throws)\s+$/.test(before)) return true
+  if (/\bimport\s+(?!static\b)[\w.]+\.$/.test(before)) return true
+  if (/(?:^|\s)@\s*$/.test(before)) return true
   return false
 }
 
@@ -1247,7 +1258,7 @@ function IdeCodeView({ tab, tr, store, navigate }) {
       // still in the workspace, so the declaration is one search away. This
       // comes before the jar copy: the workspace file is the real source.
       if (javaFallbacks && await openLocalDeclaration(name, position)) return
-      if (javaFallbacks && await openFromJar(name, position)) return
+      if (javaFallbacks && await openFromJar(name, position, typePosition)) return
       // 这个语言在「语言服务」目录里、但还没接服务器：把安装引导直接摆出来，
       // 比「未找到定义」有用得多（用户点了没反应时，缺的是服务而不是索引）。
       if (setupHint !== undefined) {
@@ -1437,6 +1448,19 @@ function ideJarDeclarationLine(lines, name) {
     const at = text.indexOf(name)
     if (!text.slice(at + name.length).trimStart().startsWith('(')) continue
     return index
+  }
+  return -1
+}
+
+/**
+ * jar 源码里类型 `name` 的声明行（0 基），找不到返回 -1。
+ *
+ * 类型跳转不能复用方法声明判定：`public class X` 的名字后面没有括号。
+ */
+function ideJarTypeDeclarationLine(lines, name) {
+  if (!Array.isArray(lines) || typeof name !== 'string' || name === '') return -1
+  for (let index = 0; index < lines.length; index += 1) {
+    if (ideIsTypeDeclaration(lines[index] ?? '', name)) return index
   }
   return -1
 }
@@ -1682,7 +1706,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     return true
   }
 
-  const openFromJar = async (name, position) => {
+  const openFromJar = async (name, position, typePosition = false) => {
     // Where the owner comes from, in order of certainty:
     //   1. `Type::getX` states it in the line;
     //   2. `older.getX()` — the receiver's declared type is in the same file;
@@ -1753,9 +1777,24 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       return found.ok === true && imported !== ''
     }
     const jarLines = found.text.split('\n')
+    const jarFile = found.jar.split('/').pop() ?? ''
+    // 类型点击（字段类型、import、泛型参数等）落在类/接口声明，不会带方法
+    // 所需的括号。类型位置优先认类型；LSP 没答出来、但能确定是类型时也走这里。
+    const methodTarget = ideJarDeclarationLine(jarLines, name)
+    const typeTarget = ideJarTypeDeclarationLine(jarLines, name)
+    if (typeTarget >= 0 && (typePosition === true || methodTarget < 0)) {
+      store.openJarSource({
+        className: fqn,
+        jar: found.jar,
+        text: found.text,
+        line: typeTarget + 1,
+      })
+      store.setNotice(`→ ${jarFile} › ${name}.java:${typeTarget + 1}`)
+      return true
+    }
     // 访问器不再由 IDE 猜字段；这里只处理真正的方法声明。jar 里的接口/抽象
     // 方法没有方法体，调用点需要的是实现，不能拿接口本身冒充答案。
-    const target = ideJarDeclarationLine(jarLines, name)
+    const target = methodTarget
     if (!ideJarTargetCanOpen(jarLines, target)) return false
     if (!ideJarMethodCanOpen(jarLines, target, lines[position.line] ?? '', name)) return false
     store.openJarSource({
@@ -1764,7 +1803,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       text: found.text,
       line: target + 1,
     })
-    const jarFile = found.jar.split('/').pop() ?? ''
     store.setNotice(`→ ${jarFile} › ${owner}.java:${target + 1}`)
     return true
   }

@@ -1,124 +1,59 @@
 # For an AI assistant: install the PHP language service (dsh-lsp-php) in DSH
 
-Hand this guide to any AI assistant. It installs the server, wires it into DSH, restarts DSH and verifies it.
+> Install the read-only PHP language server `dsh-lsp-php` for DSH's `desktop` profile so `ctx.lsp` is available the next time DSH starts. It implements only definition, references, implementation, and hover in pure Node. **No PHP installation is needed**, nor `composer install`; its index stays outside the workspace.
+>
+> **Install only**: do not read DSH/plugin source or READMEs, browse the UI, enumerate services, run builds or tests, start the language server for protocol checks, or narrate each step — validation is the developer's job, and the user does not need to verify anything. Batch commands into as few calls as possible. Finish with three sentences: what you did, the current state, and what the user still needs to do.
 
-`dsh-lsp-php` is a **read-only** PHP language server. It implements exactly the four operations DSH needs:
-definition, references, implementation and hover. It is pure Node: **no PHP runtime and no
-`composer install` are required**, and its index always lives outside the workspace.
+## 0. Probe once and install the pipeline
 
-## 0. Probe first (do not skip)
+`desktop` is the default; change it to `web` only when the user explicitly says they use the Web profile, and never enumerate profiles. `$DSH` is the data directory (macOS `~/.dsh`, Windows `%USERPROFILE%\.dsh`). `$NODE` is the absolute path of DSH's bundled Node (`$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node`; on Windows it ends in `node.exe`; Node ≥ 20), and `$PNPM` is `pnpm/bin/pnpm.cjs` under the same runtime. `DSH_VERSION` must match the DSH build — never hard-code it: read `CFBundleShortVersionString` from Info.plist on macOS, or `ProductVersion` from the main executable on Windows. Only if a bundled path is missing, look for the real path under `$DSH/dsh-runtimes/*/dependencies/`; do not fall back to Node on PATH and do not use sudo. Use pnpm from PATH only if the bundled one is missing (otherwise `ERR_PNPM_UNEXPECTED_STORE`).
 
-1. Find the DSH profile directory: `$DSH_HOME/profiles/` (default `~/.dsh/profiles`). The target is the
-   profile that contains **`dsh-ide-window`** (look at each profile's `package.json`).
-2. Record two paths:
-   - **node**: the absolute path of the Node DSH is using
-     (`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`);
-   - **npm global package directory**: output of `npm root -g` (commonly
-     `/opt/homebrew/lib/node_modules` on macOS and `%APPDATA%\npm\node_modules` on Windows).
-     It is not `npm prefix -g`.
-3. Check whether it is already installed: `npm ls -g dsh-lsp-php --depth=0`.
-4. Back up the config: `cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`.
-5. Never modify the DSH application bundle (`/Applications/DeepSeek Harness.app` is read-only).
+Inside `$DSH/profiles/$P`, align the two required LSP pipeline packages (if `@deepseek-ai/dsh-tool-lsp` is already installed in the profile, append it at the same version; otherwise do not add it. Only on a version 404, retry once with `@latest`):
 
-> **Align the pipeline packages first**: `@deepseek-ai/dsh-lsp` and `@deepseek-ai/dsh-lsp-stdio` must match the
-> running DSH version (`node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp/package.json').version"`).
-> A DSH upgrade does not upgrade them; when they are missing or differ, align them with step 1 of the language
-> service install guide before going on.
-
-## 1. Install the server
-
-```bash
-npm install -g dsh-lsp-php
+```sh
+"$NODE" "$PNPM" add --save-exact "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION"
 ```
 
-You can also install straight from GitHub (equivalent to the npm package; useful offline
-or to track the repository's main branch):
+## 1. Install and wire the server
 
-```bash
-npm install -g github:simons-jiang/dsh-lsp-php
+```sh
+npm install -g dsh-lsp-php --cache "$HOME/.npm-cache-dsh" --no-audit --no-fund --loglevel=error
+test -f "$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs"
 ```
 
-Confirm the entry point exists:
+Only if the package is unavailable, use `npm install -g github:simons-jiang/dsh-lsp-php` instead. If a global install fails, do not use sudo: install into the user directory and update the entry path as well.
 
-```bash
-ls "$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs"
-```
-
-- Node >= 20; the package bundles the PHP syntax wasm (about 1 MB) and never runs PHP or writes project files;
-- Install under the user directory; do not write to system directories.
-
-## 2. Wire it into dsh-lsp-stdio
-
-Edit `<profile>/cordis.patch.yml` and add the following under
-`@deepseek-ai/dsh-lsp-stdio` -> `config.servers` (**add it beside existing servers, never replace them**):
+`$DSH/profiles/$P/cordis.patch.yml` is a top-level YAML array. When there is no `lsp` / `lsp-stdio` entry yet, insert the whole block at the front. When they already exist, **do not insert again** — just add the `php` entry under the existing `servers` and keep every other language:
 
 ```yaml
-php:
-  command: <node>
-  args: ['<npm global package dir>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']
-  extensionToLanguage:
-    '.php': php
-    '.phtml': php
+- insert:
+    - id: lsp
+      name: "@deepseek-ai/dsh-lsp"
+    - id: lsp-stdio
+      name: "@deepseek-ai/dsh-lsp-stdio"
+      config:
+        servers:
+          php:
+            command: <absolute node path>
+            args: ["<global npm package directory>/dsh-lsp-php/bin/dsh-lsp-php.mjs", "--stdio"]
+            extensionToLanguage: {".php": php, ".phtml": php}
 ```
 
-Rules:
+`<global npm package directory>` is the output of `npm root -g`, not `npm prefix -g`; use spaces for YAML indentation. The index defaults to `$DSH/lsp-data/dsh-lsp-php`, so do not add `indexDir` or `maxDocumentBytes`.
 
-- `command` is the absolute node path recorded in step 0;
-- the entry point lives under `npm root -g`, not `npm prefix -g`;
-- one extension may belong to only one server; do not declare `.php` twice;
-- the index directory is optional: it defaults to `<DSH_HOME>/lsp-data/dsh-lsp-php`. To change it, add
-  `initializationOptions.indexDir` (an absolute path outside the workspace);
-- `maxDocumentBytes` is unnecessary; the host default of 4 MB is enough.
+## 2. Restart DSH
 
-## 3. Preflight before restarting (do not skip)
+The config is read only when DSH starts. If this conversation itself runs in DSH, do not quit or kill it; **only tell the user to quit and reopen** (macOS `⌘Q`, Windows tray Quit). Do not ask the user to click "Check again", open settings, try a jump, or read logs — the user does not need to verify anything. Check the next section only if the user reports that it still does not work.
 
-The host reads configuration only at startup, so start the server once with the `command` and `args`
-from step 2:
+## 3. Failures only
 
-```bash
-body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
-printf 'Content-Length: %s\r\n\r\n%s' "$(printf %s "$body" | wc -c | tr -d ' ')" "$body" | <node> <entry file> --stdio
-```
+Read only the last 30 lines of `~/.dsh/logs/dsh-ide-window.log`, never the whole file.
 
-It is wired correctly only when stdout contains a `"capabilities"` response. The PHP server should return:
+- `LSP_UNAVAILABLE` / `no LSP provider handles …`: check the profile, whether DSH was restarted, and whether `php` sits under `dsh-lsp-stdio.config.servers`.
+- Wrong path: `command` must be the absolute DSH Node path; the entry lives under `npm root -g`.
+- Framework classes do not resolve: the project needs `composer.json` and `vendor/composer/autoload_*.php`. The server only reads files through Composer autoload; it does not run PHP or `composer install`. Add `initializationOptions.composer: false` to disable vendor resolution.
+- Read-only four operations: no completion, diagnostics, rename, or formatting; when dynamic dispatch cannot be inferred it returns nothing.
 
-- `definitionProvider` / `referencesProvider` / `implementationProvider` / `hoverProvider` all `true`;
-- `textDocumentSync.openClose` `true`;
-- `positionEncoding` `utf-16`.
+## 4. Boundaries and rollback
 
-Press Ctrl+C after the response; failures are reported on stderr.
-
-## 4. Restart DSH
-
-Quit DSH completely (Cmd+Q / tray exit) and start it again. Host configuration is read only at startup.
-
-## 5. Verify
-
-1. Open a `.php` file and double-click a class or method name: it should jump and the banner should show `-> file:line`;
-2. Cmd+click (Ctrl+click on Windows) a method or type: the usage popup should list "implementations"
-   and "callers"; interface methods list implementing classes, and callers carry code snippets;
-3. The first query builds the index: tens of milliseconds for a small project, about one second for 3000 files.
-   Later queries use incremental refresh;
-4. The index lives in `~/.dsh/lsp-data/dsh-lsp-php/<workspaceId>/` (`index.json.gz` plus `manifest.json`).
-   **No file is created inside the project**;
-5. Settings -> "Code workspace" -> "Language services": the row should show "connected" after the first
-   successful jump.
-
-## 6. Troubleshooting
-
-- The server logs to stderr only; DSH appends the tail to query errors;
-- A wrong `command`, a missing restart or a malformed profile all look like "no definition found" or
-  `LSP_UNAVAILABLE - no LSP provider handles ...`;
-- Framework classes do not resolve: make sure the project has `composer.json` and
-  `vendor/composer/autoload_*.php`. The server reads those files; it does not execute PHP and never runs
-  `composer install` itself;
-- To disable vendor resolution: `initializationOptions.composer: false`;
-- Read-only by design: no completion, diagnostics, rename or formatting. When dynamic dispatch cannot be
-  inferred the server returns nothing instead of guessing a same-named method.
-
-## 7. Uninstall
-
-1. Remove the `php` entry from `cordis.patch.yml`;
-2. Restart DSH;
-3. `npm uninstall -g dsh-lsp-php`;
-4. Optional: `rm -rf ~/.dsh/lsp-data/dsh-lsp-php`.
+Write only under `$DSH` (`profiles/`, `lsp-data/`, `logs/`) and the npm prefix/cache; the user's workspace is read-only. Never modify the DSH application, business code, or versions; do not run user builds, `git commit`, `npm publish`, or sudo. Roll back only when the user explicitly asks: remove `servers.php`, restart DSH, then run `npm uninstall -g dsh-lsp-php`; the index at `$DSH/lsp-data/dsh-lsp-php` may be removed too.

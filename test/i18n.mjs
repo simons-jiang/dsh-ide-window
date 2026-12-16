@@ -122,6 +122,19 @@ console.log('\ni18n: 安装引导按语言取原文')
     const zhText = readFileSync(join(here, '..', 'docs', 'guides', `${name}.md`), 'utf8')
     const enText = readFileSync(join(here, '..', 'docs', 'guides', english), 'utf8')
     check(enText.length > 1000, `${english} is substantial`, `${enText.length} bytes`)
+    if (name === 'navigation') {
+      check(enText.length < 7000, 'navigation.en.md stays compact', `${enText.length} chars`)
+      check(!/^##\s+\d+\.\s*Verify/mu.test(enText)
+        && enText.includes('the user does not need to verify anything'),
+      'navigation.en.md stops after restart and explicitly skips verification')
+    }
+    if (name === 'lsp-install' || name === 'lsp-php-install') {
+      check(enText.length < 5500, `${english} stays compact`, `${enText.length} chars`)
+      check(!/^##\s+\d+\.\s*(?:Verify|Self-test)/mu.test(enText)
+        && !enText.includes('Content-Length')
+        && enText.includes('the user does not need to verify anything'),
+      `${english} skips protocol self-tests and user verification`)
+    }
     check(!/[\u4e00-\u9fa5]/u.test(enText), `${english} has no Chinese text`)
     const zhSlots = [...zhText.matchAll(/\{\{(\w+)\}\}/gu)].map((match) => match[1]).sort().join(',')
     const enSlots = [...enText.matchAll(/\{\{(\w+)\}\}/gu)].map((match) => match[1]).sort().join(',')

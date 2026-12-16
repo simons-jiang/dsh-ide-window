@@ -1,114 +1,59 @@
 # 给 AI：在 DSH 里安装 PHP 语言服务（dsh-lsp-php）
 
-把这份引导交给任意 AI 助手。它会在本机完成「装服务器 → 接入 DSH → 重启 → 验证」。
+> 在 DSH 的 `desktop` profile 里装好只读 PHP 语言服务器 `dsh-lsp-php`，让 `ctx.lsp` 在下次启动 DSH 时可用。它只做定义、引用、实现、悬停，纯 Node，**不需要安装 PHP**，也不需要 `composer install`，索引在工作区外。
+>
+> **只做安装**：不要读 DSH／插件源码或 README，不要浏览界面、列服务、跑构建或测试、启动语言服务器做协议验证，也不要逐步汇报——验收是开发者的事，用户不需要验证。命令尽量合并成一次执行；最后只用三句话交代：做了什么、现在状态、用户还需要做什么。
 
-`dsh-lsp-php` 是**只读** PHP 语言服务器，只实现 DSH 需要的四个操作：定义、引用、实现、悬停。
-纯 Node 实现：**不需要安装 PHP，也不需要 `composer install`**；索引全部落在工作区之外。
+## 0. 一次探测并装管道
 
-## 0. 先探测（不要跳过）
+默认 `desktop`；只有用户明确说用 Web profile 才改 `web`，不要枚举。`$DSH` 是数据目录（macOS `~/.dsh`，Windows `%USERPROFILE%\.dsh`）；`$NODE` 是 DSH 自带 Node 的绝对路径（`$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node`，Windows 以 `node.exe` 结尾，Node ≥ 20），`$PNPM` 是同运行时下的 `pnpm/bin/pnpm.cjs`。`DSH_VERSION` 必须和 DSH 本体一致，不能写死：macOS 读 Info.plist 的 `CFBundleShortVersionString`，Windows 读主程序 exe 的 `ProductVersion`。自带路径不存在时才找 `$DSH/dsh-runtimes/*/dependencies/` 下的实际路径；不要退回 PATH 的 Node，不要 sudo；自带 pnpm 缺失才用 PATH 的 pnpm（否则 `ERR_PNPM_UNEXPECTED_STORE`）。
 
-1. 找到 DSH 的 profile 目录：`$DSH_HOME/profiles/`（默认 `~/.dsh/profiles`），**装着
-   `dsh-ide-window` 的那个**就是目标（看各 profile 的 `package.json`）。
-2. 记下两个路径：
-   - **node**：DSH 正在用的 node 绝对路径（`~/.dsh/dsh-runtimes/*/dependencies/node/bin/node`）；
-   - **npm 全局包目录**：`npm root -g` 的输出（macOS 常见 `/opt/homebrew/lib/node_modules`，
-     Windows 常见 `%APPDATA%\npm\node_modules`）。不是 `npm prefix -g`。
-3. 检查是否已装：`npm ls -g dsh-lsp-php --depth=0`。
-4. 备份配置：`cp <profile>/cordis.patch.yml <profile>/cordis.patch.yml.bak`。
-5. 不要修改 DSH 本体（`/Applications/DeepSeek Harness.app` 只读）。
+进入 `$DSH/profiles/$P`，对齐两个必需的 LSP 管道包（已装 `@deepseek-ai/dsh-tool-lsp` 就同版本追加到这条命令，没装别加；404 才换 `@latest` 重试一次）：
 
-> **先对齐管道包**：`@deepseek-ai/dsh-lsp` 与 `@deepseek-ai/dsh-lsp-stdio` 必须与运行中的 DSH 同版本
-> （`node -p "require('<profile>/node_modules/@deepseek-ai/dsh-lsp/package.json').version"`）。DSH 升级
-> 不会带着它们升；不一致或缺失时，先按「语言服务安装引导」第 1 步对齐，再往下做。
-
-## 1. 安装服务器
-
-```bash
-npm install -g dsh-lsp-php
+```sh
+"$NODE" "$PNPM" add --save-exact "@deepseek-ai/dsh-lsp@$DSH_VERSION" "@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION"
 ```
 
-也可以直接从 GitHub 装（与 npm 包等价；离线或想跟仓库主线时用）：
+## 1. 安装服务器并接入
 
-```bash
-npm install -g github:simons-jiang/dsh-lsp-php
+```sh
+npm install -g dsh-lsp-php --cache "$HOME/.npm-cache-dsh" --no-audit --no-fund --loglevel=error
+test -f "$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs"
 ```
 
-确认入口存在：
+包不可用时才用 `npm install -g github:simons-jiang/dsh-lsp-php`；全局安装失败不要 sudo，改用户目录并同步改入口路径。
 
-```bash
-ls "$(npm root -g)/dsh-lsp-php/bin/dsh-lsp-php.mjs"
-```
-
-- Node ≥ 20；包里自带 PHP 语法 wasm（约 1 MB），不跑 PHP、不读写项目文件；
-- 装到用户目录即可，不要写系统目录。
-
-## 2. 接入 dsh-lsp-stdio
-
-编辑 `<profile>/cordis.patch.yml`，在 `@deepseek-ai/dsh-lsp-stdio` 的
-`config.servers` 下加入（**已有其它服务器就并列加，不要覆盖**）：
+`$DSH/profiles/$P/cordis.patch.yml` 是顶层 YAML 数组。还没有 `lsp` / `lsp-stdio` 时把下面整块插到最前；已有就**不要重复 insert**，只把 `php` 条目加到已有 `servers` 下并保留其他语言：
 
 ```yaml
-php:
-  command: <node>
-  args: ['<npm 全局包目录>/dsh-lsp-php/bin/dsh-lsp-php.mjs', '--stdio']
-  extensionToLanguage:
-    '.php': php
-    '.phtml': php
+- insert:
+    - id: lsp
+      name: "@deepseek-ai/dsh-lsp"
+    - id: lsp-stdio
+      name: "@deepseek-ai/dsh-lsp-stdio"
+      config:
+        servers:
+          php:
+            command: <NODE 绝对路径>
+            args: ["<npm 全局包目录>/dsh-lsp-php/bin/dsh-lsp-php.mjs", "--stdio"]
+            extensionToLanguage: {".php": php, ".phtml": php}
 ```
 
-规则：
+`<npm 全局包目录>` 是 `npm root -g` 的输出，不是 `npm prefix -g`；缩进用空格。索引默认在 `$DSH/lsp-data/dsh-lsp-php`，无需写 `indexDir` 或 `maxDocumentBytes`。
 
-- `command` 写第 0 步记下的 node 绝对路径；
-- `args` 里的入口在 `npm root -g` 下，不是 `npm prefix -g`；
-- 一个扩展名只能归一个服务器，不要重复声明 `.php`；
-- 索引目录可选：默认 `<DSH_HOME>/lsp-data/dsh-lsp-php`，要改就加
-  `initializationOptions.indexDir`（必须是绝对路径，且不能放在工作区内）；
-- 不需要 `maxDocumentBytes`，宿主默认 4 MB 足够。
+## 2. 重启 DSH
 
-## 3. 先自测再重启（不要跳过）
+配置只在启动时读。若当前会话就在 DSH 里，不要退出或杀进程；只让用户完全退出重开（macOS `⌘Q`，Windows 托盘退出）。不要让用户点「重新检测」、开设置、试跳转或看日志；用户不需要验证。用户主动反馈仍不行，才看下一节。
 
-宿主只在启动时读配置，所以先用第 2 步的 `command` + `args` 原地起一次服务器：
+## 3. 仅在失败时
 
-```bash
-body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{}}}'
-printf 'Content-Length: %s\r\n\r\n%s' "$(printf %s "$body" | wc -c | tr -d ' ')" "$body" | <node> <入口文件> --stdio
-```
+先只读 `~/.dsh/logs/dsh-ide-window.log` 的最后 30 行，不要扫整份。
 
-stdout 里出现带 `"capabilities"` 的响应才算接对。PHP 服务器应返回：
+- `LSP_UNAVAILABLE` / `no LSP provider handles …`：核对 profile、是否重启、`php` 是否在 `dsh-lsp-stdio.config.servers` 下。
+- 路径错：`command` 给 DSH 的 Node 绝对路径；入口看 `npm root -g`。
+- 框架类跳不过去：项目要有 `composer.json` 和 `vendor/composer/autoload_*.php`；服务器只按 autoload 读文件，不执行 PHP、不跑 `composer install`。`initializationOptions.composer: false` 可关掉 vendor 解析。
+- 只读四操作：无补全、诊断、重命名、格式化；动态调用推断不出来时返回空。
 
-- `definitionProvider` / `referencesProvider` / `implementationProvider` / `hoverProvider` 都是 `true`；
-- `textDocumentSync.openClose` 是 `true`；
-- `positionEncoding` 是 `utf-16`。
+## 4. 边界与回滚
 
-看到响应后 Ctrl+C 即可；失败信息在 stderr。
-
-## 4. 重启 DSH
-
-完全退出（⌘Q / 托盘退出）再打开——宿主配置只在启动时读取一次。
-
-## 5. 验证
-
-1. 打开一个 `.php` 文件，双击类名 / 方法名：应跳转，横幅显示 `→ 文件:行`；
-2. `⌘+单击`（Windows `Ctrl+单击`）方法/类型：应弹出用法层，含「实现」与「调用方」；
-   接口方法会列出实现类，调用方带代码片段；
-3. 第一次查询会建索引：小项目几十毫秒，3000 个文件约 1 秒；之后是增量刷新；
-4. 索引在 `~/.dsh/lsp-data/dsh-lsp-php/<workspaceId>/`（`index.json.gz` + `manifest.json`），
-   **项目里不会生成任何文件**；
-5. 设置 →「代码工作区」→「语言服务」：这一行应变成「已连接」（先成功跳一次再回来看）。
-
-## 6. 排查
-
-- 服务器日志只写 stderr，DSH 会把尾部附在查询错误里；
-- `command` 路径不对 / 没重启 / profile 改错，都会表现为「未找到定义」或
-  `LSP_UNAVAILABLE — no LSP provider handles …`；
-- 框架类跳不过去：确认项目有 `composer.json` 和 `vendor/composer/autoload_*.php`；
-  服务器只按 autoload 规则读文件，不执行 PHP，也不会自己跑 `composer install`；
-- 想关掉 vendor 解析：`initializationOptions.composer: false`；
-- 只读四操作，没有补全、诊断、重命名、格式化；动态调用推断不出来时返回空，不猜同名。
-
-## 7. 卸载
-
-1. 删除 `cordis.patch.yml` 里的 `php` 条目；
-2. 重启 DSH；
-3. `npm uninstall -g dsh-lsp-php`；
-4. 可选：`rm -rf ~/.dsh/lsp-data/dsh-lsp-php`。
+只写 `$DSH` 下的 `profiles/`、`lsp-data/`、`logs/` 和 npm 前缀/缓存；用户工作区只读，不改 DSH 应用、业务代码或版本号，不跑用户构建、不 `git commit`、不 `npm publish`、不 sudo。只有用户明确要求时才回滚：删 `servers.php`，重启 DSH，再 `npm uninstall -g dsh-lsp-php`；索引可删 `$DSH/lsp-data/dsh-lsp-php`。

@@ -236,13 +236,13 @@ function IdeGitWindow({ store, state, tr, detached }) {
     if (name === '' || name === currentBranch) return
     const result = await ideGitRequest(root, 'switch', { name })
     if (result.ok !== true) {
-      store.setNotice(ideGitErrorText(result, tr))
+      store.setGitNotice(ideGitErrorText(result, tr))
       return
     }
     store.setGitInfo(result.value.info)
     store.setGitWindowBranch(result.value.branch)
     store.afterGitWrite()
-    store.setNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
+    store.setGitNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
   }
 
   // The header no longer carries Git write actions; they live in the window's
@@ -485,7 +485,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
       // 操作结果就地显示在标题右边那块空白里：更新 / 提交 / 推送 / 合并成没成功、
       // 失败原因是什么。面板的状态栏 toast 在脱离态下根本不在页面上，用户点完
       // 按钮会以为没反应。没有消息时换回 spacer，把工具栏推到右边。
-      state.liveNotice === ''
+      state.liveNotice === '' || state.noticeSource !== 'git'
         ? h('div', { key: 'spacer', className: 'iw-gw-spacer' })
         : h('div', {
           key: 'flash',
@@ -623,7 +623,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
             title: tr('gitWindowCopyHash'),
             onClick: () => {
               void globalThis.navigator?.clipboard?.writeText(detail.hash).catch(() => undefined)
-              store.setNotice(tr('gitWindowCopied'))
+              store.setGitNotice(tr('gitWindowCopied'))
             },
           }, String(detail.hash).slice(0, 7)),
           h('span', { key: 'author' }, detail.author),

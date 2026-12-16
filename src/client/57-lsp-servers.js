@@ -5,7 +5,7 @@
  * 接线用的 `servers` 片段。通用安装/卸载引导来自 `docs/guides/lsp-install.md`
  * 与 `docs/guides/lsp-remove.md`；PHP 走自己的 `lsp-php-install.md`（都是构建时
  * 内联成 `IDE_GUIDES`），这里只做占位符替换——
- * 引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml → 重启 DSH → 验证」。
+ * 引导是给 AI 读的，必须能独立完成「装包 → 改 cordis.patch.yml → 重启 DSH」。
  */
 const IDE_LSP_SERVERS = [
   {
