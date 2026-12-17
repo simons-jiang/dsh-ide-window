@@ -406,6 +406,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
   - **Java 服务器在列表第一行**：这个区在设置左栏的叫「语言服务」，右侧带一个数量小标（N = Java + 目录里的服务器，当前 10）；右栏里 `dsh-lsp-java` 和别的服务器在同一个 `iw-lsp-list` 里，显示已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
+  - **权限守卫**：`/dsh-ide/lsp-update` 的 `status`（检查更新）只读，任何会话都能调；只有 `update` 走 `routeChangesWorkspace`。会话不在宿主内存里（还没物化 / 刚切换）时，`sessionScopeOf` 从 `ctx.sessionQuery.observeSession()` 的 `permissions` 投影 + `permissionPresets.resolve(currentValue).sandbox` 读真实权限，读不到才按只读兜底——**不要**把「没物化」直接判成只读，否则完全权限的会话也会报 `read-only-session`（用户实测）。
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成字典里的 `lspPlaceholderNode` / `lspPlaceholderPrefix`（「<node 绝对路径>」「<npm 全局包目录>」）；说明与 clangd 的系统安装步骤在 `noteKey` / `installKey` / `removeKey` 指向的字典里。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`dev · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
 

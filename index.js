@@ -53,14 +53,16 @@ const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
 const ROUTE_GIT = '/dsh-ide/git'
 
 /**
- * The routes that change the host rather than read from it.
+ * The language-service action that changes the host rather than reads from it.
  *
  * Installing a language server is the only operation that writes outside the
- * workspace, so it is the one route a read-only Session refuses. Screenshots and
- * diagnostics touch only the OS temp directory and this plugin's own log, which
- * is not workspace data.
+ * workspace, so it is the one action a read-only Session refuses. The `status`
+ * check (the default) only reads local versions and the npm registry — a
+ * read-only Session must still be able to ask whether an update exists.
+ * Screenshots and diagnostics touch only the OS temp directory and this
+ * plugin's own log, which is not workspace data.
  */
-const WRITE_ROUTES = new Set([ROUTE_LSP_UPDATE])
+const LSP_WRITE_ACTIONS = new Set(['update'])
 
 /**
  * Git actions that only read the repository.
@@ -3454,16 +3456,71 @@ export function workspaceRootOf(ctx, sessionId) {
 }
 
 /**
+ * Read the permission of a Session the host does not hold in memory.
+ *
+ * `sandboxPolicy.resolve()` only accepts a live Session object. The panel's
+ * permission chip and the host's list summary read the same `permissions`
+ * projection for a cold Session, so the guard can too: it observes the Session
+ * (live-preferred, falls back to the persisted log), maps the current preset to
+ * its sandbox mode, and returns the Session's own `cwd` as a root as well.
+ *
+ * Without this, "the host has not materialized the Session yet" and "the
+ * Session is read-only" both produced the same read-only fallback — a fully
+ * accessible Session could be told it was read-only while it was being
+ * activated. Returns `undefined` when no cold-safe permission is available;
+ * the caller then keeps the fail-closed read-only fallback.
+ */
+async function coldSessionScopeOf(ctx, sessionId) {
+  let observation
+  try {
+    const query = ctx.get('sessionQuery')
+    if (typeof query?.observeSession !== 'function') return undefined
+    observation = await query.observeSession(sessionId)
+    if (observation === undefined) return undefined
+    let mode
+    const currentValue = observation.projections?.values?.permissions?.currentValue
+    const presets = ctx.get('permissionPresets')
+    if (typeof currentValue === 'string' && typeof presets?.resolve === 'function') {
+      try {
+        mode = presets.resolve(currentValue)?.sandbox
+      } catch (error) {
+        // 预设是 custom，或 catalog 暂时读不到：下面退回原始投影状态再试一次。
+        void error
+      }
+    }
+    if (typeof mode !== 'string') {
+      const entry = observation.data?.getState?.('permissions')
+      const state = entry !== null && typeof entry === 'object' && 'value' in entry ? entry.value : entry
+      if (typeof state?.sandbox === 'string') mode = state.sandbox
+    }
+    const cwd = typeof observation.header?.cwd === 'string' ? observation.header.cwd : undefined
+    return { mode, cwd }
+  } catch (error) {
+    logEvent('warn', 'scope', 'cold session permission could not be read', error?.message ?? String(error))
+    return undefined
+  } finally {
+    try {
+      observation?.[Symbol.dispose]?.()
+    } catch (error) {
+      void error
+    }
+  }
+}
+
+/**
  * The workspace and permission mode of one Session.
  *
  * `sandboxPolicy.resolve()` owns the mode and the sandbox boundary (the
  * Session's immutable `cwd`); the workspace registry owns the workspace path
  * the panel displays. Both are legitimate roots for a request, so they travel
  * together instead of one standing in for the other. A Session the host has not
- * materialized yet still resolves through the registry — as read-only, because
- * no policy is available for it.
+ * materialized yet takes its mode from the cold-safe `permissions` projection
+ * (see `coldSessionScopeOf`); only when that is unavailable does it fall back to
+ * read-only, because no policy is available for it. Pass `{ permission: false }`
+ * when the route is a read and the caller will not consult `mode`: the cold
+ * read touches the persisted session log, so a pure read route skips it.
  */
-export function sessionScopeOf(ctx, sessionId) {
+export async function sessionScopeOf(ctx, sessionId, options = {}) {
   if (typeof sessionId !== 'string' || sessionId.trim() === '') return undefined
   const id = sessionId.trim()
   let session
@@ -3489,15 +3546,21 @@ export function sessionScopeOf(ctx, sessionId) {
     void error
     cwd = undefined
   }
-  // 根的来源按可信度排：沙箱策略 > 会话 cwd > workspace 记录；去重后一起比对。
-  const candidates = [policy?.workspaceRoot, cwd, workspaceRootOf(ctx, id)]
+  // 宿主没有这个 Session 对象时，权限和 cwd 仍可从冷读的 permissions 投影拿到。
+  const cold = session === undefined && options?.permission !== false ? await coldSessionScopeOf(ctx, id) : undefined
+  // 根的来源按可信度排：沙箱策略 > 会话 cwd > 冷读的会话 cwd > workspace 记录；去重后一起比对。
+  const candidates = [policy?.workspaceRoot, cwd, cold?.cwd, workspaceRootOf(ctx, id)]
   const roots = []
   for (const candidate of candidates) {
     if (typeof candidate !== 'string' || candidate.trim() === '') continue
     if (!roots.some((known) => sameWorkspaceRoot(known, candidate))) roots.push(candidate)
   }
   if (session === undefined && roots.length === 0) return undefined
-  const mode = typeof policy?.mode === 'string' ? policy.mode : 'read-only'
+  const mode = typeof policy?.mode === 'string'
+    ? policy.mode
+    : typeof cold?.mode === 'string'
+      ? cold.mode
+      : 'read-only'
   return { session, roots, mode }
 }
 
@@ -3554,7 +3617,10 @@ export function accessRefusal(ctx, request) {
  * 动工作树或 refs，只读会话必须被拒绝。
  */
 export function routeChangesWorkspace(route, payload) {
-  if (WRITE_ROUTES.has(route)) return true
+  if (route === ROUTE_LSP_UPDATE) {
+    const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'status'
+    return LSP_WRITE_ACTIONS.has(action)
+  }
   if (route === ROUTE_GIT) {
     const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'info'
     return !GIT_READ_ACTIONS.has(action)
@@ -3562,8 +3628,9 @@ export function routeChangesWorkspace(route, payload) {
   return false
 }
 
-export function scopeRefusal(ctx, payload, route) {
-  const scope = sessionScopeOf(ctx, payload?.sessionId)
+export async function scopeRefusal(ctx, payload, route) {
+  // 只有会改写宿主的请求才需要判权限；纯读路由不必为冷会话去读一次会话日志。
+  const scope = await sessionScopeOf(ctx, payload?.sessionId, { permission: routeChangesWorkspace(route, payload) })
   if (scope === undefined) {
     return new RouteError(403, 'unknown-session', 'the current session is not live')
   }
@@ -3615,7 +3682,7 @@ function createHandler(ctx) {
       // Everything below reads or reports on the workspace, so the payload must
       // name the live Session and its own root.
       // 插件自身更新是应用级操作：不读写工作区，没有会话也能查版本、装新版本。
-      const refused = pathname === ROUTE_PLUGIN_UPDATE ? undefined : scopeRefusal(ctx, payload, pathname)
+      const refused = pathname === ROUTE_PLUGIN_UPDATE ? undefined : await scopeRefusal(ctx, payload, pathname)
       if (refused !== undefined) {
         refuse(response, refused, pathname)
         return

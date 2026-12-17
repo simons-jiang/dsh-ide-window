@@ -8,7 +8,7 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { accessRefusal, assertWorkspacePath, insideRoot, sameWorkspaceRoot, scopeRefusal, sessionScopeOf } from '../index.js'
+import { accessRefusal, assertWorkspacePath, insideRoot, sameWorkspaceRoot, scopeRefusal, sessionScopeOf, routeChangesWorkspace } from '../index.js'
 
 const checks = []
 const check = (ok, label, detail) => checks.push({ ok, label, detail })
@@ -46,16 +46,16 @@ check(insideRoot('/work/app', '/work/app/../etc/passwd') === false, '用 .. 跳�
 check(insideRoot('/work/app', '/work/app/./src/a.js') === true, '根内的 . 段被折叠后放行', './')
 
 // ── 会话作用域 ──────────────────────────────────────────────────
-const scope = sessionScopeOf(scoped('workspace-write'), 'session-1')
+const scope = await sessionScopeOf(scoped('workspace-write'), 'session-1')
 check(scope?.roots?.[0] === '/work/app' && scope?.mode === 'workspace-write', '沙箱策略给出根与模式', JSON.stringify(scope && { roots: scope.roots, mode: scope.mode }))
-check(sessionScopeOf(scoped('read-only'), 'session-1')?.mode === 'read-only', '只读会话读得出来', 'read-only')
+check((await sessionScopeOf(scoped('read-only'), 'session-1'))?.mode === 'read-only', '只读会话读得出来', 'read-only')
 
 const withoutPolicy = fakeCtx({ sessions: { get: () => session } })
-const cwdScope = sessionScopeOf(withoutPolicy, 'session-1')
+const cwdScope = await sessionScopeOf(withoutPolicy, 'session-1')
 check(cwdScope?.roots?.[0] === '/work/app' && cwdScope?.mode === 'read-only', '没有沙箱策略时退回会话 cwd 并当只读', JSON.stringify(cwdScope && { roots: cwdScope.roots, mode: cwdScope.mode }))
 
-check(sessionScopeOf(fakeCtx({ sessions: { get: () => undefined } }), 'session-1') === undefined, '不是活的会话就没有作用域', 'missing session')
-check(sessionScopeOf(scoped('workspace-write'), '') === undefined, '空会话 id 没有作用域', 'empty id')
+check(await sessionScopeOf(fakeCtx({ sessions: { get: () => undefined } }), 'session-1') === undefined, '不是活的会话就没有作用域', 'missing session')
+check(await sessionScopeOf(scoped('workspace-write'), '') === undefined, '空会话 id 没有作用域', 'empty id')
 
 // 真实踩到的两个场景：会话 cwd 在工作区子目录；切会话时宿主还没物化这个会话。
 const subdirCtx = fakeCtx({
@@ -64,23 +64,77 @@ const subdirCtx = fakeCtx({
   sandboxPolicy: { resolve: () => ({ mode: 'workspace-write', workspaceRoot: '/work/app/packages/api' }) },
   workspaceRegistry: registryOf('/work/app', ['session-1']),
 })
-const subdirScope = sessionScopeOf(subdirCtx, 'session-1')
+const subdirScope = await sessionScopeOf(subdirCtx, 'session-1')
 check(subdirScope?.roots?.length === 2, '会话 cwd 与工作区根都算合法根', JSON.stringify(subdirScope?.roots))
-check(scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/status') === undefined, '面板的工作区根被接受（不只认 cwd）', 'workspace root')
-check(scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app/packages/api' }, '/dsh-ide/status') === undefined, '会话自己的 cwd 也被接受', 'cwd')
+check(await scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/status') === undefined, '面板的工作区根被接受（不只认 cwd）', 'workspace root')
+check(await scopeRefusal(subdirCtx, { sessionId: 'session-1', workspaceRoot: '/work/app/packages/api' }, '/dsh-ide/status') === undefined, '会话自己的 cwd 也被接受', 'cwd')
 
 const coldCtx = fakeCtx({
   connection: { requestRejection: () => undefined },
   sessions: { get: () => undefined },
   workspaceRegistry: registryOf('/work/app', ['session-1']),
 })
-const coldScope = sessionScopeOf(coldCtx, 'session-1')
+const coldScope = await sessionScopeOf(coldCtx, 'session-1')
 check(coldScope?.roots?.[0] === '/work/app' && coldScope?.mode === 'read-only', '还没物化的会话靠工作区记录解析，且当只读', JSON.stringify(coldScope && { roots: coldScope.roots, mode: coldScope.mode }))
-check(scopeRefusal(coldCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/diff') === undefined, '切会话瞬间的读请求不再被拒', 'allowed')
-check(scopeRefusal(coldCtx, { sessionId: 'session-1' }, '/dsh-ide/lsp-update')?.code === 'read-only-session', '没物化的会话不能写宿主', 'read-only-session')
-check(scopeRefusal(coldCtx, { sessionId: 'session-2', workspaceRoot: '/work/app' }, '/dsh-ide/diff')?.code === 'unknown-session', '不认识的会话仍被拒', 'unknown-session')
-const noRoots = sessionScopeOf(fakeCtx({ sessions: { get: () => ({ header: {} }) } }), 'session-1')
+check(await scopeRefusal(coldCtx, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/diff') === undefined, '切会话瞬间的读请求不再被拒', 'allowed')
+check((await scopeRefusal(coldCtx, { sessionId: 'session-1', action: 'update' }, '/dsh-ide/lsp-update'))?.code === 'read-only-session', '权限投影也读不到时仍按只读兜底', 'read-only-session')
+check((await scopeRefusal(coldCtx, { sessionId: 'session-2', workspaceRoot: '/work/app' }, '/dsh-ide/diff'))?.code === 'unknown-session', '不认识的会话仍被拒', 'unknown-session')
+const noRoots = await sessionScopeOf(fakeCtx({ sessions: { get: () => ({ header: {} }) } }), 'session-1')
 check(noRoots?.roots?.length === 0, '没有 cwd 也没有工作区记录时根为空（文件路由会因此拒绝）', JSON.stringify(noRoots?.roots))
+
+// 还没物化的会话仍能从 DSH 的 permissions 投影读回真实模式——不能把
+// 「宿主暂时没有这个 Session 对象」和「这个会话是只读权限」混为一谈。
+let observations = 0
+let disposedObservations = 0
+const observationOf = (currentValue, cwd = '/work/app/packages/api') => ({
+  header: { cwd },
+  projections: { values: { permissions: { currentValue } } },
+  [Symbol.dispose]: () => { disposedObservations += 1 },
+})
+const presetSpecs = {
+  'danger-full-access': { sandbox: 'danger-full-access' },
+  'workspace-write': { sandbox: 'workspace-write' },
+  'read-only': { sandbox: 'read-only' },
+}
+const coldPermissionCtx = fakeCtx({
+  connection: { requestRejection: () => undefined },
+  sessions: { get: () => undefined },
+  workspaceRegistry: registryOf('/work/app', ['session-1']),
+  permissionPresets: { resolve: (name) => presetSpecs[name] },
+  sessionQuery: { observeSession: async () => { observations += 1; return observationOf('danger-full-access') } },
+})
+const coldPermissionScope = await sessionScopeOf(coldPermissionCtx, 'session-1')
+check(coldPermissionScope?.mode === 'danger-full-access', '未物化的会话从 permissions 投影读回真实权限', JSON.stringify(coldPermissionScope?.mode))
+check(coldPermissionScope?.roots?.some((root) => root === '/work/app/packages/api') === true, '未物化会话的 cwd 也算合法根', JSON.stringify(coldPermissionScope?.roots))
+check(await scopeRefusal(coldPermissionCtx, { sessionId: 'session-1', action: 'update' }, '/dsh-ide/lsp-update') === undefined, '冷读为完全权限的会话可以更新语言服务', 'allowed')
+check(observations === 2 && disposedObservations === 2, '冷读的 observation 用完即释放', `${observations}/${disposedObservations}`)
+check(await scopeRefusal(coldPermissionCtx, { sessionId: 'session-1' }, '/dsh-ide/text') === undefined, '冷会话的纯读路由照常放行', 'allowed')
+check(observations === 2, '纯读路由不触发 permissions 冷读', String(observations))
+
+const coldReadOnlyCtx = fakeCtx({
+  connection: { requestRejection: () => undefined },
+  sessions: { get: () => undefined },
+  workspaceRegistry: registryOf('/work/app', ['session-1']),
+  permissionPresets: { resolve: (name) => presetSpecs[name] },
+  sessionQuery: { observeSession: async () => observationOf('read-only') },
+})
+check((await sessionScopeOf(coldReadOnlyCtx, 'session-1'))?.mode === 'read-only', '冷会话投影是只读时仍判只读', 'read-only')
+check((await scopeRefusal(coldReadOnlyCtx, { sessionId: 'session-1', action: 'update' }, '/dsh-ide/lsp-update'))?.code === 'read-only-session', '冷读为只读的会话不能更新语言服务', 'read-only-session')
+
+const coldCustomCtx = fakeCtx({
+  connection: { requestRejection: () => undefined },
+  sessions: { get: () => undefined },
+  workspaceRegistry: registryOf('/work/app', ['session-1']),
+  sessionQuery: {
+    observeSession: async () => ({
+      header: { cwd: '/work/app' },
+      projections: { values: { permissions: { currentValue: 'custom' } } },
+      data: { getState: () => ({ value: { sandbox: 'danger-full-access' } }) },
+      [Symbol.dispose]: () => {},
+    }),
+  },
+})
+check((await sessionScopeOf(coldCustomCtx, 'session-1'))?.mode === 'danger-full-access', '自定义预设从原始权限投影读 sandbox 模式', 'danger-full-access')
 
 // ── 鉴权（fail-closed） ────────────────────────────────────────
 const anonymous = fakeCtx({})
@@ -103,28 +157,31 @@ const accepting = fakeCtx({ connection: { requestRejection: () => undefined } })
 check(accessRefusal(accepting, fakeRequest) === undefined, '有存活 Peer 的请求放行', 'allowed')
 
 // ── 作用域与权限 ────────────────────────────────────────────────
-check(scopeRefusal(accepting, { sessionId: 'session-1' }, '/dsh-ide/text')?.code === 'unknown-session', '没有会话的请求被拒', 'unknown-session')
+check((await scopeRefusal(accepting, { sessionId: 'session-1' }, '/dsh-ide/text'))?.code === 'unknown-session', '没有会话的请求被拒', 'unknown-session')
 
 const current = scoped('workspace-write')
-check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/text') === undefined, '会话自己的根放行', 'allowed')
-check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other' }, '/dsh-ide/text')?.code === 'workspace-mismatch', '别的根一律拒绝', 'workspace-mismatch')
-check(scopeRefusal(current, { sessionId: 'session-1' }, '/dsh-ide/doctor') === undefined, '不需要工作区的路由可以不报根', 'allowed')
+check(await scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/text') === undefined, '会话自己的根放行', 'allowed')
+check((await scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other' }, '/dsh-ide/text'))?.code === 'workspace-mismatch', '别的根一律拒绝', 'workspace-mismatch')
+check(await scopeRefusal(current, { sessionId: 'session-1' }, '/dsh-ide/doctor') === undefined, '不需要工作区的路由可以不报根', 'allowed')
 
 const readOnly = scoped('read-only')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/text') === undefined, '只读会话仍可读工作区', 'allowed')
-check(scopeRefusal(readOnly, { sessionId: 'session-1' }, '/dsh-ide/lsp-update')?.code === 'read-only-session', '只读会话不能安装语言服务', 'read-only-session')
-check(scopeRefusal(current, { sessionId: 'session-1' }, '/dsh-ide/lsp-update') === undefined, '可写会话可以安装语言服务', 'allowed')
+check(await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app' }, '/dsh-ide/text') === undefined, '只读会话仍可读工作区', 'allowed')
+check((await scopeRefusal(readOnly, { sessionId: 'session-1', action: 'update' }, '/dsh-ide/lsp-update'))?.code === 'read-only-session', '只读会话不能安装语言服务', 'read-only-session')
+check(await scopeRefusal(readOnly, { sessionId: 'session-1', action: 'status' }, '/dsh-ide/lsp-update') === undefined, '只读会话仍可检查语言服务版本', 'allowed')
+check(await scopeRefusal(current, { sessionId: 'session-1', action: 'update' }, '/dsh-ide/lsp-update') === undefined, '可写会话可以安装语言服务', 'allowed')
+check(routeChangesWorkspace('/dsh-ide/lsp-update', { action: 'status' }) === false, '检查语言服务版本不是写操作', 'read')
+check(routeChangesWorkspace('/dsh-ide/lsp-update', { action: 'update' }) === true, '更新语言服务是写操作', 'write')
 
 // git 路由：读状态人人可读，写操作跟会话权限走。
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'info' }, '/dsh-ide/git') === undefined, '只读会话可以读 git 分支状态', 'allowed')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflicts' }, '/dsh-ide/git') === undefined, '只读会话可以读冲突列表', 'allowed')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflict' }, '/dsh-ide/git') === undefined, '只读会话可以读单个冲突文件', 'allowed')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'resolve' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能写回冲突结果', 'read-only-session')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'complete-merge' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能完成合并', 'read-only-session')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能提交', 'read-only-session')
-check(scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'push' }, '/dsh-ide/git')?.code === 'read-only-session', '只读会话不能推送', 'read-only-session')
-check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git') === undefined, '可写会话可以提交', 'allowed')
-check(scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other', action: 'info' }, '/dsh-ide/git')?.code === 'workspace-mismatch', 'git 路由也核对工作区', 'workspace-mismatch')
+check(await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'info' }, '/dsh-ide/git') === undefined, '只读会话可以读 git 分支状态', 'allowed')
+check(await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflicts' }, '/dsh-ide/git') === undefined, '只读会话可以读冲突列表', 'allowed')
+check(await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'conflict' }, '/dsh-ide/git') === undefined, '只读会话可以读单个冲突文件', 'allowed')
+check((await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'resolve' }, '/dsh-ide/git'))?.code === 'read-only-session', '只读会话不能写回冲突结果', 'read-only-session')
+check((await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'complete-merge' }, '/dsh-ide/git'))?.code === 'read-only-session', '只读会话不能完成合并', 'read-only-session')
+check((await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git'))?.code === 'read-only-session', '只读会话不能提交', 'read-only-session')
+check((await scopeRefusal(readOnly, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'push' }, '/dsh-ide/git'))?.code === 'read-only-session', '只读会话不能推送', 'read-only-session')
+check(await scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/app', action: 'commit' }, '/dsh-ide/git') === undefined, '可写会话可以提交', 'allowed')
+check((await scopeRefusal(current, { sessionId: 'session-1', workspaceRoot: '/work/other', action: 'info' }, '/dsh-ide/git'))?.code === 'workspace-mismatch', 'git 路由也核对工作区', 'workspace-mismatch')
 
 // ── 真实路径：符号链接 / Windows 目录联接 ──────────────────────────
 const base = mkdtempSync(join(tmpdir(), 'dsh-guard-'))
