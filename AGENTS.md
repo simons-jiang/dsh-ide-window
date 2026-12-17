@@ -44,7 +44,7 @@ client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
 build.mjs              把 25 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（中英各 874 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 882 个键，键集合必须一致）；插件管理器也从这里读标题/描述
 docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
@@ -269,6 +269,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 ### 4.1 工作区与代码视图
 - **返回对话按钮**：工具栏最左的对话泡泡图标（`iw-back-chat`，`title` 走 `ideShortcutTip`）。按钮 28×28、16px 图标、1px regular 描边，与窗口条相邻的侧栏开关 / 新建会话同为 DSH `.iconButton` 规格；网页版它就是工具栏第一颗按钮。macOS / Windows 桌面端窗口条占掉一部分顶部留白（`--dsh-frame-top-clearance`），靠 `data-platform='darwin'` / `data-windows-titlebar` 选择器把它绝对定位到窗口条里：macOS `top: 11px; left: var(--dsh-frame-leading-clearance, 8px)`（变量连控件后的 8px 空气一起算，直接接上就是同一节奏），Windows 按剩余留白垂直居中、`left: 8px`。
+- **使用反馈**：工具栏左上方、返回对话右边的「使用反馈」按钮打开 `IdeFeedbackDialog`（复用 `iw-setup-backdrop` / `iw-setup` 的模态框样式）。两个选项分别打开仓库的 GitHub Issue Forms（`.github/ISSUE_TEMPLATE/bug_report.yml` / `feedback.yml`），底部还有「查看已有反馈」和关闭；链接是 `IDE_FEEDBACK_*` 常量，界面文字全部走 `feedback*` locale 键。按 Esc、点遮罩或点关闭都会关掉弹层。
 - 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；编辑器习惯的排序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
 - 文件树 VCS 着色：**有改动**的文件名蓝绿色（`#2fa79a`）、**新增/未跟踪**棕红色（`#b35f3d`）；数据来自 `/dsh-ide/status`（`state.vcs`，`path → 两位 porcelain 码`），在根目录确定、工作区变更帧（250ms 合并）、窗口聚焦、手动刷新时更新
 - 文件图标：文件夹 20px；`.java` 按声明类型显示 `C`/`I`/`E`/`@`/`R` 徽标（`/dsh-ide/kinds`）；其他文件是文档轮廓 + 语言色首字母
@@ -724,7 +725,7 @@ index.js                      宿主：20 条路由 + jar ZIP 解析 + git 状�
 client.js                     构建产物（提交）
 build.mjs                     拼接 + 注入校验（禁止未声明的 ide* 辅助函数）
 cordis.patch.yml              profile 插入项
-locale/zh.json, en.json       UI 文案（874 键）+ 插件展示信息
+locale/zh.json, en.json       UI 文案（882 键）+ 插件展示信息
 src/client/05-shortcut-registry.js   ★ 快捷键唯一登记处
 src/client/07-log.js         客户端环形日志 + 诊断快照
 src/client/10-core.js         store / 偏好 / 标签页 / 视图持久化

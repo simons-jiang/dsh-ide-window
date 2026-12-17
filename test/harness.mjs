@@ -2602,8 +2602,18 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     && iconSource.includes('M2.6 4.2c0-.8.6-1.4 1.4-1.4h8')
     && iconSource.includes('vectorEffect'),
   'the top-left chat bubble is the enlarged 13px tab icon, not a different round glyph')
-  check(panelSource.includes("onToggleSidebar, onBackToChat }),"),
+  check(panelSource.includes("onToggleSidebar, onBackToChat, onOpenFeedback: () => setFeedbackOpen(true) }),"),
     'the toolbar back button is wired to the panel back action')
+  check(panelSource.includes('function IdeFeedbackDialog')
+    && panelSource.includes('template=bug_report.yml')
+    && panelSource.includes('template=feedback.yml')
+    && panelSource.includes("tr('feedbackExisting')"),
+  'the top-left feedback button opens the GitHub issue forms')
+  for (const name of ['bug_report.yml', 'feedback.yml']) {
+    const template = readFileSync(new URL(`../.github/ISSUE_TEMPLATE/${name}`, import.meta.url), 'utf8')
+    check(template.includes('description:') && template.includes('body:'),
+      `the ${name} GitHub issue form is present`)
+  }
   check(cssSource.includes("html[data-platform='darwin'] .iw-root .iw-back-chat")
     && cssSource.includes("html[data-windows-titlebar] .iw-root .iw-back-chat")
     && cssSource.includes('--dsh-frame-leading-clearance')

@@ -117,7 +117,7 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 }
 
 /** The toolbar. */
-function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat }) {
+function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat, onOpenFeedback }) {
   return h('div', { className: 'iw-toolbar' }, [
     h('button', {
       key: 'back-chat',
@@ -129,6 +129,14 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
         if (typeof onBackToChat === 'function') onBackToChat()
       },
     }, h(IdeWindowChatIcon, { size: 16 })),
+    h(IdeToolButton, {
+      key: 'feedback',
+      title: tr('feedbackTitle'),
+      onClick: onOpenFeedback,
+    }, [
+      h(IdeMenuGlyph, { key: 'icon', kind: 'feedback', size: 15 }),
+      h('span', { key: 'label' }, tr('feedbackTitle')),
+    ]),
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
     // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
     h(IdeGitChip, { key: 'git', store, state, tr }),
@@ -443,6 +451,74 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store, pipeli
   ]))
 }
 
+/** GitHub issue forms linked from the feedback dialog. */
+const IDE_FEEDBACK_ISSUES_URL = 'https://github.com/simons-jiang/dsh-ide-window/issues'
+const IDE_FEEDBACK_BUG_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=bug_report.yml`
+const IDE_FEEDBACK_IDEA_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=feedback.yml`
+
+/** A small chooser that sends bug reports and experience ideas to GitHub Issues. */
+function IdeFeedbackDialog({ tr, open, onClose }) {
+  useEffect(() => {
+    if (open !== true) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (open !== true) return null
+
+  const option = (key, href, title, hint) => h('a', {
+    key,
+    className: 'iw-feedback-option',
+    href,
+    target: '_blank',
+    rel: 'noreferrer',
+    onClick: onClose,
+  }, [
+    h('span', { key: 'copy', className: 'iw-feedback-optioncopy' }, [
+      h('span', { key: 'title', className: 'iw-feedback-optiontitle' }, title),
+      h('span', { key: 'hint', className: 'iw-feedback-optionhint' }, hint),
+    ]),
+    h('span', { key: 'arrow', className: 'iw-feedback-arrow', 'aria-hidden': 'true' }, '\u2197'),
+  ])
+
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: onClose,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup iw-feedback',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('feedbackTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, tr('feedbackTitle')),
+    h('p', { key: 'intro', className: 'iw-feedback-intro' }, tr('feedbackIntro')),
+    h('div', { key: 'options', className: 'iw-feedback-options' }, [
+      option('bug', IDE_FEEDBACK_BUG_URL, tr('feedbackBugTitle'), tr('feedbackBugHint')),
+      option('idea', IDE_FEEDBACK_IDEA_URL, tr('feedbackIdeaTitle'), tr('feedbackIdeaHint')),
+    ]),
+    h('div', { key: 'footer', className: 'iw-feedback-footer' }, [
+      h('a', {
+        key: 'existing',
+        className: 'iw-feedback-existing',
+        href: IDE_FEEDBACK_ISSUES_URL,
+        target: '_blank',
+        rel: 'noreferrer',
+      }, tr('feedbackExisting')),
+      h('button', {
+        key: 'close',
+        type: 'button',
+        className: 'iw-btn',
+        onClick: onClose,
+      }, tr('feedbackClose')),
+    ]),
+  ]))
+}
+
 /** The centre panel entry. */
 /** How many times the panel body has rendered; a probe can read it. */
 let idePanelRenders = 0
@@ -511,6 +587,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   const [setupStill, setSetupStill] = useState(false)
   // 宿主回报的三件套版本：弹窗据此说清「没装」还是「装了但版本不对」。
   const [setupPipeline, setSetupPipeline] = useState(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   useEffect(() => {
     let cancelled = false
     void ideDoctorQuery().then((found) => {
@@ -744,7 +821,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     },
   }, [
     h(IdeStyles, { key: 'style' }),
-    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat }),
+    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat, onOpenFeedback: () => setFeedbackOpen(true) }),
     h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
@@ -801,6 +878,12 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       store,
       state,
       onClose: () => store.setLspPrompt(null),
+    }),
+    h(IdeFeedbackDialog, {
+      key: 'feedback',
+      tr,
+      open: feedbackOpen,
+      onClose: () => setFeedbackOpen(false),
     }),
     h('div', { key: 'workarea', className: 'iw-workarea' }, [
       h('div', { key: 'body', className: 'iw-body' }, [

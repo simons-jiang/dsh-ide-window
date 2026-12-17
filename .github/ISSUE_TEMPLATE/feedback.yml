@@ -1,0 +1,33 @@
+name: 体验建议
+description: 分享使用体验、新功能建议或交互改进想法
+title: "[反馈] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量说明你的使用场景和期望的体验，帮助我们判断怎么改进。
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 你的建议
+      description: 希望增加什么功能，或哪里用起来不够顺手？
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 当时在做什么？现在的操作流程是怎样的？
+  - type: input
+    id: plugin-version
+    attributes:
+      label: dsh-ide-window 版本
+      placeholder: 例如 0.6.6
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - macOS
+        - Windows
+        - 其他

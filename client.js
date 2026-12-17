@@ -882,6 +882,14 @@ window.__ModuleLoader__.load({
     "bottomWindowsClose": "Close window list",
     "gitWindowOpenAction": "Open Git window",
     "gitWindowActions": "Git actions",
+    "feedbackTitle": "Feedback",
+    "feedbackIntro": "Found a bug or have an idea? Share it on GitHub Issues with reproduction steps, a screenshot, or diagnostics.",
+    "feedbackBugTitle": "Report a bug",
+    "feedbackBugHint": "Broken behavior, error messages, wrong jumps, etc.",
+    "feedbackIdeaTitle": "Share an idea",
+    "feedbackIdeaHint": "New features or improvements to the workflow and experience",
+    "feedbackExisting": "View existing feedback",
+    "feedbackClose": "Close",
   }
   const IDE_TEXT_ZH = {
     "floatCommandNoEditor": "对话框还没就绪，稍后再试",
@@ -1757,6 +1765,14 @@ window.__ModuleLoader__.load({
     "bottomWindowsClose": "关闭窗口列表",
     "gitWindowOpenAction": "打开 Git 窗口",
     "gitWindowActions": "Git 操作",
+    "feedbackTitle": "使用反馈",
+    "feedbackIntro": "遇到 Bug 或有体验建议？欢迎到 GitHub 提交反馈，并附上复现步骤、截图或诊断信息。",
+    "feedbackBugTitle": "报告 Bug",
+    "feedbackBugHint": "功能异常、报错、跳转错误等",
+    "feedbackIdeaTitle": "体验建议",
+    "feedbackIdeaHint": "新功能、交互流程或使用体验改进",
+    "feedbackExisting": "查看已有反馈",
+    "feedbackClose": "关闭",
   }
   const IDE_GUIDES = {
     "navigation": { zh: "# 代码导航安装引导（给 AI 用）\n\n> 在 DSH 的 `desktop` profile 里装好只读 Java 语言服务器 `dsh-lsp-java`，让 `ctx.lsp` 在下次启动 DSH 时可用。\n>\n> **只做安装**：不要读 DSH／插件源码或 README，不要浏览界面、列服务、跑构建或测试、启动语言服务器做协议验证，也不要逐步汇报——验收是开发者的事，用户不需要验证。命令尽量合并成一次执行；最后只用三句话交代：做了什么、现在状态、用户还需要做什么。\n\n## 0. 一次完成探测和安装\n\n按当前系统选一块，**整块执行**。始终用 DSH 自带的 Node，直接装到用户目录（不要 `npm -g`、不要 sudo）：\n\nmacOS：\n\n```sh\nset -euo pipefail\nDSH=\"$HOME/.dsh\"; P=desktop\nNODE=\"$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node\"\nDSH_VERSION=\"$(defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString)\"\nLSP=\"$HOME/.local/lib/dsh-lsp\"\nSERVER=\"$LSP/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\nPNPM=\"$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.cjs\"\nuname -sm; \"$NODE\" -v; printf '%s\\n' \"$DSH_VERSION\"\nnpm install --prefix \"$LSP\" --cache \"$HOME/.npm-cache-dsh\" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest\ntest -x \"$SERVER\"\n( cd \"$DSH/profiles/$P\" && \"$NODE\" \"$PNPM\" add --save-exact \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\" )\n```\n\nWindows（PowerShell）：\n\n```powershell\n$ErrorActionPreference = 'Stop'\n$DSH = \"$env:USERPROFILE\\.dsh\"; $P = 'desktop'\n$NODE = \"$DSH\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe\"\n$DSH_VERSION = (Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion\n$LSP = \"$env:USERPROFILE\\.local\\lib\\dsh-lsp\"\n$SERVER = \"$LSP\\node_modules\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$PNPM = \"$DSH\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\pnpm\\bin\\pnpm.cjs\"\n$env:PROCESSOR_ARCHITECTURE; & $NODE -v; $DSH_VERSION\nnpm.cmd install --prefix $LSP --cache \"$env:USERPROFILE\\.npm-cache-dsh\" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest\nif (-not (Test-Path $SERVER)) { throw \"missing $SERVER\" }\nSet-Location \"$DSH\\profiles\\$P\"\n& $NODE $PNPM add --save-exact \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- `P` 默认就是 `desktop`；只有用户明确说要使用 Web profile 才改成 `web`。不要为了探测去枚举 profile。\n- `DSH_VERSION` 必须与 DSH 本体一致，不能写死；`dsh-lsp-java` 要求 Node ≥ 20。若 Node 或自带 pnpm 不存在，才找 `~/.dsh/dsh-runtimes/*/dependencies/node/` 和 `.../pnpm/bin/` 下的实际路径；不要退回 PATH 的 Node，不要 sudo。\n- 自带 pnpm 缺失时才用 PATH 的 pnpm；否则 store 不一致会报 `ERR_PNPM_UNEXPECTED_STORE`。安装包若报版本 404，换 `@latest` 重试一次并说明；「declares no dsh.bundle」提示可忽略。\n- 本引导只需要 `dsh-lsp` 和 `dsh-lsp-stdio`。若 profile 原本已装 `@deepseek-ai/dsh-tool-lsp`，把它追加到同一条 `pnpm add` 命令并保持同版本；没装就不要加。\n\n## 1. 改 profile 的 `cordis.patch.yml`\n\n只读 `$DSH/profiles/$P/cordis.patch.yml`；它是顶层 YAML 数组。\n\n- **没有 `lsp` / `lsp-stdio`**：在数组最前面插入整块：\n\n```yaml\n# 代码导航：dsh-lsp-java（只读 Java 语言服务器）\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER>\n              - --stdio\n```\n\n- **已有 `lsp` / `lsp-stdio`**（包括原有 `insert` 里或顶层 `id: lsp-stdio` 覆盖段）：**不要重复 insert**。只把已有 `lsp-stdio` 的 `config.servers.java` 换成上面同样的 `java` 段，其他语言原样保留。旧 Java 启动参数（`--eula=…`、`--system-path=…`、`--data-sharing=…`、`--log-level=…`）和旧 `command:` 全部删掉。\n\n`<NODE>`、`<SERVER>` 必须是绝对路径（不展开 `~` 或环境变量）；Windows 用正斜杠，路径含空格时加引号。`indexDir`、`mavenRepo`、`maxDocumentBytes` 都不用写：索引默认在 `$DSH/lsp-data/dsh-lsp-java`（不要指到工作区），Maven 仓库会自动检测，单文件上限默认 4000000。只有 Maven 仓库在别处时才加 `initializationOptions.mavenRepo`。\n\n## 2. 重启 DSH\n\n配置只在进程启动时读取。若当前会话就在 DSH 里，不要自己退出或结束进程，否则连接会中断。**只让用户完全退出并重开**：\n\n- macOS：`⌘Q` 或菜单「退出 DeepSeek Harness」；\n- Windows：托盘图标右键退出，或任务管理器结束进程。\n\n不要让用户点「重新检测」、打开设置、试双击或查看日志；用户不需要验证。只有用户主动反馈仍有问题，才看下一节。\n\n## 3. 仅在失败时\n\n先只读 `~/.dsh/logs/dsh-ide-window.log` 的最后 30 行，不要扫整份日志；`dsh-lsp-stdio` 的 stderr 尾部（如可见）也有 `initialized root=…` 和 `indexed N Java files …` / `loaded index: …`。\n\n- `spawn … ENOENT`：`command` / `args[0]` 不是绝对路径，或路径写错。\n- `ERR_PNPM_UNEXPECTED_STORE`：用了非 DSH 自带的 pnpm。\n- `LSP_UNAVAILABLE` / 重启后横幅还在：先核对用户实际使用的 profile 与 patch；没有 `indexed` / `loaded index` 时，再确认工作区有 `.java`、`indexDir` 没有指进工作区。\n\n## 4. 边界与回滚\n\n只写 `$DSH` 下的 `profiles/`、`lsp-data/`、`logs/`，以及用户目录的 npm 前缀（`~/.local/lib/dsh-lsp`）和缓存（`~/.npm-cache-dsh`）；用户工作区只读。绝不改 DSH 应用本体、业务代码或版本号，不跑用户构建，不 `git commit`，不 `npm publish`，不 sudo。只有用户明确要求时才回滚：删对应 patch 段，删服务器和索引，完全退出后重开 DSH。\n", en: "# Code-navigation install guide (for an AI assistant)\n\n> Install the read-only Java language server `dsh-lsp-java` for DSH's `desktop` profile so `ctx.lsp` is available the next time DSH starts.\n>\n> **Install only**: do not read DSH/plugin source or READMEs, browse the UI, enumerate services, run builds or tests, start the language server for protocol checks, or narrate each step — validation is the developer's job, and the user does not need to verify anything. Batch commands into as few calls as possible. Finish with three sentences: what you did, the current state, and what the user still needs to do.\n\n## 0. Probe and install in one pass\n\nPick the block for the current platform and **run it as a whole**. Always use the Node shipped with DSH and install into the user directory (no `npm -g`, no sudo):\n\nmacOS:\n\n```sh\nset -euo pipefail\nDSH=\"$HOME/.dsh\"; P=desktop\nNODE=\"$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node\"\nDSH_VERSION=\"$(defaults read \"/Applications/DeepSeek Harness.app/Contents/Info.plist\" CFBundleShortVersionString)\"\nLSP=\"$HOME/.local/lib/dsh-lsp\"\nSERVER=\"$LSP/node_modules/dsh-lsp-java/bin/dsh-lsp-java.mjs\"\nPNPM=\"$DSH/dsh-runtimes/dsh-primary-runtime/dependencies/pnpm/bin/pnpm.cjs\"\nuname -sm; \"$NODE\" -v; printf '%s\\n' \"$DSH_VERSION\"\nnpm install --prefix \"$LSP\" --cache \"$HOME/.npm-cache-dsh\" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest\ntest -x \"$SERVER\"\n( cd \"$DSH/profiles/$P\" && \"$NODE\" \"$PNPM\" add --save-exact \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\" )\n```\n\nWindows (PowerShell):\n\n```powershell\n$ErrorActionPreference = 'Stop'\n$DSH = \"$env:USERPROFILE\\.dsh\"; $P = 'desktop'\n$NODE = \"$DSH\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\node\\node.exe\"\n$DSH_VERSION = (Get-Item \"$env:LOCALAPPDATA\\Programs\\DeepSeek Harness\\DeepSeek Harness.exe\").VersionInfo.ProductVersion\n$LSP = \"$env:USERPROFILE\\.local\\lib\\dsh-lsp\"\n$SERVER = \"$LSP\\node_modules\\dsh-lsp-java\\bin\\dsh-lsp-java.mjs\"\n$PNPM = \"$DSH\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\pnpm\\bin\\pnpm.cjs\"\n$env:PROCESSOR_ARCHITECTURE; & $NODE -v; $DSH_VERSION\nnpm.cmd install --prefix $LSP --cache \"$env:USERPROFILE\\.npm-cache-dsh\" --no-audit --no-fund --loglevel=error dsh-lsp-java@latest\nif (-not (Test-Path $SERVER)) { throw \"missing $SERVER\" }\nSet-Location \"$DSH\\profiles\\$P\"\n& $NODE $PNPM add --save-exact \"@deepseek-ai/dsh-lsp@$DSH_VERSION\" \"@deepseek-ai/dsh-lsp-stdio@$DSH_VERSION\"\n```\n\n- `P` is `desktop` by default. Change it to `web` only when the user explicitly says they use the Web profile; do not enumerate profiles just to probe.\n- `DSH_VERSION` must match the DSH build and must not be hard-coded; `dsh-lsp-java` requires Node ≥ 20. If the Node or bundled pnpm is missing, only then find the real path under `~/.dsh/dsh-runtimes/*/dependencies/node/` and `.../pnpm/bin/`. Do not fall back to Node on PATH and do not use sudo.\n- Use the bundled pnpm; a store mismatch reports `ERR_PNPM_UNEXPECTED_STORE`. If the exact version returns 404, retry once with `@latest` and state that in your summary. \"declares no dsh.bundle\" is a harmless notice.\n- This guide only needs `dsh-lsp` and `dsh-lsp-stdio`. If the profile already has `@deepseek-ai/dsh-tool-lsp`, append it to the same `pnpm add` command at the same version; do not install it otherwise.\n\n## 1. Edit the profile's `cordis.patch.yml`\n\nRead only `$DSH/profiles/$P/cordis.patch.yml`; it is a top-level YAML array.\n\n- **No `lsp` / `lsp-stdio` yet**: insert this whole block at the front of the array:\n\n```yaml\n# Code navigation: dsh-lsp-java (read-only Java language server)\n- insert:\n    - id: lsp\n      name: \"@deepseek-ai/dsh-lsp\"\n    - id: lsp-stdio\n      name: \"@deepseek-ai/dsh-lsp-stdio\"\n      config:\n        servers:\n          java:\n            command: <NODE>\n            extensionToLanguage:\n              \".java\": java\n            args:\n              - <SERVER>\n              - --stdio\n```\n\n- **`lsp` / `lsp-stdio` already exist** (inside an existing `insert`, or as a top-level `id: lsp-stdio` override): **do not insert again**. Replace only the existing `lsp-stdio` entry's `config.servers.java` with the same `java` block above and keep every other language unchanged. Delete all old Java launch flags (`--eula=…`, `--system-path=…`, `--data-sharing=…`, `--log-level=…` and the like) and any old `command:`.\n\n`<NODE>` and `<SERVER>` must be absolute paths (no `~` or environment variables). Use forward slashes on Windows and quote values containing spaces. `indexDir`, `mavenRepo`, and `maxDocumentBytes` can all be omitted: the index defaults to `$DSH/lsp-data/dsh-lsp-java` (never point it inside the workspace), the Maven repository is auto-detected, and the per-file limit defaults to 4000000. Add `initializationOptions.mavenRepo` only when the Maven repository lives elsewhere.\n\n## 2. Restart DSH\n\nThe config is read only when the process starts. If this conversation itself runs in DSH, do not quit or kill it — that would disconnect the conversation. **Only tell the user to quit and reopen**:\n\n- macOS: `⌘Q` or the \"Quit DeepSeek Harness\" menu item;\n- Windows: right-click the tray icon → Quit, or end the process in Task Manager.\n\nDo not ask the user to click \"Check again\", open settings, try double-clicks, or read logs; the user does not need to verify anything. Check the next section only if the user reports that it still does not work.\n\n## 3. Failures only\n\nRead only the last 30 lines of `~/.dsh/logs/dsh-ide-window.log`, never the whole file. The tail of `dsh-lsp-stdio`'s stderr (when available) also shows `initialized root=…` and `indexed N Java files …` / `loaded index: …`.\n\n- `spawn … ENOENT`: `command` / `args[0]` is not absolute or the path is wrong.\n- `ERR_PNPM_UNEXPECTED_STORE`: a non-bundled pnpm was used.\n- `LSP_UNAVAILABLE` / the banner is still present after restart: check the profile the user actually opens and the patch; without `indexed` / `loaded index`, confirm the workspace has `.java` files and `indexDir` is not inside it.\n\n## 4. Boundaries and rollback\n\nWrite only under `$DSH` (`profiles/`, `lsp-data/`, `logs/`) and the user-directory npm prefix (`~/.local/lib/dsh-lsp`) and cache (`~/.npm-cache-dsh`); the user's workspace is read-only. Never modify the DSH application, business code, or versions; do not run user builds, `git commit`, `npm publish`, or sudo. Roll back only when the user explicitly asks: remove the relevant patch entries, server, and index, then fully quit and reopen DSH.\n" },
@@ -5338,6 +5354,64 @@ html.iw-select-code .iw-code .iw-vision {
   justify-content: flex-end;
   gap: 8px;
 }
+/* 使用反馈：两个入口都指向 GitHub Issue Forms，卡片本身只负责分流和说明。 */
+.iw-feedback { width: min(560px, calc(100% - 48px)); }
+.iw-feedback-intro {
+  margin: 0 0 14px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+}
+.iw-feedback-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.iw-feedback-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-medium, 8px);
+  background: var(--dsw-specific-menu, rgba(255, 255, 255, 0.03));
+  color: inherit;
+  text-decoration: none;
+  transition: background 90ms ease, border-color 90ms ease;
+}
+.iw-feedback-option:hover {
+  border-color: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.16));
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.14));
+}
+.iw-feedback-optioncopy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.iw-feedback-optiontitle { font-size: 13.5px; font-weight: 600; }
+.iw-feedback-optionhint {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+}
+.iw-feedback-arrow {
+  flex: none;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 16px;
+}
+.iw-feedback-option:hover .iw-feedback-arrow { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-feedback-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.iw-feedback-existing {
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  font-size: 12px;
+  text-decoration: none;
+}
+.iw-feedback-existing:hover { text-decoration: underline; }
 /* 第一次进入时的语言选择：先选主语言，再给对应的安装引导。 */
 .iw-setup-choose { margin: 2px 0 16px; }
 .iw-setup-detected {
@@ -14872,7 +14946,7 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 }
 
 /** The toolbar. */
-function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat }) {
+function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat, onOpenFeedback }) {
   return h('div', { className: 'iw-toolbar' }, [
     h('button', {
       key: 'back-chat',
@@ -14884,6 +14958,14 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
         if (typeof onBackToChat === 'function') onBackToChat()
       },
     }, h(IdeWindowChatIcon, { size: 16 })),
+    h(IdeToolButton, {
+      key: 'feedback',
+      title: tr('feedbackTitle'),
+      onClick: onOpenFeedback,
+    }, [
+      h(IdeMenuGlyph, { key: 'icon', kind: 'feedback', size: 15 }),
+      h('span', { key: 'label' }, tr('feedbackTitle')),
+    ]),
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
     // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
     h(IdeGitChip, { key: 'git', store, state, tr }),
@@ -15198,6 +15280,74 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store, pipeli
   ]))
 }
 
+/** GitHub issue forms linked from the feedback dialog. */
+const IDE_FEEDBACK_ISSUES_URL = 'https://github.com/simons-jiang/dsh-ide-window/issues'
+const IDE_FEEDBACK_BUG_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=bug_report.yml`
+const IDE_FEEDBACK_IDEA_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=feedback.yml`
+
+/** A small chooser that sends bug reports and experience ideas to GitHub Issues. */
+function IdeFeedbackDialog({ tr, open, onClose }) {
+  useEffect(() => {
+    if (open !== true) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (open !== true) return null
+
+  const option = (key, href, title, hint) => h('a', {
+    key,
+    className: 'iw-feedback-option',
+    href,
+    target: '_blank',
+    rel: 'noreferrer',
+    onClick: onClose,
+  }, [
+    h('span', { key: 'copy', className: 'iw-feedback-optioncopy' }, [
+      h('span', { key: 'title', className: 'iw-feedback-optiontitle' }, title),
+      h('span', { key: 'hint', className: 'iw-feedback-optionhint' }, hint),
+    ]),
+    h('span', { key: 'arrow', className: 'iw-feedback-arrow', 'aria-hidden': 'true' }, '\u2197'),
+  ])
+
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: onClose,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup iw-feedback',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('feedbackTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, tr('feedbackTitle')),
+    h('p', { key: 'intro', className: 'iw-feedback-intro' }, tr('feedbackIntro')),
+    h('div', { key: 'options', className: 'iw-feedback-options' }, [
+      option('bug', IDE_FEEDBACK_BUG_URL, tr('feedbackBugTitle'), tr('feedbackBugHint')),
+      option('idea', IDE_FEEDBACK_IDEA_URL, tr('feedbackIdeaTitle'), tr('feedbackIdeaHint')),
+    ]),
+    h('div', { key: 'footer', className: 'iw-feedback-footer' }, [
+      h('a', {
+        key: 'existing',
+        className: 'iw-feedback-existing',
+        href: IDE_FEEDBACK_ISSUES_URL,
+        target: '_blank',
+        rel: 'noreferrer',
+      }, tr('feedbackExisting')),
+      h('button', {
+        key: 'close',
+        type: 'button',
+        className: 'iw-btn',
+        onClick: onClose,
+      }, tr('feedbackClose')),
+    ]),
+  ]))
+}
+
 /** The centre panel entry. */
 /** How many times the panel body has rendered; a probe can read it. */
 let idePanelRenders = 0
@@ -15266,6 +15416,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   const [setupStill, setSetupStill] = useState(false)
   // 宿主回报的三件套版本：弹窗据此说清「没装」还是「装了但版本不对」。
   const [setupPipeline, setSetupPipeline] = useState(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   useEffect(() => {
     let cancelled = false
     void ideDoctorQuery().then((found) => {
@@ -15499,7 +15650,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     },
   }, [
     h(IdeStyles, { key: 'style' }),
-    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat }),
+    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat, onOpenFeedback: () => setFeedbackOpen(true) }),
     h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
@@ -15556,6 +15707,12 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       store,
       state,
       onClose: () => store.setLspPrompt(null),
+    }),
+    h(IdeFeedbackDialog, {
+      key: 'feedback',
+      tr,
+      open: feedbackOpen,
+      onClose: () => setFeedbackOpen(false),
     }),
     h('div', { key: 'workarea', className: 'iw-workarea' }, [
       h('div', { key: 'body', className: 'iw-body' }, [

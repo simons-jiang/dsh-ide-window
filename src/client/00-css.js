@@ -3567,6 +3567,64 @@ html.iw-select-code .iw-code .iw-vision {
   justify-content: flex-end;
   gap: 8px;
 }
+/* 使用反馈：两个入口都指向 GitHub Issue Forms，卡片本身只负责分流和说明。 */
+.iw-feedback { width: min(560px, calc(100% - 48px)); }
+.iw-feedback-intro {
+  margin: 0 0 14px;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+}
+.iw-feedback-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.iw-feedback-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-secondary, rgba(255, 255, 255, 0.1));
+  border-radius: var(--dsw-radius-medium, 8px);
+  background: var(--dsw-specific-menu, rgba(255, 255, 255, 0.03));
+  color: inherit;
+  text-decoration: none;
+  transition: background 90ms ease, border-color 90ms ease;
+}
+.iw-feedback-option:hover {
+  border-color: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.16));
+  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.14));
+}
+.iw-feedback-optioncopy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.iw-feedback-optiontitle { font-size: 13.5px; font-weight: 600; }
+.iw-feedback-optionhint {
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 12px;
+}
+.iw-feedback-arrow {
+  flex: none;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font-size: 16px;
+}
+.iw-feedback-option:hover .iw-feedback-arrow { color: var(--dsw-alias-brand-primary, #5b9dff); }
+.iw-feedback-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.iw-feedback-existing {
+  color: var(--dsw-alias-brand-primary, #5b9dff);
+  font-size: 12px;
+  text-decoration: none;
+}
+.iw-feedback-existing:hover { text-decoration: underline; }
 /* 第一次进入时的语言选择：先选主语言，再给对应的安装引导。 */
 .iw-setup-choose { margin: 2px 0 16px; }
 .iw-setup-detected {

@@ -875,5 +875,13 @@
   "bottomWindowsEmpty": "暂无窗口",
   "bottomWindowsClose": "关闭窗口列表",
   "gitWindowOpenAction": "打开 Git 窗口",
-  "gitWindowActions": "Git 操作"
+  "gitWindowActions": "Git 操作",
+  "feedbackTitle": "使用反馈",
+  "feedbackIntro": "遇到 Bug 或有体验建议？欢迎到 GitHub 提交反馈，并附上复现步骤、截图或诊断信息。",
+  "feedbackBugTitle": "报告 Bug",
+  "feedbackBugHint": "功能异常、报错、跳转错误等",
+  "feedbackIdeaTitle": "体验建议",
+  "feedbackIdeaHint": "新功能、交互流程或使用体验改进",
+  "feedbackExisting": "查看已有反馈",
+  "feedbackClose": "关闭"
 }

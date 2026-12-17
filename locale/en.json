@@ -875,5 +875,13 @@
   "bottomWindowsEmpty": "No window yet",
   "bottomWindowsClose": "Close window list",
   "gitWindowOpenAction": "Open Git window",
-  "gitWindowActions": "Git actions"
+  "gitWindowActions": "Git actions",
+  "feedbackTitle": "Feedback",
+  "feedbackIntro": "Found a bug or have an idea? Share it on GitHub Issues with reproduction steps, a screenshot, or diagnostics.",
+  "feedbackBugTitle": "Report a bug",
+  "feedbackBugHint": "Broken behavior, error messages, wrong jumps, etc.",
+  "feedbackIdeaTitle": "Share an idea",
+  "feedbackIdeaHint": "New features or improvements to the workflow and experience",
+  "feedbackExisting": "View existing feedback",
+  "feedbackClose": "Close"
 }
