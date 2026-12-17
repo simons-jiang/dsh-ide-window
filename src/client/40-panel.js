@@ -129,14 +129,6 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
         if (typeof onBackToChat === 'function') onBackToChat()
       },
     }, h(IdeWindowChatIcon, { size: 16 })),
-    h(IdeToolButton, {
-      key: 'feedback',
-      title: tr('feedbackTitle'),
-      onClick: onOpenFeedback,
-    }, [
-      h(IdeMenuGlyph, { key: 'icon', kind: 'feedback', size: 15 }),
-      h('span', { key: 'label' }, tr('feedbackTitle')),
-    ]),
     h(IdeProjectMenu, { key: 'project', store, state, projects, tr, onSelectProject }),
     // 工作区旁边的分支徽标：和 IDEA 一样，点开就能切分支、提交、推送、更新。
     h(IdeGitChip, { key: 'git', store, state, tr }),
@@ -188,6 +180,15 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
       title: tr('toggleNav'),
       onClick: onToggleSidebar,
     }, h(IdeSidebarIcon, { size: 15 })),
+    // 反馈放在最右侧，避免挤占项目名、分支、历史、搜索等主体功能。
+    h(IdeToolButton, {
+      key: 'feedback',
+      title: tr('feedbackTitle'),
+      onClick: onOpenFeedback,
+    }, [
+      h(IdeMenuGlyph, { key: 'icon', kind: 'feedback', size: 15 }),
+      h('span', { key: 'label' }, tr('feedbackTitle')),
+    ]),
   ])
 }
 

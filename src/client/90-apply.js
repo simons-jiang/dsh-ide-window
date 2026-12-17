@@ -923,6 +923,8 @@ function apply(ctx) {
   // Entering is now purely "fold the column and (from this plugin's own
   // controls) open the float"; the panel never re-selects itself.
   let immersive = false
+  /** 页面生命周期内只自动查一次语言服务更新。 */
+  let lspUpdateChecked = false
 
   /**
    * Whether the workspace panel has been opened in this page. The file-address
@@ -1120,10 +1122,130 @@ function apply(ctx) {
     return () => document.removeEventListener('click', onChangedFileClick, true)
   }, 'dsh-ide-window: file cards open the workspace')
 
+  /** 等一小会儿，让 DSH 的设置弹层完成一次 React 提交。 */
+  function ideWaitForDom(check, timeoutMs) {
+    return new Promise((resolve) => {
+      const started = Date.now()
+      const attempt = () => {
+        const value = check()
+        if (value !== undefined && value !== null) {
+          resolve(value)
+          return
+        }
+        if (Date.now() - started >= timeoutMs) {
+          resolve(undefined)
+          return
+        }
+        setTimeout(attempt, 30)
+      }
+      attempt()
+    })
+  }
+
+  /**
+   * 触发 DSH 的 `settings.open` 命令。
+   *
+   * 不能只合成 keydown：桌面端快捷键由 native keyboard 接管（`dom.ts` 里
+   * `if (native) return`），DOM 分发的键盘事件根本不会进 registry dispatch，
+   * 用户点了 toast 只会看到失败提示。`registry.invoke` 是 DSH 自己的菜单
+   * 通道（`native.ts` 的 menu 分支也走它），直接按命令 id 调用就能在 Web
+   * 与 Desktop 上都生效。旧版没有 registry 时才退回「当前绑定的合成 keydown」。
+   */
+  function ideInvokeSettingsOpen() {
+    const shortcuts = ctx.shortcuts
+    const registry = shortcuts?.registry
+    if (registry !== undefined && typeof registry.invoke === 'function') {
+      try {
+        registry.invoke('settings.open', { region: 'page', modal: null, target: null })
+        return true
+      } catch (error) {
+        void error
+      }
+    }
+    const rows = shortcuts?.catalog?.getSnapshot?.()
+    const entry = Array.isArray(rows) ? rows.find((row) => row && row.id === 'settings.open') : undefined
+    const binding = entry?.binding
+    if (!binding || typeof binding.code !== 'string' || binding.secondCode !== undefined) return false
+    const modifiers = Array.isArray(binding.modifiers) ? binding.modifiers : []
+    const event = new KeyboardEvent('keydown', {
+      code: binding.code,
+      bubbles: true,
+      cancelable: true,
+      metaKey: modifiers.includes('meta'),
+      ctrlKey: modifiers.includes('control'),
+      altKey: modifiers.includes('alt'),
+      shiftKey: modifiers.includes('shift'),
+    })
+    globalThis.dispatchEvent(event)
+    return true
+  }
+
+  /**
+   * 打开 设置 → 代码工作区 → 语言服务。
+   *
+   * DSH 的 `openSettings` 只通过 `settings.launcher` / `settings.notice` 两个
+   * 单例槽的 props 暴露，两处都已经由账号菜单占用。所以走快捷键服务里
+   * 已注册的 `settings.open` 命令，再从设置弹层里点开我们自己的分区和
+   * 「语言服务」标签。
+   * 分区与标签文字取自插件 locales（就是注册给 DSH 的同一份文案），
+   * 中英文都不写死。
+   */
+  async function ideOpenLspSettingsFromToast() {
+    if (typeof document === 'undefined') return false
+    const findSection = () => {
+      const label = translate('settingsNav')
+      const dialogs = document.querySelectorAll('[role="dialog"]')
+      for (const dialog of dialogs) {
+        for (const button of dialog.querySelectorAll('button')) {
+          if ((button.innerText || '').trim() === label) return button
+        }
+      }
+      return undefined
+    }
+    let section = findSection()
+    if (section === undefined) {
+      if (!ideInvokeSettingsOpen()) return false
+      section = await ideWaitForDom(findSection, 5000)
+    }
+    if (section === undefined) return false
+    section.click()
+
+    const findTab = () => {
+      const label = translate('settingsLspGroup')
+      const dialogs = document.querySelectorAll('[role="dialog"]')
+      for (const dialog of dialogs) {
+        for (const tab of dialog.querySelectorAll('[role="tab"]')) {
+          if ((tab.innerText || '').trim().startsWith(label)) return tab
+        }
+      }
+      return undefined
+    }
+    const tab = await ideWaitForDom(findTab, 5000)
+    if (tab === undefined) return false
+    tab.click()
+    return true
+  }
+
+  /** 启动后第一次进入代码工作区时，问一次已安装的 Java 语言服务有没有新版。 */
+  function checkLspUpdateOnEntry() {
+    if (lspUpdateChecked) return
+    lspUpdateChecked = true
+    void ideLspUpdateQuery('status').then((result) => {
+      if (result?.ok !== true) return
+      const value = result.value ?? {}
+      if (value.updateAvailable !== true) return
+      const installed = typeof value.installed === 'string' ? value.installed : ''
+      const latest = typeof value.latest === 'string' ? value.latest : ''
+      if (installed === '' || latest === '') return
+      store.setLspUpdateNotice({ installed, latest })
+    }).catch(() => {})
+  }
+
   /** Mount effect of the panel: fold the navigation column, nothing else. */
   function enter() {
     // 先认领中栏：兄弟面板的延后判断靠这个值区分「换插件」和「回对话」。
     ideClaimPanel()
+    checkLspUpdateOnEntry()
     if (immersive) return () => {}
     immersive = true
     workspaceUsed = true
@@ -1142,6 +1264,8 @@ function apply(ctx) {
       immersive = false
       if (typeof document !== 'undefined') document.documentElement.removeAttribute('data-iw-code-open')
       restoreSidebarTrack()
+      // 更新提示属于代码工作区，离开时一起收起；下次重启进入再重新检查。
+      store.setLspUpdateNotice(null)
       // Back to the conversation: the card leaves with the workspace unless the
       // user asked it to live on its own.
       if (store.getState().floatDetached !== true) store.setFloatOpen(false)
@@ -1517,6 +1641,25 @@ function apply(ctx) {
     locale: IDE_NS,
     inject: () => ({ store }),
   }, IdeSessionTracker)), 'dsh-ide-window: session tracker')
+
+  // 进入工作区后自动检查语言服务版本；有新版时在窗口右上角提示，点击直达设置。
+  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay',
+    id: `${IDE_NS}:lsp-update-toast`,
+    order: 65,
+    registrant: IDE_NS,
+    locale: IDE_NS,
+    inject: () => ({
+      store,
+      translate,
+      onOpenLspSettings: () => {
+        store.setLspUpdateNotice(null)
+        void ideOpenLspSettingsFromToast().then((opened) => {
+          if (!opened) store.setNotice(translate('lspUpdateToastOpenFailed'))
+        })
+      },
+    }),
+  }, IdeLspUpdateToast)), 'dsh-ide-window: LSP update toast')
 
   /**
    * The floating quick-ask card.

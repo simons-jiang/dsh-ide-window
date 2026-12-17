@@ -1150,6 +1150,113 @@ html.iw-select-code .iw-code .iw-vision {
   from { opacity: 0; transform: translateY(-6px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* ---- LSP update notice (top-right, shell overlay) ---------------------- */
+.iw-lsp-update-toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(350px, calc(100vw - 24px));
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #61aefe) 32%, var(--dsw-alias-border-l2, transparent));
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-2, #24262b);
+  box-shadow: var(--dsw-elevation-prominent, 0 12px 30px rgba(0, 0, 0, 0.35));
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-family: var(--iw-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: var(--iw-font-size, 12.5px);
+  -webkit-app-region: no-drag;
+  animation: iw-toast-in .18s ease-out;
+}
+.iw-lsp-update-head { display: flex; align-items: flex-start; min-width: 0; }
+.iw-lsp-update-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 8px 10px 10px;
+  border: 0;
+  border-radius: 12px 0 0 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-lsp-update-open:hover { background: color-mix(in srgb, var(--dsw-alias-bg-layer-3, #2d3036) 55%, transparent); }
+.iw-lsp-update-open:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #61aefe); outline-offset: -2px; }
+.iw-lsp-update-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #61aefe) 16%, transparent);
+  color: var(--dsw-alias-brand-primary, #61aefe);
+}
+.iw-lsp-update-copy { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.iw-lsp-update-title { font-size: inherit; font-weight: 600; line-height: 1.45; }
+.iw-lsp-update-body { font-size: inherit; line-height: 1.45; color: var(--dsw-alias-label-secondary, #aeb4bf); }
+.iw-lsp-update-body.done { color: var(--dsw-alias-state-success-primary, #5fb85f); }
+.iw-lsp-update-action {
+  margin-top: 3px;
+  color: var(--dsw-alias-brand-primary, #61aefe);
+  font-size: inherit;
+  line-height: 1.45;
+}
+.iw-lsp-update-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 0 10px 9px;
+}
+.iw-lsp-update-status {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary, #aeb4bf);
+  font-size: inherit;
+  line-height: 1.45;
+  word-break: break-word;
+}
+.iw-lsp-update-status.failed { color: var(--dsw-alias-state-error-primary, #e06c75); }
+.iw-lsp-update-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.iw-lsp-update-toast .iw-btn { height: 24px; padding: 0 8px; font-size: inherit; }
+.iw-lsp-update-update {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #61aefe) 46%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #61aefe) 15%, transparent);
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+  font-weight: 600;
+}
+.iw-lsp-update-update:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #61aefe) 24%, transparent);
+}
+.iw-lsp-update-toast .iw-btn:disabled,
+.iw-lsp-update-close:disabled { opacity: .5; cursor: default; }
+.iw-lsp-update-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 6px 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #aeb4bf);
+  cursor: pointer;
+}
+.iw-lsp-update-close:hover { background: var(--dsw-alias-bg-layer-3, #2d3036); color: var(--dsw-alias-label-primary, #e6e8ec); }
+.iw-lsp-update-close:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #61aefe); outline-offset: -2px; }
 .iw-sr {
   position: absolute;
   width: 1px;

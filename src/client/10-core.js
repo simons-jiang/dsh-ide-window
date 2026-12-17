@@ -1236,6 +1236,8 @@ function ideCreateStore(refs) {
     lspKnown: {},
     /** 点到没有服务器的语言时显示的安装引导（`{ id }` 或 null）。 */
     lspPrompt: null,
+    /** 进入工作区时查到的语言服务新版本：`{ installed, latest }`，或 null。 */
+    lspUpdateNotice: null,
     /** What the Host resolved on its own, shown as a hint in settings. */
     mavenRepoDetected: '',
     /** Whether the detected repository actually exists on disk. */
@@ -2939,6 +2941,8 @@ function ideCreateStore(refs) {
     },
     /** Show a transient toast (empty clears it); `tone` overrides the guess. */
     setNotice: (liveNotice, tone) => showNotice(liveNotice, tone),
+    /** Show or clear the top-right language-service update notice. */
+    setLspUpdateNotice: (notice) => patch({ lspUpdateNotice: notice ?? null }),
     /** Git 操作的消息同时显示在顶部与 Git 窗口标题处；其他消息不会进入 Git 窗口。 */
     setGitNotice: (liveNotice, tone) => showNotice(liveNotice, tone, 'git'),
     /** Re-read everything the panel shows; the panel also re-resolves its target. */

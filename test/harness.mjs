@@ -405,6 +405,11 @@ check(store.getState().liveNotice === 'no definition' && store.getState().notice
 store.setNotice('')
 check(bundle.includes("state.liveNotice === '' || state.noticeSource !== 'git'"),
   'the Git window only renders the notice when it is Git-scoped')
+store.setLspUpdateNotice({ installed: '0.1.0', latest: '0.2.0' })
+check(store.getState().lspUpdateNotice?.installed === '0.1.0' && store.getState().lspUpdateNotice?.latest === '0.2.0',
+  'the store keeps the language-service update notice')
+store.setLspUpdateNotice(null)
+check(store.getState().lspUpdateNotice === null, 'the language-service update notice can be dismissed')
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 store.rememberSession('session-1')
@@ -2636,6 +2641,44 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   const quicktip = mode.record.registrations.find((entry) => entry.id === 'dsh-ide-window:quicktip')
   check(quicktip?.name === 'shell.overlay' && quicktip?.component?.name === 'IdeQuickTip',
     'the instant-tip layer is mounted at shell level for every page')
+
+  const updateToast = mode.record.registrations.find((entry) => entry.id === 'dsh-ide-window:lsp-update-toast')
+  check(updateToast?.name === 'shell.overlay' && updateToast?.component?.name === 'IdeLspUpdateToast',
+    'the language-service update toast is mounted at shell level for every page')
+  check(bundle.includes('checkLspUpdateOnEntry()') && bundle.includes("ideLspUpdateQuery('status')")
+    && bundle.includes('value.updateAvailable !== true') && bundle.includes('store.setLspUpdateNotice({ installed, latest })'),
+  'entering the workspace checks the Java language server once and raises the notice only for a new version')
+  check(bundle.includes('const rows = shortcuts?.catalog?.getSnapshot?.()') && bundle.includes("row.id === 'settings.open'")
+    && bundle.includes("translate('settingsNav')") && bundle.includes("translate('settingsLspGroup')"),
+  'the toast uses the live settings.open binding and opens our language-service tab')
+  check(bundle.includes('const registry = shortcuts?.registry')
+    && bundle.includes("registry.invoke('settings.open'")
+    && bundle.includes('region: \'page\', modal: null, target: null'),
+  'the settings jump invokes DSH\'s settings.open command directly, not only via synthetic keydown')
+  check(cssSource.includes('.iw-lsp-update-toast')
+    && cssSource.includes('position: fixed;')
+    && bundle.includes("tr('lspUpdateToastBody', { installed, latest })")
+    && bundle.includes("tr('lspUpdateToastClose')"),
+  'the top-right update toast has its position, copy, and dismiss control')
+  const updateToastSource = sourceFunction('IdeLspUpdateToast', '57-lsp-servers.js')
+  check(updateToastSource.includes("ideLspUpdateQuery('update')")
+    && updateToastSource.includes("tr('settingsLspUpdating')")
+    && updateToastSource.includes("tr('settingsLspUpdate')")
+    && updateToastSource.includes("tr('lspUpdateToastIgnore')")
+    && updateToastSource.includes("updateState.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')"),
+  'the toast has inline Update and Ignore buttons; Update calls the existing update route')
+  check((updateToastSource.match(/onClick: dismiss/g) ?? []).length === 2
+    && updateToastSource.includes('store.setLspUpdateNotice(null)'),
+  'Ignore and the close button share the same dismiss handler')
+  check(bundle.includes("'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined")
+    && cssSource.includes('font-family: var(--iw-font-mono')
+    && cssSource.includes('font-size: var(--iw-font-size')
+    && cssSource.includes('width: min(350px, calc(100vw - 24px))')
+    && cssSource.includes('var(--dsw-alias-brand-primary, #61aefe)'),
+  'the update toast follows the workspace theme and font settings and stays compact')
+  const enterSource = sourceFunction('enter', '90-apply.js')
+  check(enterSource.includes('store.setLspUpdateNotice(null)'),
+    'leaving the code workspace clears the update notice')
 }
 
 /** Every fragment `ideFloatTranscript` needs, in one place (two tests build it). */

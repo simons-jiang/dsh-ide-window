@@ -434,6 +434,100 @@ function ideLspUpdateText(status, tr) {
   return tr('settingsLspVersionNote', { version: status.installed, note: tr('settingsLspLatest') })
 }
 
+/**
+ * 进入工作区时发现新版本后，贴在窗口右上角的更新提示。
+ *
+ * 挂载点在 `shell.overlay`，不能放进代码工作区的 `.iw-root`——面板会裁掉
+ * 自己的子元素，而且只占中栏。点击主区域直接打开 设置 → 代码工作区 → 语言服务。
+ */
+function IdeLspUpdateToast(props) {
+  const { store, onOpenLspSettings } = props
+  const tr = ideTranslateOf(props)
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const [updateState, setUpdateState] = React.useState({ busy: false, updatedTo: '', error: '' })
+  const notice = state.lspUpdateNotice
+  React.useEffect(() => {
+    setUpdateState({ busy: false, updatedTo: '', error: '' })
+  }, [notice?.installed, notice?.latest])
+  if (notice === null || notice === undefined) return null
+  const installed = String(notice.installed ?? '')
+  const latest = String(notice.latest ?? '')
+  const updated = updateState.updatedTo !== ''
+  const dismiss = () => {
+    if (updateState.busy) return
+    store.setLspUpdateNotice(null)
+  }
+  const runUpdate = async () => {
+    if (updateState.busy || updated) return
+    setUpdateState({ busy: true, updatedTo: '', error: '' })
+    const result = await ideLspUpdateQuery('update')
+    if (result?.ok === true) {
+      const to = typeof result.value?.to === 'string' && result.value.to !== '' ? result.value.to : latest
+      setUpdateState({ busy: false, updatedTo: to, error: '' })
+      return
+    }
+    setUpdateState({ busy: false, updatedTo: '', error: ideLspUpdateErrorText(result, tr) })
+  }
+  return h('div', {
+    key: 'lsp-update-toast',
+    className: 'iw-lsp-update-toast',
+    role: 'status',
+    'aria-busy': updateState.busy ? 'true' : undefined,
+    'data-dsh-theme': ideIsThemeId(state.theme) ? state.theme : undefined,
+  }, [
+    h('div', { key: 'head', className: 'iw-lsp-update-head' }, [
+      h('button', {
+        key: 'open',
+        type: 'button',
+        className: 'iw-lsp-update-open',
+        title: tr('lspUpdateToastAction'),
+        onClick: onOpenLspSettings,
+      }, [
+        h('span', { key: 'icon', className: 'iw-lsp-update-icon', 'aria-hidden': 'true' }, h(IdeSparkleIcon, { size: 16 })),
+        h('span', { key: 'copy', className: 'iw-lsp-update-copy' }, [
+          h('span', { key: 'title', className: 'iw-lsp-update-title' }, updated ? tr('lspUpdateToastUpdatedTitle') : tr('lspUpdateToastTitle')),
+          h('span', { key: 'body', className: `iw-lsp-update-body${updated ? ' done' : ''}` }, updated
+            ? `${tr('settingsLspUpdated')} ${updateState.updatedTo}`
+            : tr('lspUpdateToastBody', { installed, latest })),
+          h('span', { key: 'action', className: 'iw-lsp-update-action' }, tr('lspUpdateToastAction')),
+        ]),
+      ]),
+      h('button', {
+        key: 'close',
+        type: 'button',
+        className: 'iw-lsp-update-close',
+        'aria-label': tr('lspUpdateToastClose'),
+        title: tr('lspUpdateToastClose'),
+        disabled: updateState.busy,
+        onClick: dismiss,
+      }, h(IdeCloseIcon, { size: 10 })),
+    ]),
+    h('div', { key: 'foot', className: 'iw-lsp-update-foot' }, [
+      updateState.error === ''
+        ? null
+        : h('div', { key: 'error', className: 'iw-lsp-update-status failed' }, `${tr('settingsLspUpdateFailed')}: ${updateState.error}`),
+      h('div', { key: 'actions', className: 'iw-lsp-update-actions' }, [
+        updated
+          ? null
+          : h('button', {
+            key: 'update',
+            type: 'button',
+            className: 'iw-btn iw-lsp-update-update',
+            disabled: updateState.busy,
+            onClick: () => void runUpdate(),
+          }, updateState.busy ? tr('settingsLspUpdating') : tr('settingsLspUpdate')),
+        h('button', {
+          key: 'ignore',
+          type: 'button',
+          className: 'iw-btn',
+          disabled: updateState.busy,
+          onClick: dismiss,
+        }, tr('lspUpdateToastIgnore')),
+      ]),
+    ]),
+  ])
+}
+
 /** 设置里「语言服务」一整组：每行一个服务器，可展开安装/卸载引导。 */
 function IdeLspServersGroup({ tr, store }) {
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)

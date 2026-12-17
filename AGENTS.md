@@ -44,7 +44,7 @@ client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
 build.mjs              把 25 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（中英各 882 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 889 个键，键集合必须一致）；插件管理器也从这里读标题/描述
 docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
@@ -269,7 +269,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 ### 4.1 工作区与代码视图
 - **返回对话按钮**：工具栏最左的对话泡泡图标（`iw-back-chat`，`title` 走 `ideShortcutTip`）。按钮 28×28、16px 图标、1px regular 描边，与窗口条相邻的侧栏开关 / 新建会话同为 DSH `.iconButton` 规格；网页版它就是工具栏第一颗按钮。macOS / Windows 桌面端窗口条占掉一部分顶部留白（`--dsh-frame-top-clearance`），靠 `data-platform='darwin'` / `data-windows-titlebar` 选择器把它绝对定位到窗口条里：macOS `top: 11px; left: var(--dsh-frame-leading-clearance, 8px)`（变量连控件后的 8px 空气一起算，直接接上就是同一节奏），Windows 按剩余留白垂直居中、`left: 8px`。
-- **使用反馈**：工具栏左上方、返回对话右边的「使用反馈」按钮打开 `IdeFeedbackDialog`（复用 `iw-setup-backdrop` / `iw-setup` 的模态框样式）。两个选项分别打开仓库的 GitHub Issue Forms（`.github/ISSUE_TEMPLATE/bug_report.yml` / `feedback.yml`），底部还有「查看已有反馈」和关闭；链接是 `IDE_FEEDBACK_*` 常量，界面文字全部走 `feedback*` locale 键。按 Esc、点遮罩或点关闭都会关掉弹层。
+- **使用反馈**：工具栏最右侧、所有主体操作按钮之后的「使用反馈」按钮打开 `IdeFeedbackDialog`（复用 `iw-setup-backdrop` / `iw-setup` 的模态框样式）。放在右边是为了不挤占项目名、分支、历史、搜索等主体功能。两个选项分别打开仓库的 GitHub Issue Forms（`.github/ISSUE_TEMPLATE/bug_report.yml` / `feedback.yml`），底部还有「查看已有反馈」和关闭；链接是 `IDE_FEEDBACK_*` 常量，界面文字全部走 `feedback*` locale 键。按 Esc、点遮罩或点关闭都会关掉弹层。
 - 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；编辑器习惯的排序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
 - 文件树 VCS 着色：**有改动**的文件名蓝绿色（`#2fa79a`）、**新增/未跟踪**棕红色（`#b35f3d`）；数据来自 `/dsh-ide/status`（`state.vcs`，`path → 两位 porcelain 码`），在根目录确定、工作区变更帧（250ms 合并）、窗口聚焦、手动刷新时更新
 - 文件图标：文件夹 20px；`.java` 按声明类型显示 `C`/`I`/`E`/`@`/`R` 徽标（`/dsh-ide/kinds`）；其他文件是文档轮廓 + 语言色首字母
@@ -407,6 +407,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **区分两种失败**：`LSP_UNAVAILABLE`（大写，seam 在、但没有 provider 接这个扩展名）才弹安装引导；`lsp-unavailable`（小写，seam 根本没挂载）走「代码导航未就绪」引导页，不要混。
   - 引导的复制前缀用 `lspGuidePrefix`，**不要复用** `setupGuidePrefix`（那是 Java 引导页的措辞）。
   - **Java 服务器在列表第一行**：这个区在设置左栏的叫「语言服务」，右侧带一个数量小标（N = Java + 目录里的服务器，当前 10）；右栏里 `dsh-lsp-java` 和别的服务器在同一个 `iw-lsp-list` 里，显示已装版本与「检查更新 / 更新」。打开设置时查一次 status；「更新」调 `/dsh-ide/lsp-update` 的 `update`（只动 `dsh-lsp-java`，包名写死在宿主），成功后就地显示「已更新，重启 DSH 生效」并刷新状态。**不要**在插件加载时自动装服务器——语言服务器进程不会热替换，装完必须重启，静默安装只会制造「装好了没生效」的困惑。
+  - **自动更新提示**：重启后第一次进入代码工作区时（`enter()`，页面生命周期内一次）静默查 `/dsh-ide/lsp-update` 的 `status`；`updateAvailable === true` 就把 `{installed, latest}` 放进 `state.lspUpdateNotice`，由挂在 `shell.overlay` 的 `IdeLspUpdateToast` 在窗口右上角提示（不自动消失，可点关闭；卡片底部有「更新 / 忽略」：更新直接调 `/dsh-ide/lsp-update` 的 `update`，期间按钮禁用并显示「更新中…」，成功后显示已更新到哪个版本，失败则显示错误；忽略与右上角 × 共用同一个 `store.setLspUpdateNotice(null)` 处理）。点主区域（或「打开语言服务设置」）直接打开 设置 → 代码工作区 → 语言服务：DSH 的 `openSettings` 只注入给已被账号菜单占用的单例槽，所以优先通过 `ctx.shortcuts.registry.invoke('settings.open', …)`（DSH 菜单同款通道，Web/Desktop 都可用；桌面端 native keyboard 会拦下合成的 DOM keydown），旧版才退回按当前生效的绑定合成 keydown；打开后点本插件的 settings 分区和语言服务 tab。自动检查只查版本，**绝不自动安装**。文案键是 `lspUpdateToast*`。提示根节点带 `data-dsh-theme`（=`state.theme` 的合法 id），字体族/字号用 `--iw-font-mono` / `--iw-font-size`（跟设置里的代码字体、字号同步），宽度压到 min(350px, 视口-24px) 的紧凑卡片。离开代码工作区的 `enter()` 清理函数执行 `store.setLspUpdateNotice(null)`，所以切回对话/切去别的面板时提示一起消失。
   - **权限守卫**：`/dsh-ide/lsp-update` 的 `status`（检查更新）只读，任何会话都能调；只有 `update` 走 `routeChangesWorkspace`。会话不在宿主内存里（还没物化 / 刚切换）时，`sessionScopeOf` 从 `ctx.sessionQuery.observeSession()` 的 `permissions` 投影 + `permissionPresets.resolve(currentValue).sandbox` 读真实权限，读不到才按只读兜底——**不要**把「没物化」直接判成只读，否则完全权限的会话也会报 `read-only-session`（用户实测）。
   - 条目数据都在 `57-lsp-servers.js` 的 `IDE_LSP_SERVERS`：加语言 = 加一条（`langs` 用 `ideLangOf` 的语言 id），`yaml` 里 `<node>` / `<prefix>` 是占位符，运行时换成字典里的 `lspPlaceholderNode` / `lspPlaceholderPrefix`（「<node 绝对路径>」「<npm 全局包目录>」）；说明与 clangd 的系统安装步骤在 `noteKey` / `installKey` / `removeKey` 指向的字典里。
 - **Code Vision**：可见**方法**声明行尾显示「N 个用法 · M 个实现」+ 最后提交人（`dev · 2026/11/3`）；只认类体层级（缩进 ≤4）的声明；计数用 2 次 LSP 查询、作者用 1 次 `git blame`，都按文件版本缓存，滚动不重查；LSP 不可用时只显示作者，失败的查询不写缓存（不会显示假的 0）
@@ -725,7 +726,7 @@ index.js                      宿主：20 条路由 + jar ZIP 解析 + git 状�
 client.js                     构建产物（提交）
 build.mjs                     拼接 + 注入校验（禁止未声明的 ide* 辅助函数）
 cordis.patch.yml              profile 插入项
-locale/zh.json, en.json       UI 文案（882 键）+ 插件展示信息
+locale/zh.json, en.json       UI 文案（889 键）+ 插件展示信息
 src/client/05-shortcut-registry.js   ★ 快捷键唯一登记处
 src/client/07-log.js         客户端环形日志 + 诊断快照
 src/client/10-core.js         store / 偏好 / 标签页 / 视图持久化
