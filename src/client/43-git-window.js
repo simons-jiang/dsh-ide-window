@@ -342,13 +342,12 @@ function IdeGitWindow({ store, state, tr, detached }) {
     event.preventDefault()
     const startY = event.clientY
     const startHeight = state.gitWindowHeight
+    const controller = new AbortController()
+    const stop = () => controller.abort()
     const move = (moveEvent) => store.setGitWindowHeight(startHeight - (moveEvent.clientY - startY))
-    const up = () => {
-      document.removeEventListener('mousemove', move)
-      document.removeEventListener('mouseup', up)
-    }
-    document.addEventListener('mousemove', move)
-    document.addEventListener('mouseup', up)
+    document.addEventListener('mousemove', move, { signal: controller.signal })
+    document.addEventListener('mouseup', stop, { signal: controller.signal })
+    globalThis.addEventListener('blur', stop, { signal: controller.signal })
   }
 
   /**
@@ -366,25 +365,32 @@ function IdeGitWindow({ store, state, tr, detached }) {
     const total = event.currentTarget.parentElement?.getBoundingClientRect().width ?? 0
     // 中间那栏至少留 320px；多算 4px 抵消两栏各自的 1px 分隔线与像素取整。
     const reserved = 324
+    const controller = new AbortController()
+    let nextWidth = side === 'left' ? startLeft : startRight
     const move = (moveEvent) => {
       const dx = moveEvent.clientX - startX
       if (side === 'left') {
         const max = Math.max(160, total - startRight - reserved)
-        store.setGitWindowLeftWidth(startLeft + dx > max ? max : startLeft + dx)
+        nextWidth = startLeft + dx > max ? max : startLeft + dx
+        store.setGitWindowLeftWidth(nextWidth, false)
       } else {
         const max = Math.max(200, total - startLeft - reserved)
         const next = startRight - dx
-        store.setGitWindowRightWidth(next > max ? max : next)
+        nextWidth = next > max ? max : next
+        store.setGitWindowRightWidth(nextWidth, false)
       }
     }
-    const up = () => {
-      document.removeEventListener('mousemove', move)
-      document.removeEventListener('mouseup', up)
+    const stop = () => {
+      if (controller.signal.aborted) return
+      controller.abort()
       document.body.style.cursor = ''
+      if (side === 'left') store.setGitWindowLeftWidth(nextWidth, true)
+      else store.setGitWindowRightWidth(nextWidth, true)
     }
     document.body.style.cursor = 'col-resize'
-    document.addEventListener('mousemove', move)
-    document.addEventListener('mouseup', up)
+    document.addEventListener('mousemove', move, { signal: controller.signal })
+    document.addEventListener('mouseup', stop, { signal: controller.signal })
+    globalThis.addEventListener('blur', stop, { signal: controller.signal })
   }
 
   /** 三栏之间的分隔条；左右各一条，样式相同。 */

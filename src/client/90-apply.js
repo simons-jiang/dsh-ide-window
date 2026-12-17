@@ -41,6 +41,9 @@ function ideSidebarCollapsed() {
   }
 }
 
+/** Timers of the new-session polling; cleared when the plugin is disposed. */
+const ideSessionPollTimers = new Set()
+
 /** MutationObserver 的观察项：只看内联 style 的变化。 */
 const IDE_STYLE_WATCH = { attributes: true, attributeFilter: ['style'] }
 
@@ -327,6 +330,11 @@ function apply(ctx) {
   }
   const translate = ideMakeTranslator(ctx, bound)
   store.setTranslator(translate)
+  // jarBudget 是唯一值：启动时把本地偏好推给 dsh-lsp-java，兼容之前直接改过
+  // sourceJarBudget 的 profile（值相同则宿主不会写配置，也不会重启语言服务）。
+  void ideLspBudgetQuery('set', store.getState().jarBudget).then((result) => {
+    if (result.ok !== true) ideLogRecord('route', 'ui', `jarBudget → sourceJarBudget: ${String(result.error ?? 'failed')}`)
+  })
   // 会话模式的标签：内置预设（standard/ptc/minimal/cordis）没有 name，文案在 DSH
   // 自己的 `settings.agentPreset` 命名空间里。借它的文案，和表头显示的一致。
   let presetText
@@ -506,70 +514,6 @@ function apply(ctx) {
     }
     return chipped === true ? 'chip' : 'plain'
   }
-
-  /**
-   * Screenshot flow.
-   *
-   * 1. capture in the Host (OS built-in tool, no permission on Windows, Screen
-   *    Recording on macOS);
-   * 2. show the preview with the two choices;
-   * 3. "截图并跳转会话" returns to the conversation and *pastes* the image, so the
-   *    draft's text and attachments are untouched; "只截图" puts it on the system
-   *    clipboard and keeps the file.
-   */
-  /**
-   * Capture first, render after.
-   *
-   * Anything drawn before the Host grabs the screen ends up *inside* the
-   * screenshot — an overlay that says "capturing…" would be printed onto the
-   * picture. So the panel stays untouched until the image arrives, and a short
-   * guard keeps a double press from firing two captures.
-   */
-  let screenshotBusy = false
-  /**
-   * Same flow on the desktop window and in a browser tab: the Host (which runs
-   * on the machine that owns the screen) grabs the picture, the editor frames
-   * it. Nothing here depends on the shell's own screen-capture permission.
-   */
-  async function startScreenshot() {
-    if (screenshotBusy) return
-    screenshotBusy = true
-    try {
-      const result = await ideShotRequest({})
-      if (!result.ok) {
-        store.setScreenshot({ phase: 'error', code: result.code, message: result.message })
-        return
-      }
-      // The editor owns the capture from here: frame, marks, export.
-      store.setScreenshot({ phase: 'editing', ...result.value })
-    } finally {
-      screenshotBusy = false
-    }
-  }
-
-  /** The editor's "insert" exit: back to the chat, paste only that image. */
-  async function screenshotInsert(dataUrl) {
-    store.setScreenshot(null)
-    backToChat()
-    if (typeof dataUrl !== 'string' || dataUrl === '') return
-    const pasted = await idePasteScreenshot(dataUrl)
-    store.setNotice(pasted ? translate('shotAttached') : translate('shotNoEditor'))
-  }
-
-  /** The editor's "copy" exit: the annotated result goes to the clipboard. */
-  async function screenshotCopy(dataUrl) {
-    if (typeof dataUrl !== 'string' || dataUrl === '') return
-    const copied = await ideShotRequest({ copyDataUrl: dataUrl })
-    store.setScreenshot(null)
-    store.setNotice(copied.ok ? translate('shotCopied') : translate('shotFailed'))
-  }
-
-  async function screenshotOpenSettings() {
-    const result = await ideOpenScreenPermission()
-    if (result.opened !== true) store.setNotice(translate('shotOpenFailed'))
-  }
-
-  const screenshotClose = () => store.setScreenshot(null)
 
   /**
    * Back to the conversation with the reference appended to the draft.
@@ -769,9 +713,6 @@ function apply(ctx) {
     { id: 'jump', labelKey: 'paletteActionJump', run: () => store.setJumpEnabled(!store.getState().jumpEnabled) },
     { id: 'closeTabs', labelKey: 'paletteActionCloseTabs', run: () => store.closeAllTabs() },
     { id: 'back', labelKey: 'paletteActionBack', shortcut: 'back', run: () => backToChat() },
-    // Kept in the list on every runtime: in a browser the entry explains why the
-    // feature needs the desktop app instead of silently doing nothing.
-    { id: 'screenshot', labelKey: 'paletteActionScreenshot', shortcut: 'screenshot', run: () => { void startScreenshot() } },
     { id: 'diagnostics', labelKey: 'paletteActionDiagnostics', run: () => { void exportDiagnostics() } },
   ]
 
@@ -1372,16 +1313,25 @@ function apply(ctx) {
   // the two pointer gestures, so nothing here depends on DSH's own catalog.
   // Page-level failures have no other trace: record them before they vanish.
   if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener('error', (event) => {
-      ideLogRecord('error', 'window', event?.message ?? 'uncaught error', event?.filename ?? '')
-    })
-    globalThis.addEventListener('unhandledrejection', (event) => {
-      const reason = event?.reason
-      ideLogRecord('error', 'window', 'unhandled rejection', reason?.message ?? String(reason ?? ''))
-    })
+    ctx.effect(() => {
+      const onError = (event) => {
+        ideLogRecord('error', 'window', event?.message ?? 'uncaught error', event?.filename ?? '')
+      }
+      const onRejection = (event) => {
+        const reason = event?.reason
+        ideLogRecord('error', 'window', 'unhandled rejection', reason?.message ?? String(reason ?? ''))
+      }
+      globalThis.addEventListener('error', onError)
+      globalThis.addEventListener('unhandledrejection', onRejection)
+      return () => {
+        globalThis.removeEventListener('error', onError)
+        globalThis.removeEventListener('unhandledrejection', onRejection)
+      }
+    }, 'dsh-ide-window: page error listeners')
   }
   if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener('keydown', (event) => {
+    ctx.effect(() => {
+      const onKeydown = (event) => {
       const recording = store.getState().gestureRecording
       if (typeof recording === 'string' && recording !== '') {
         event.preventDefault()
@@ -1444,13 +1394,19 @@ function apply(ctx) {
         else if (command.action === 'float-toggle') toggleFloat()
         else if (command.action === 'float-terminal') openFloatTerminal()
         else if (command.action === 'back') selectPanel(null)
-        else if (command.action === 'screenshot') void startScreenshot()
         else if (command.action === 'copy-reference') void copyReferenceShortcut()
         else if (command.action === 'open-table') openTableShortcut()
         return
       }
-    }, true)
+      }
+      globalThis.addEventListener('keydown', onKeydown, true)
+      return () => globalThis.removeEventListener('keydown', onKeydown, true)
+    }, 'dsh-ide-window: shortcut keydown listener')
   }
+  ctx.effect(() => () => {
+    for (const timer of ideSessionPollTimers) clearTimeout(timer)
+    ideSessionPollTimers.clear()
+  }, 'dsh-ide-window: new-session polling timers')
 
   /**
    * Shift+Space：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
@@ -1562,8 +1518,6 @@ function apply(ctx) {
     inject: () => ({ store }),
   }, IdeSessionTracker)), 'dsh-ide-window: session tracker')
 
-  // The screenshot editor lives at shell level: it must cover the window (not
-  // the centre panel) and must not be clipped by the panel's overflow.
   /**
    * The floating quick-ask card.
    *
@@ -1734,6 +1688,13 @@ function apply(ctx) {
         // by the tracker adopting a new id, or by the blank this workspace owns.
         let tries = 0
         let reopened = 0
+        const later = (fn, delay) => {
+          const timer = globalThis.setTimeout(() => {
+            ideSessionPollTimers.delete(timer)
+            fn()
+          }, delay)
+          ideSessionPollTimers.add(timer)
+        }
         const watch = () => {
           tries += 1
           const current = store.getState().sessionId
@@ -1760,9 +1721,9 @@ function apply(ctx) {
             reopened += 1
             selectPanel(IDE_PANEL_ID)
           }
-          if (tries < 40) globalThis.setTimeout(watch, 200)
+          if (tries < 40) later(watch, 200)
         }
-        globalThis.setTimeout(watch, 150)
+        later(watch, 150)
       },
     }),
   }, IdeFloatingAsk)), 'dsh-ide-window: floating assistant')
@@ -1778,22 +1739,6 @@ function apply(ctx) {
     locale: IDE_NS,
     inject: () => ({ store, translate }),
   }, IdeGitWindowOverlay)), 'dsh-ide-window: docked Git window bar')
-
-  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay',
-    id: `${IDE_NS}:screenshot`,
-    order: 41,
-    registrant: IDE_NS,
-    locale: IDE_NS,
-    inject: () => ({
-      store,
-      tr: translate,
-      onInsert: screenshotInsert,
-      onCopy: screenshotCopy,
-      onOpenSettings: screenshotOpenSettings,
-      onClose: screenshotClose,
-    }),
-  }, IdeScreenshotEditor)), 'dsh-ide-window: screenshot editor')
 
   // 原生 title 的显示延迟太长；快捷键等悬停文字由这个常驻浮层立即显示。
   ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({

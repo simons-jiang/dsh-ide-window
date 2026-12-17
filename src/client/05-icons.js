@@ -452,11 +452,11 @@ function IdeLinkIcon({ size = 15 }) {
 }
 
 /** Menu glyphs: arrows, copy, layers and a lock, all 14px on the same grid. */
-function IdeArrowLeftIcon({ size = 13 }) {
+function IdeMenuArrowLeftIcon({ size = 13 }) {
   return ideSvg(size, [h('path', { key: 'a', d: 'M11 7H3M6.5 3.5 3 7l3.5 3.5' })])
 }
 
-function IdeArrowRightIcon({ size = 13 }) {
+function IdeMenuArrowRightIcon({ size = 13 }) {
   return ideSvg(size, [h('path', { key: 'a', d: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5' })])
 }
 

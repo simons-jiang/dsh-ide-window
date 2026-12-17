@@ -27,13 +27,18 @@ function ideLspUrl() {
  * @throws an Error whose `code` is the Host's stable failure code.
  */
 /**
- * Operations the server answered "not supported" for.
+ * Language + operation pairs the server answered "not supported" for.
  *
  * A JSON-RPC `-32601` (or a message saying so) will not change within a
  * session; asking again only produces another error banner and another wait
  * before the text fallback.
  */
 const ideLspUnsupported = new Set()
+
+/** Unsupported answers belong to one language server, not every language. */
+function ideLspUnsupportedKey(payload) {
+  return `${ideLangOf(payload?.filePath)}|${String(payload?.operation ?? '')}`
+}
 
 /** Whether one error means the server does not implement this operation. */
 function ideLspUnsupportedBy(error) {
@@ -50,7 +55,8 @@ async function ideLspQuery(payload, signal) {
     skipped.code = 'lsp-jar-source'
     throw skipped
   }
-  if (ideLspUnsupported.has(payload?.operation)) {
+  const unsupportedKey = ideLspUnsupportedKey(payload)
+  if (ideLspUnsupported.has(unsupportedKey)) {
     const skipped = new Error('operation not supported by the server')
     skipped.code = 'lsp-unsupported'
     throw skipped
@@ -80,7 +86,7 @@ async function ideLspQuery(payload, signal) {
     failure.code = parsed.error?.code ?? `http-${response.status}`
     failure.detail = parsed.error?.message ?? ''
     if (ideLspUnsupportedBy(failure) && typeof payload?.operation === 'string') {
-      ideLspUnsupported.add(payload.operation)
+      ideLspUnsupported.add(unsupportedKey)
     }
     ideLogRecord('error', 'lsp', `${payload?.operation ?? 'query'} failed`, {
       code: failure?.code,

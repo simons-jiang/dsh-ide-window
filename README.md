@@ -6,7 +6,7 @@ DeepSeek Harness（DSH）的**代码工作区**插件：把中央区域切成「
 
 ![⌘+单击方法名，弹出引用与耗时](assets/features/references.jpg)
 
-- 目标 DSH：**0.2.2-rc.3 及以上（0.2.x）**（桌面版或 Web 版都可以，`engines.dsh` 会拦住 0.3 及更旧版本）
+- 目标 DSH：**0.2.2-rc.3 及以上**（桌面版或 Web 版都可以）
 - LSP 管道包版本**跟随当前 DSH**（安装引导会读取当前版本，不写死），DSH 升级后把导航引导重跑一次即可
 - 仓库：<https://github.com/simons-jiang/dsh-ide-window>
 - 包名：`dsh-ide-window`（已发布到 npm）
@@ -211,29 +211,6 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 
 ![从实体直接打开表并查看数据](assets/features/data-window-table.jpg)
 
-### 截图
-
-桌面端和浏览器端都能用（抓屏由插件在本机完成，不依赖网页的屏幕权限）。
-
-按 `⌘⇧S`（Windows `Ctrl+Shift+S`，可在设置里改）：
-
-1. **先截图**：整屏抓成一张静态图，之后屏幕怎么变都不影响这一张
-2. **再框选**：按住左键拖出要的范围，松开固定；选框下方出现操作条：**矩形 / 文字 / 撤销 | 截图 / 截图并跳转会话**
-   - 需要的话还能在框内再裁剪；点「矩形」拖动画框；点「文字」点一下就能用输入法打字（回车落字）
-   - **截图**：成品复制到系统剪贴板
-   - **截图并跳转会话**：回到对话，只把这一张图贴进输入框，草稿里已有的文字、引用、附件一个都不动
-3. **任何时候按 Esc 都直接退出**（还没框、正拉着框、框完了都算）；`⌘Z` 或「撤销」回退最后一笔
-
-操作条的配色跟随当前工作区主题，字号跟随设置里的「文件树字号」。
-
-抓屏用的是系统自带工具（macOS `screencapture`、Windows .NET），**不装任何额外程序**。截图里不会出现插件自己的任何界面——抓屏在编辑器渲染之前完成。
-
-导出会先裁出选区，再压到 **长边 1920 的 JPEG**（超过 1 MB 自动降一档质量），粘进对话不会撑大附件。
-
-抓屏时用的是 2560 长边（比导出的 1080p 高），所以框一小块也是清晰的。
-
-**macOS 第一次用会需要授权**：系统设置 → 隐私与安全性 → 屏幕录制 → 勾选 DeepSeek Harness，然后**完全退出应用重开**。没授权时插件会直接弹窗说明，点「打开系统设置」就能跳到那个面板；Windows 不需要授权。
-
 ---
 
 ## 四、快捷键与手势
@@ -243,7 +220,6 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 | 打开 / 关闭代码工作区 | `⌘2` | `Ctrl+2`（Web：`⌥⌘I` / `Ctrl+Alt+I`） |
 | 返回对话 | `⌘1` | `Ctrl+1` |
 | 搜索无处不在 | 双击 `Shift` | 双击 `Shift` |
-| 截图（可跳转会话） | `⌘⇧S` | `Ctrl+Shift+S` |
 | 转到定义 / 查看实现 / 查看调用链 | 下拉选择：双击 / `⌘+单击` / `Ctrl+单击` / `⌥+单击`（默认：双击 / `⌘+单击` / `⌥+单击`） | 双击 / `Ctrl+单击` / `Alt+单击` |
 
 键位全部在 设置 → 通用设置 → 代码工作区快捷键 里改；改完立即生效，存于插件偏好（不写 DSH 的快捷键目录）。把鼠标停在带快捷键的按钮上会显示当前键位，改键后跟着更新。
@@ -254,7 +230,7 @@ DSH 的「发现」页读的是**插件索引**，官方不内置任何索引源
 
 DSH 的 LSP 是可选能力，插件只消费它。没装时进入代码工作区会弹「代码导航未就绪」，浏览、搜索、Git、复制引用不受影响，只是跳转会走文本匹配。
 
-依赖源码（双击进 jar）读取的是本地 Maven 仓库里的 `-sources.jar`：设置 →「代码工作区」里有「Maven 本地仓库」和「jar 源码扫描上限」（默认 3000）两项，扫不完时调大上限即可。
+依赖源码（双击进 jar）读取的是本地 Maven 仓库里的 `-sources.jar`：设置 →「代码工作区」里有「Maven 本地仓库」和「jar 源码扫描上限」（默认 3000，范围 100–20000）两项，扫不完时调大上限即可。同一个 `jar 源码扫描上限` 也会同步给 `dsh-lsp-java` 的 `sourceJarBudget`，语言服务解析依赖定义时使用；修改后会重启 Java 语言服务。
 
 Java 导航现在由 [`dsh-lsp-java`](https://www.npmjs.com/package/dsh-lsp-java) 提供：一个**只读的 stdio 语言服务器**（约 600 KB 的 npm 包），用 tree-sitter 建索引，只实现 DSH 用到的四个操作——定义、引用、实现、悬停。不跑编译、不写工作区（索引在 `~/.dsh/lsp-data/dsh-lsp-java`），**不需要账号，也不用下载几百 MB 的 IDE**。1000 个 Java 文件的仓库冷索引约 1 秒，暖启动几十毫秒。
 
@@ -372,7 +348,7 @@ npm test                # 平台 / 诊断日志 / 状态 / VM 夹具 / 归属推
 
 Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对应的 `.sh` 等价。（安装/恢复类的脚本已撤掉，改由 `docs/guides/*.md` 交给 AI 执行。）
 
-**片段构成**（构建顺序即文件名顺序，共 17 个）：
+**片段构成**（构建顺序即文件名顺序，共 25 个）：
 
 | 文件 | 职责 |
 |---|---|
@@ -382,16 +358,24 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 | `06-platform.js` | 客户端平台层（路径转换、手势选项与文案） |
 | `07-log.js` | 客户端环形日志与诊断快照 |
 | `10-core.js` | store、偏好、标签页/历史/视图持久化 |
+| `12-theme.js` | 配色主题注册表与切换 |
+| `15-drag.js` | 弹窗拖动 |
 | `20-tree.js` | 文件树、筛选、拖宽、右键菜单 |
 | `30-code.js` | 代码视图、符号点击、导航 |
 | `40-panel.js` | 面板骨架与菜单挂载 |
+| `41-merge.js` | 三方合并模型 |
+| `42-git.js` | Git 分支按钮、操作与冲突工具 |
+| `43-git-window.js` | 底部 Git 窗口 |
 | `45-tracker.js` | 会话跟踪（记住「屏幕上」的会话） |
+| `57-lsp-servers.js` | 语言服务目录与安装引导 |
 | `59-gesture-settings.js` | 设置分区 + 标签页/槽位/符号菜单 |
 | `60-jump.js` | 文件地址声明与跳转拦截 |
 | `65-lsp.js` | LSP 语义辅助 |
 | `66-callchain.js` | 调用链浮层 |
 | `68-grep.js` | 工作区搜索 + jar 源码查询 |
 | `70-palette.js` | Search Everywhere |
+| `73-data-bridge.js` | 与数据窗口的联动 |
+| `74-float.js` | 悬浮助手卡、终端与通知 |
 | `90-apply.js` | 全部注册与入口 |
 
 **平台层**：所有系统差异集中在 `platform/`（宿主）与 `src/client/06-platform.js`（界面）。**只有 macOS 走 macOS 分支，其他系统一律按 Windows 处理**；插件内部路径统一用 `/`，只在展示/复制时换成本机形式。新增功能必须同时过 macOS 与 Windows 的兼容检查（清单见 `AGENTS.md` 3.2）。
@@ -428,7 +412,7 @@ Windows 另有 `check-dsh-untouched.ps1` 与 `start-test-instance.ps1`，与对�
 | 会话 | 每条请求必须带 `sessionId`；该会话得是活的，或者能按工作区记录 / 会话日志解析出路径（刚切过去还没物化） | `unknown-session`（403） |
 | 工作区 | 宿主用 `ctx.sandboxPolicy` 解析该会话的沙箱根、`cwd` 与 workspace 记录，三者去重后作为合法根；请求里的 `workspaceRoot` 必须与其中之一一致（两边都先 `realpath`，经符号链接 / Windows 目录联接进来也算同一个） | `workspace-mismatch`（403） |
 | 权限 | 只读会话不能安装语言服务（`/dsh-ide/lsp-update` 的 `update`）；`status` 检查版本是只读操作，任何会话都可调用。宿主内存里没有这个 Session 时按 `permissions` 投影读真实权限，读不到才按只读兜底 | `read-only-session`（403） |
-| 路径 | 每条文件路径先折叠 `..`、再用 `realpath` 解析真实落点（跟随符号链接与 Windows 目录联接；目标还不存在时按最近的已存在祖先解析）后确认落在工作区内；LSP 的 `filePath`、截图的 `copyOf` 同理 | `path-outside-workspace`（403） |
+| 路径 | 每条文件路径先折叠 `..`、再用 `realpath` 解析真实落点（跟随符号链接与 Windows 目录联接；目标还不存在时按最近的已存在祖先解析）后确认落在工作区内；LSP 的 `filePath` 同理 | `path-outside-workspace`（403） |
 
 工作区之外的读写只有一处：`/dsh-ide/jar` 读 Maven 本地仓库里的 `*-sources.jar`（依赖源码，不是工作区数据）。扫描根来自插件设置（留空则按 `~/.m2/settings.xml` 的 `<localRepository>` → `~/.m2/repository` 检测），只读取其中的 `-sources.jar`，不落盘、不反编译、不写回。
 

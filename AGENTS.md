@@ -12,7 +12,7 @@
 对话仍然可达（`⌘1` 返回对话 / `⌘2` 打开代码工作区 / `⌥1` 开关底部 Git 窗口）。
 
 - 仓库：`https://github.com/simons-jiang/dsh-ide-window`（分支 `main`）
-- 包名：`@local/dsh-ide-window`（以 `link:` 方式装进 DSH 的 profile）
+- 包名：`dsh-ide-window`
 - 目标 DSH 版本：`0.2.2-rc.3` 及以上（桌面应用 + Web profile 都要能跑）
 - LSP 管道包版本**跟随当前 DSH**（脚本从 Info.plist / exe 版本读，不写死；DSH 升级后重跑脚本）
 - 语言栈：宿主 `index.js`（Node ESM）+ 客户端 `src/client/*.js`（无构建链，手写 `h()`）
@@ -39,12 +39,12 @@
 ### 3.1 两半：宿主 + 客户端
 
 ```
-index.js               宿主（Node ESM）：注册 21 条 HTTP 路由，转发到 DSH 服务
+index.js               宿主（Node ESM）：注册 20 条 HTTP 路由，转发到 DSH 服务
 client.js              客户端产物（build.mjs 生成，**必须提交**）
 src/client/*.js        客户端源码片段（构建时按文件名排序拼接）
-build.mjs              把 26 个片段 + locale 拼成 client.js
+build.mjs              把 25 个片段 + locale 拼成 client.js
 cordis.patch.yml       bundle patch：把插件插入 profile（id: dsh-ide-window）
-locale/{zh,en}.json    UI 文案（中英各 858 个键，键集合必须一致）；插件管理器也从这里读标题/描述
+locale/{zh,en}.json    UI 文案（中英各 874 个键，键集合必须一致）；插件管理器也从这里读标题/描述
 docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en 的那份）
 ```
 
@@ -74,7 +74,6 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `66-callchain.js` | 调用链（Alt+单击）：沿 `findReferences` 向上递归，思维导图式浮层 |
 | `68-grep.js` | 工作区搜索 + jar 源码查询客户端 |
 | `70-palette.js` | Search Everywhere（所有/类/符号/文件/文本/操作，默认所有） |
-| `72-screenshot.js` | **截图编辑器**：宿主按设备像素抓屏 → 铺满窗口显示 → 拖框选区（无预设）→ 选框下方浮动条（矩形/文字/撤销 | 截图/截图并跳转会话）→ 裁切导出（原始像素、≤1 MB）；含 macOS 授权引导 |
 | `90-apply.js` | 全部注册（槽位、快捷键、命令、设置项）+ `enter()/openPanel()` |
 | `font.css` | **字体专用样式**（代码区 / 文件树 / 设置预览）：由 `build.mjs` 内联成 `IDE_FONT_CSS` 拼进样式表，不参与片段拼接；改字体只改这里 |
 
@@ -135,11 +134,11 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | 文件 | 职责 |
 |---|---|
 | `platform/contract.js` | 接口文档 + `PLATFORM_METHODS`（测试用它断言实现完整） |
-| `platform/macos.js` | `toPosix` 恒等、`open` 打开浏览器、`.../rg` |
-| `platform/windows.js` | `\` ↔ `/` 互转、`cmd /c start` 打开 URL、`rg.exe`、`.bat/.cmd` 需要 shell |
+| `platform/macos.js` | `toPosix` 恒等、`.../rg` |
+| `platform/windows.js` | `\` ↔ `/` 互转、`rg.exe`、`.bat/.cmd` 需要 shell |
 | `platform/index.js` | `createPlatform(os)`：**只有 macOS（`darwin`/`macos`/`mac`）用 macOS 实现，其他一律 Windows** |
 
-接口：`name`、`toPosix()`、`toNative()`、`isAbsolutePath()`、`expandUserPath()`、`ripgrepSuffixes`、`needsShell()`、`openUrlCommand()`、`screenshotCommand()`、`clipboardImageCommand()`。
+接口：`name`、`toPosix()`、`toNative()`、`isAbsolutePath()`、`expandUserPath()`、`ripgrepSuffixes`、`needsShell()`、`packageManagerCommand`。
 
 根路径不是平台差异：需要时用 `node:path` 的 `parse(path).root`。
 
@@ -176,10 +175,9 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 | `/dsh-ide/text` | 复制文件内容 | 读整个文件（≤512 KB），返回 `{text, truncated}` |
 | `/dsh-ide/diagnostics` | 诊断日志 | `{action:'read'}` 返回本机最近 100 条事件 + 日志文件路径；`{action:'report', entries}` 接收浏览器缓冲的事件并写入同一文件（`level:'client'`） |
 | `/dsh-ide/theme` | 主题样式表 | `GET ?id=<主题>` 返回 `themes/<id>.css`（唯一非 JSON 路由，浏览器用 `<link>` 取）；id 只允许 `[a-z0-9-]`，未知 404、非法 400 |
-| `/dsh-ide/screenshot` | 截屏 | `{}` 抓屏（2560 长边 JPEG）返回 `{path, bytes, quality, dataUrl}`；`{copyOf:path}` 把已有文件写进剪贴板；`{copyDataUrl}` 把编辑器导出图（≤8 MB 请求体）写盘后进剪贴板。失败时 `403 no-screen-permission`（macOS 未授权）或 `500 capture-failed` |
-| `/dsh-ide/screen-permission` | 打开授权面板 | 只 macOS 有效：`open x-apple.systempreferences:…Privacy_ScreenCapture`；其他系统回 `{opened:false}` |
 | `/dsh-ide/plugin-update` | 插件自身的版本与自更新 | `{action:'status'}` 读**本插件 package.json** 的版本（`pluginOwnVersion()`，就是正在跑的代码）+ registry `latest`，返回 `{current, latest, updateAvailable}`；`{action:'update'}` 先比版本——**一致（或本地更新）直接回 `{upToDate:true}`**，不一致才交给 profile 的 `pluginManager.updateBundle('dsh-ide-window', latest)`（和「插件」页同一个入口：pnpm 安装、写 profile、热应用）；管理器没有该 bundle（`link:` 开发安装）回 409 `plugin-update-not-managed`，管理器拒绝（比如 `file:` 安装）回 502 `plugin-update-refused`。**不要用 npm 直接装**：插件装在 profile 的 pnpm 工作区里，npm 写出来的目录 DSH 加载器不认。该路由是应用级操作，**不走 `scopeRefusal`**（没有会话也能查/更新） |
 | `/dsh-ide/lsp-update` | 语言服务器版本与一键更新 | `{action:'status'}` 从 `~/.local/lib/dsh-lsp/node_modules/dsh-lsp-java`（其次 npm 全局）读已装版本 + registry `latest`，返回 `{installed, latest, path, updateAvailable}`；`{action:'update'}` 用**具体版本**跑 `npm install dsh-lsp-java@x.y.z --prefix <安装根>`（Windows 走 `platform.packageManagerCommand` = `npm.cmd` + shell），装完回读版本，仍落后就报 `lsp-update-stale`（npm 退出 0 但目录没换的情况）；并发点击复用同一个 Promise；**失败时错误对象带 `command`**（`shellCommandLine()` 拼好、含空格的参数加引号），界面在错误下面显示命令块 + 「复制命令」，用户能直接手动重跑 |
+| `/dsh-ide/lsp-budget` | Java 语言服务的 sourceJarBudget 设置（由依赖与源码的 jarBudget 同步） | `{action:'get'}` 返回 `{editable,budget,defaultValue,min,max,reason}`；`{action:'set',budget}` 通过 `configEditor.edit()` 改 `dsh-lsp-stdio` 的 `servers.java.initializationOptions.sourceJarBudget`（默认 3000，范围 100–20000），保存后语言服务重启；这是应用级设置，不走 `scopeRefusal` |
 | `/dsh-ide/symbols` | 一个源码文件的大纲（类/方法/字段/初始化块等的行范围） | `{workspaceRoot, file}` → `{ok, symbols}`。按扩展名选服务器（`SYMBOL_PACKAGES`：`.java` → `dsh-lsp-java` ≥0.0.3、`.php` → `dsh-lsp-php` ≥0.0.2、`.kt` / `.kts` → `dsh-lsp-kotlin`），用它的 `src/symbols.mjs` 的 `flatSymbolsOfSource` 解析（tree-sitter，纯函数，不另起进程）；目录查找先看 `~/.local/lib/dsh-lsp`、`~/.npm-global`，再问一次 `npm root -g`（PHP 的引导是 `npm install -g`）。按「路径 + mtime + 大小」缓存 60 条；服务器没装/太旧回 `{ok:false, reason:'unavailable'}`，客户端退回正则。调用链的「这条引用属于哪个方法」走这里——`findReferences` 只给位置，不给归属 |
 | `/dsh-ide/git` | 分支徽标、Git 写操作、分支直接更新与冲突解决 | `{action}` → `info` 返回 `{repo, branch, detached, upstream, ahead, behind, files, conflicts, conflictCount, branches, incoming, outgoing, merging, rebasing, lastCommit}`；`fetch`（更新对话框打开时先拉准）、`pull`（`strategy: merge/rebase`）、`push`（无上游时 `setUpstream: true` 走 `push -u`，优先 origin；可选 `branch` 推送指定本地分支，不需要先切过去）、`commit`（`message` / `paths` / `amend`，先 `add -A -- paths` 再 `commit -- paths`，只提交选中文件）、`rollback`（`paths`，把选中文件的工作区与暂存区恢复到 HEAD；未跟踪文件/目录用 `git clean -fd` 删除，重命名同时还原旧路径）、`create-branch`（`checkout` 可选）、`switch`（远端分支自动建跟踪分支）、`merge`、`abort-merge`（合并与变基都支持）。冲突解决：`conflicts` 列未合并文件、`conflict` 读 stage 1/2/3 + 冲突分块、`resolve` 写回并 add、`resolve-side` 整文件选边、`complete-merge`（merge 时 `git commit --no-edit`，rebase 时 `git rebase --continue`）、`update-branch`（非当前分支：fetch 上游后快进，分叉时生成无工作区合并提交；当前分支、冲突或已在其他工作树签出时拒绝）；只读动作 `history`（提交历史）与 `commit-detail`（提交说明与改动文件）供底部 Git 窗口。参数全走 argv，不拼 shell；分支名过 `check-ref-format --branch`，路径过 `safeRelativePath`；网络命令 240 秒超时并带 `GIT_TERMINAL_PROMPT=0`、`GIT_MERGE_AUTOEDIT=no`、`GIT_EDITOR=true`。只读会话只放行 `info` / `conflicts` / `conflict` / `history` / `commit-detail`（`routeChangesWorkspace`） |
 | `/dsh-ide/lsp-detect` | 语言服务器装没装 | `{bins:[{id,bin}]}`（≤32 条，`bin` 只接受裸命令名）→ `{results:[{id,bin,found,path}]}`。**只走文件系统**：PATH + `~/go/bin`、`~/.local/bin`、`~/.npm-global/bin`、`/opt/homebrew/bin`、`/usr/local/bin`；POSIX 要求执行位，Windows 按 `PATHEXT` 补扩展名。**绝不 exec**——启动服务器会建索引，检测不能顺手拉起来；`findExecutable()` 是纯函数，`test/detect.mjs` 同时锁 macOS 与 Windows 两套规则 |
@@ -220,7 +218,7 @@ docs/guides/*.en.md   安装引导的英文原文（中文是同名不带 .en �
 - **引导按语言取**：`ideGuideText(id)` 读 `ideActiveLang()`（镜像 `ctx.locale`），`docs/guides/<名>.md` 是中文、`<名>.en.md` 是英文，`build.mjs` 内联成 `{zh, en}`。**加一份引导 = 两个语言文件一起加**；`test/i18n.mjs` 会校验占位符集合一致、英文里没有中文。
 - **宿主不返回中文**：`index.js` 的 `RouteError` 用语言无关的英文 `message` 做诊断，结构化信息放 `details`（如 `{to, latest}`），客户端按 `code` 翻成当前语言（`ideLspUpdateErrorText`）。路由里的中文只允许出现在注释与日志里。
 - **语言服务目录**：命令、扩展名、id 是技术标识保持字面量；说明/按系统写的安装步骤用 `noteKey` / `installKey` / `removeKey` 指向字典（`ideLspGuideField` 解析），`serverIds` 的连接符也是字典键（`lspServerIdJoin`）。
-- **标点跟着语言走**：中文用「（）：、」，英文用半角。拼句子时用带占位符的键（`settingsLspVersionNote`、`settingsLspCopyWithAction`、`settingsMavenRepoInUseLine`、`shotFailedWith`、`floatRunningElapsed`），**不要**在代码里写 `（${x}）` 这种全角模板。
+- **标点跟着语言走**：中文用「（）：、」，英文用半角。拼句子时用带占位符的键（`settingsLspVersionNote`、`settingsLspCopyWithAction`、`settingsMavenRepoInUseLine`、`floatRunningElapsed`），**不要**在代码里写 `（${x}）` 这种全角模板。
 - **框架 `t` 复述键名时回落到 bundle 字典**：DSH 的命名空间字典是插件 `apply()` 时注册的。插件热更新（设置页点了「更新版本」但没重启/刷新）后，页面里还是**旧版字典**，新加的键会被 `t` 原样吐回来，界面就露 `settingsDepsGroup` 这种原始键名（用户实测）。`ideTranslateOf` 现在先问框架 `t`，返回空或等于键名时改用 `ideOwnText`（bundle 自己的中/英字典，两份都查、参数照填），并按框架 `t` 记忆化——`useMemo(..., [tr])` 的身份判断不会被破坏。刷新页面能直接修好旧页面，这层兜底是防「更新完没刷新」再露键名。
 - **调用点也要传够占位符**：模板里写了 `{running}` / `{failed}` 这类参数，调用处少传一个，界面就原样显示 `{running}`（踩过：悬浮卡的运行行只传了 `elapsed`，于是「{running}，用时 1 秒 ···」）。`test/i18n.mjs` 现在会扫 `tr('key', { … })`，把模板里出现、对象里没有的占位符报出来（`{ source }` 简写算传了，带 `...` 的调用跳过）。
 - **验证**：`node test/i18n.mjs`（键集合、占位符、英文无中文、代码里用到的字面量键都在、引导按语言取）；界面本身在浏览器里切换 DSH 语言实测，切换后不需要刷新。
@@ -292,7 +290,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - **「已编辑 <文件名>」卡片**（只有 1 个文件）：整张卡点进工作区
   - **交付文件卡**（`[data-presented-file]`）：点卡片进工作区；卡片自己的操作按钮**不拦**
 - 视图持久化：每个工作区记标签/激活项/展开目录/树宽/树可见性（≤3 个）
-- 大文件保护：>60000 行或超字节上限时截断提示
+- 大文件保护：>6000 行或超字节上限时截断提示
 - **Markdown 文件预览**：`.md/.markdown/.mdx` 打开即渲染（`IdeFloatMarkdown` 复用），顶部只有「预览 / 源码」两个按钮（**文件名不在这里重复**，面包屑已经写着）；判定是纯函数 `ideIsMarkdownPath`（有用例）。**内容跟随窗口宽度**：`.iw-md-body` 不能写死 `max-width`（旧版 860px，宽窗口右侧留一大块空白，用户实测反馈），现在是 `width: 100%; max-width: none`，`.iw-md` 左右留 28px；表格本身就是 `width: 100%`，会一起铺满。
 - **mermaid 图**：```mermaid（或 info string 直接写 `flowchart TD` / `sequenceDiagram` 等）渲染成 SVG，不再把 `flowchart TD` 当源码显示。`ideIsMermaidFence` 认 `IDE_MERMAID_KINDS` 里的 diagram 关键字；`IdeFloatMermaid` 首次渲染时用 `import()` 从 jsDelivr 取 `mermaid@11`（约 1.6 MB，**不进插件包**，失败自动试 `fastly.jsdelivr.net`），取不到或语法错就退回代码块并显示 `floatMermaidFailed` 提示。配色按 `.iw-root[data-dsh-theme]` 查 `IDE_THEMES.mode` 决定 `dark`/`default`（**不要读 CSS 变量**：切主题时样式表是异步加载的，会读到旧底色把深色图画白）；换主题用 MutationObserver 监听属性变化重画。行内代码的底色取 `--dsw-alias-markdown-inline-code`，**10 套主题都把它定义成 `var(--dsw-alias-bg-layer-3)`**，所以工作区里不会出现「白底白字」
 
@@ -367,8 +365,9 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
   - 语言服务层的兜底也加了开关：`ideLspDefinition(..., { implementationFallback })`，只有**方法声明**才允许 `goToDefinition` 为空时退到 `goToImplementation`
 - **Java 专属兜底必须过语言门控**：`ideIsMethodDeclaration`、`ideTypePositionAt`、`ideTextual*`、`ideContract*`、Lombok 字段检测、jar 查找都只对 `ideJavaFallbacksApply()` 为真的路径执行；`ideTextualTypeReferences`、`ideContractReferences`、Code Vision 的接口引用补全各自也带门控，非 Java 文件只接受语言服务的语义结果。
 - **调用链只对方法，不降级为引用列表**：`showChain` 先判方法；普通字段没有调用链，**只有 Java 文件才会启用 Lombok 字段检测**，带 Lombok 的字段会查询生成访问器（如 `@Data` → `getX/setX`）的调用方，查不到才提示生成的访问器；类型提示类型没有调用链；方法没有调用者时提示「当前方法没有被调用」。`#jar#` 源码标签没有语义索引，调用链和引用都直接提示这一点。普通引用仍走 ⌘+单击。
-- **LSP 返回的外部父类字段位置要落成 jar 标签**：`dsh-lsp-java` 已经把 `setReviserId` 解析到 `BaseEntity.reviserId`，但它返回的是 `/tmp/.../jar-sources/...` 外部 URI，不能直接 `openAt`。`openLspJarField` 只在 LSP 已经给出位置时，把路径还原成类 FQN 并用 jar 源码标签打开字段；**这不是 IDE 侧的语义解析**，不要在客户端重新沿 `extends` 猜字段。
-- **jar 里的接口/继承方法不能拿文件顶部冒充结果**：调用点双击时先尝试实现跳转；`-sources.jar` 里没有具体方法声明（例如 `getById` 继承自 `IService`，或 `getById` 被当成 Lombok getter 去找不存在的 `id` 字段）就提示「未找到定义」，绝对不要打开接口文件开头。只有找到方法声明且方法有方法体（或点击的是声明）时才打开 jar 源码。
+- **LSP 返回的外部 jar 源码位置要落成 jar 标签**：`dsh-lsp-java` 会把外部类型和 Lombok 继承字段解析到 `/tmp/.../jar-sources/...` 的外部 URI，这不是工作区路径，`openAt` 打不开。现在所有这种位置统一走一个分支：`ideJarFqnOfLspSource(location)` 非空 → 普通调用点先按原规则尝试实现，类型位置和访问器不试 → `openLspJarLocation(location)` → 从路径取 FQN → `/dsh-ide/jar` → `openJarSource`。不再按访问器/typePosition 拆多条 jar 分支（原来的 `openLspJarField` 已删除）；这不是 IDE 侧语义解析，不要在客户端沿 `extends` 猜字段。
+  - **多候选弹层选中 jar 行也走同一入口**：`pick(path, line)` 先试 `openAt`，失败且路径是 `jar-sources` 时调用同一个 `openLspJarLocation`，不能只报 `jumpFailed`（`JSONUtil.toJsonStr` 等重载会返回多条定义，点候选行就是这条链）。
+- **jar 里的接口/继承方法不能拿文件顶部冒充结果**：LSP 没有给出位置而走文本兜底 `openFromJar` 时，只有找到方法声明且方法有方法体（或点击的是声明）才打开 jar 源码，否则提示「未找到定义」，不能打开接口文件开头。**LSP 已返回 `jar-sources` 位置时是精确结果**，统一分支会直接按该行打开（如 Feign 的 `StyleFeign.save`）；不要因为接口方法没有方法体而把它丢掉。
 - 定义在依赖 jar 内时 → 自动去 sources jar 找源码（含「跳过 javadoc 里的 `{@link #x()}`」判定）
 - **jar 源码标签（`#jar#<全限定名>`）里也能导航**（这是合成路径，不是工作区文件）：
   - **绝不把合成路径发给语言服务**：`ideLspQuery` 对含 `#jar#` 的 `filePath` 直接抛 `lsp-jar-source`（不发请求、不写日志），`ideLspDefinition`/`ideLspBrowse` 也先判 `startsWith('#jar#')` 跳过语义查询。以前会回 `LSP_UNAVAILABLE — no LSP provider handles …`，界面再误报「代码导航不可用」（用户实测）。
@@ -380,12 +379,13 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
     - **只列真正设置了这个属性的使用点**：`ideAnnotationBlock` 跨行取出注解参数区块（跳过字符串、支持嵌套括号），`ideAnnotationSetsAttribute` 判断有没有 `属性 = `；`value` 允许简写（参数里没有 `名字 =` 时算）。点 `bizNo` 时 `@OperateLog(operateType = …)` 不能算它的用法（用户实测反馈）。
     - **列号按原行算**：grep 回的是 trim 过的行，缩进的方法级注解要从原行的 `@` 开始扫，否则找不到参数区块（踩过：缩进 4 格的 `@OperateLog(` 一个都匹配不上）。
   - **注释不算代码**：所有文本兜底（调用方、类型引用、实现方、注解用法）都先 `ideIsCommentLine` 跳过整行注释（`//`、`/*`、`*`、`<!--`），行内匹配用 `ideCodeOnly` 剥掉行尾 `//` 注释（字符串里的 `//` 保留）。Javadoc 里写的 `@OperateLog(...)` 不是用法（用户实测反馈）。
-  - **Lombok 访问器语义只在 LSP**：IDE 不再猜字段，只保留 `openLspJarField` 把 LSP 返回的外部 `jar-sources` 位置映射成 jar 标签。不要重新引入 `openAccessorProperty`、`ideAccessorField`、`ideAccessorReferences`、`ideBeanFieldName` 或 `allowAccessors` 这类兜底；LSP 没答案就如实提示「未找到定义」。
+  - **Lombok 访问器语义只在 LSP**：IDE 不再猜字段；LSP 返回的外部 `jar-sources` 字段位置也走统一的 `openLspJarLocation` 映射成 jar 标签。不要重新引入 `openAccessorProperty`、`ideAccessorField`、`ideAccessorReferences`、`ideBeanFieldName` 或 `allowAccessors` 这类兜底；LSP 没答案就如实提示「未找到定义」。
   - 65-lsp **不跨片段调用** 30-code 的组件 helper：声明判定用本文件内的 `ideLineDeclaresMethod`（同形逻辑）。跨片段的函数声明在浏览器里出现过 `xxx is not defined`，注释里记一笔。
   - **注解属性只在属性真的存在时才打开**：`@Import(Foo.class)` 里的 `Foo` 是类型实参，`openAnnotationAttribute` 在 `ideAttributeLineIn` 找不到时必须 `return false`（踩过：点 `MapperScannerRegistrar` 打开了 `Import.java`）。
   - jar 标签**不进视图持久化**（`saveView` 过滤、`restoreView` 跳过旧数据）：下次会话没有原文可恢复，恢复出来只是一个读不出来的假文件。
 - 兜底链：LSP → 注解属性 → **工作区内文本声明**（声明形状 `类型 名字(` 的 grep，避免常见名撞上 200 条上限）→ import FQN → jar 源码 → 文本提示。工作区那一步按「接收者声明类型」锁定同名文件（`ideDeclaredType` 容忍 `private final` 修饰符），再按 `ideIsMethodDeclaration` 排除调用行；接收者由 `ideReceiverChain` 解析——返回**点号链的最左段**（`OrderStatusEnum.TO_PURCHASE.matches(...)` → 取 `OrderStatusEnum`；`field.method(...)` → 取声明类型）；**链式调用换行时（上一行是接收者、本行以 `.` 开头）会往上找 16 行**，这是 `.listByPaymentTradeNos(...)` 这类写法能找到声明的前提；没有接收者时只认本文件里的声明，绝不取工作区里第一个同名方法。它排在 jar 之前，因为工作区文件才是真正的源码
 - **jar 源码扫描上限**：设置项（默认 3000，范围 100–20000），随 `/dsh-ide/jar` 请求以 `budget` 传给宿主，宿主再用 `jarBudgetOf()` 夹一次（非法值回落默认，超过上限截断）；安装引导第 5 步让用户装完顺手确认一次。
+- **jar 源码扫描上限统一**：不再有第二个「语言服务源码 jar 扫描上限」输入。`jarBudget`（设置 →「依赖与源码」，默认 3000，范围 100–20000）同时是 `dsh-lsp-java` 的 `sourceJarBudget`：`store.setJarBudget()` 更新本地偏好后异步调 `/dsh-ide/lsp-budget` 的 `set`，`apply()` 启动时也把当前 `jarBudget` 同步一次（值相同则不写配置）；`set` 走 DSH 的 `configEditor.edit()` 修改 `lsp-stdio` 的 `servers.java.initializationOptions.sourceJarBudget`（不能手写 profile），只有值变化才由 Loader 重启语言服务。客户端同步失败用 `settingsJarBudgetLspSyncFailed` 提示；这是应用级设置，故和 `plugin-update` 一样跳过 `scopeRefusal`。
 - **Maven 仓库位置**：发版给别人用的时候**不假设** `~/.m2/repository`——`/dsh-ide/jar` 每次请求按「插件设置 `mavenRepo` → `~/.m2/settings.xml` 的 `<localRepository>`（先剥掉 `<!-- -->` 注释，否则会读到模板里的 `/path/to/local/repo`，且要求路径真实存在）→ `~/.m2/repository`」解析，查找缓存按 `仓库|类路径` 记录；仓库不存在时返回 `{found:false, reason:'missing-repository'}`，界面提示「Maven 本地仓库不存在: <路径>」。设置项在插件设置里，留空=自动检测；**下面一行直接显示实际在用的路径**（来自 `/dsh-ide/doctor`），目录不存在时变黄标「目录不存在」——placeholder 太淡，不能当检测结果
 - **Git 追溯注解**：代码左侧（git 变化条 / 行号）右键 →「使用 Git 追溯注解」，逐行显示 `日期 作者`，相邻提交交替底色；同一项可关闭。宿主路由 `/dsh-ide/blame` 一次解析整份文件；缓存按 `root|path|version` 且有 30 秒 TTL，注解开启时在「打开注解」与「窗口聚焦」时强制重读，**不跑定时器**（提交不改内容，不能靠 change 事件）；未提交行（零提交）显示「未提交」。注解开启时隐藏行尾 Code Vision。状态在 store 的 `annotate`（`path → true`）与 `codeMenu`
 - **LSP 报错要说清楚**：`LSP_SERVER_ERROR` 这类错误其实是服务器返回的 JSON-RPC 错误，消息提示会带上服务器自己的话和操作名（`LSP_SERVER_ERROR — … (-32601) (findReferences)`）；错误的文本里出现 `-32601`/method not found/not supported 时，该操作会被记为「服务器不支持」并在本次会话内跳过，改用文本匹配并提示「当前语言服务不支持这项查询」，不再反复弹错误横幅
@@ -462,40 +462,6 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 - 右栏比整页窄（约 400px）：字体预览在右栏里改成一列（`.iw-settings-pane .iw-font-settings`），语言服务行的 `.iw-lsp-meta` 最小宽度收到 96px，免得按钮被挤到下一行。
 - **右上角是版本块**（`IdeVersionBadge`）：常驻 `v当前版本`；进设置页查一次 `/dsh-ide/plugin-update` 的 status——比最新旧就显示「有新版本 x.y.z」（绿色），否则「已是最新」；按钮「更新版本」点下去再查一次，**一致就显示「已更新到最新版本」**（不重复安装），不一致才真装并显示「已更新到 x.y.z，重启 DSH 生效」。更新结果（`note`）和错误（`error`）分开存：刷新状态只清错误，不能把刚做完的更新结果擦掉（踩过：错误写在 `setError` 后立刻 `check()`，成功分支把错误清空，用户点了没反应）。`link:` 安装显示「当前是本地链接安装，请更新源码仓库」。
 - 结构在 `src/client/59-gesture-settings.js` 的 `IdeWorkspaceSettingsSection`：`panes` 数组（`{id,label,count?,body}`）+ `pane` state，样式在 `00-css.js` 的 `.iw-settings-split / .iw-settings-nav / .iw-settings-pane`。新增一块设置 = 往 `panes` 加一条，不要再往页面里平铺一行。
-
-### 4.2.1 截图编辑器
-
-- 快捷键 `⌘⇧S`（Windows `Ctrl+Shift+S`），设置里可改；Search Everywhere 的「操作」里也有
-- **桌面端与浏览器端同一套流程**：抓屏由**宿主**完成（宿主就跑在拥有屏幕的那台机器上），页面里的 `getDisplayMedia` 被 DSH 关掉不影响它。所以浏览器 tab 里按快捷键同样能截，不区分运行时
-- **一次抓整屏，再在图上框选**：宿主抓整屏 → 拖选框 → 只导出选框内那块
-- **按设备像素抓屏**（`IDE_SCREENSHOT_EDIT_EDGE = null`）：`sips` 不带 `-Z`，抓多少存多少，原 PNG 用完即删
-- **导出保原始像素**：先压质量到 ≤1 MB，压不下去才按 `1 → 1/1.25 → 1/1.5 → 1/2` 缩
-- **不用系统十字光标**（`-i`）：跨平台不一致，且框完没画布可标注。统一「先截、后框、再标注」
-- **交互**（客户端 Canvas，两个平台同一套代码）：编辑器挂在 `shell.overlay` 上，覆盖整个窗口、不被面板 overflow 裁剪
-  - **画面按屏幕坐标 1:1 贴上去**：`scale = 1/dpr`，画布 `left/top = -(screenX/screenY)`。不减去窗口偏移，画面会在窗口里居中，**窗口自己的标题栏又出现一次**（重影）；减掉后画面正好落在原屏幕位置
-  - **指针换算以画布为准**：`ideShotPoint(event, canvas, scale, bounds)` 用 `canvas.getBoundingClientRect()`，不要再按 stage 居中算（画布可能超出 stage）
-  - **不显示提示文案**：屏幕边缘的字只会挡内容
-  - **没有预设选框**：打开时整屏压暗，用户按下左键并拖动 → 选框实时扩张 → 松开左键完成并固定
-  - **Esc 随时退出整个操作**：没开始拉框、正在拉框（拖到一半）、已经拉完 —— 三种状态下按 Esc 都直接关掉编辑器，并把拖动状态清空（随后那次 `pointerup` 不会再把它救回来）。监听挂在 **window 的捕获阶段**：浮层自己永远拿不到焦点，挂在浮层上的 `onKeyDown` 基本不会触发
-  - 操作条**只在松开左键之后出现**（`dragging` 为 true 时不渲染），拉框过程中界面上没有任何多余元素
-  - **先抓屏、再渲染**：抓屏期间界面上不能出现任何自己的元素（连「正在截图…」的字都会被截进图里）。`startScreenshot()` 里 `screenshotBusy` 守住不重复触发，等 Host 返回后才 `setScreenshot({phase:'editing'})`；编辑器的「加载中」卡片只会在图片已经拿到之后出现
-  - 选框下方 10px 弹出**浮动操作条**（底边放不下时浮到上方）：`矩形 / 文字 / 撤销 | 截图 / 截图并跳转会话`；按钮 `flex: 0 0 auto` + `white-space: nowrap`，卡片宽 392px（否则中文按钮会折成三行）
-  - **外观跟随工作区**：编辑器在 `shell.overlay` 里，**不在 `.iw-root` 内**，所以必须自己 `h(IdeStyles)` 注入样式表、自己带 `data-dsh-theme`（工作区主题属性）与字体变量。漏掉前者 = 卡片掉回浏览器默认样式（白底白字按钮）；漏掉后者 = 深色工作区上出现白色卡片
-  - 卡片按钮直接复用面板的 `.iw-btn`（含 `.on` / `.primary`），字号取用户在设置里配的字号（`treeFontSize`，默认 14.5px）
-  - 标注只提供**矩形**与**文字**：`select` 是范围工具，`rect`/`text` 是标记；椭圆/箭头/画笔/马赛克的绘制代码仍在 `ideShotDrawOp` 里，但**不进操作条**（保持卡片小），要放开只需往 `IDE_SHOT_TOOLS` 与按钮里加一项
-  - 文字用 DOM `<input>` 收输入（中文输入法可用），回车落到画布：
-    - 输入框装在 `.iw-shot-frame`（与画布等宽的定位容器）里，`left/top` 直接用**点击点**的图像坐标 × 缩放——早先直接按 stage 定位，画布居中时输入框会飘出去很远
-    - 样式是**透明**的：无底色、只有 1px 虚线描边（当前标注色），文字带阴影保证在任意背景上可读；字号跟着缩放走，落笔的 `stroke` 存的是同一个尺寸（图像像素），所见即所画
-    - 打开时**在别处按下就取消**，但**按在输入框自己身上不算「别处」**：stage 的 `onPointerDown` 先看 `event.target.closest('.iw-shot-text')`，input 自己再 `stopPropagation()`。漏了这条，用户点一下刚出现的输入框想输入文字，输入框立刻被当成「点了别处」取消——永远打不进字（用户实测反馈）
-    - Esc 先取消输入框（浮层让给 input 自己处理），再按一次才退出编辑器
-  - 文字框打开期间不要用 window 捕获去抢 Esc 再自己关一次：一次按键只能做一件事，重复处理会把整个编辑器关掉
-  - 标注存为**操作列表**（`{tool, color, stroke, x, y, width, height, points}`），重绘 = 底图 + 操作，撤销是 `pop()`
-  - `stroke` 是笔宽，`width/height` 是图形本身——**两者绝不能共用一个字段**（踩过：共用后 lineWidth 变成矩形宽度，整屏红块）
-  - 拖出来太小（< 24px）视为误点，选框清空、回到「整屏压暗」状态
-- **导出**：裁出选框 → 原始像素 → JPEG 质量阶梯 `0.8/0.7/0.6/0.5/0.4`，第一个 ≤1 MB 的用（仍不合规才降分辨率）；客户端算好 data URL，两个出口：
-  - **截图并跳转会话**：合成 `ClipboardEvent('paste')` + `DataTransfer` + `File` 塞进 Lexical 输入框，草稿里的文字/引用/附件不动
-  - **截图**：`{copyDataUrl}` 回传宿主（宿主写临时文件再 `osascript`/`.NET` 写剪贴板）——该路由请求体上限单独放宽到 8 MB（默认 64 KB 是给命令用的）
-- **macOS 屏幕录制权限**：没授权时 `screencapture` 报 `could not create image from display`，宿主归类 `403 no-screen-permission`，编辑器位置的卡片给系统化指引 + 「打开系统设置」（`x-apple.systempreferences:…Privacy_ScreenCapture`），授权后必须**完全退出应用重开**。Windows 无此权限
 
 ### 4.3 搜索
 - **Windows 上搜索必须能用**：`resolveRipgrep` 按「Electron 解包目录（`resources/app.asar.unpacked/dsh|/node_modules`）→ asar 目录 → 单文件运行时旁挂 `<exe>-rg(.exe)` → Windows 专用目录（`%APPDATA%\npm\node_modules`、`%LOCALAPPDATA%\Programs\DeepSeek Harness\resources`、`%ProgramFiles%\DeepSeek Harness\resources`）→ 在这些根下 `findRipgrepUnder` 有界遍历（深度 ≤8、≤20000 个目录项，找到即缓存）→ PATH 里的 `rg`」顺序找二进制并缓存；**找不到或起不来时不再报 503，而是走 `grepFallback`**（Node 自己扫工作区：跳过 `.git/node_modules/target/build/out/dist/.idea` 等，≤4000 文件、单文件 ≤1 MB、命中上限同 rg，实测 1900 文件的仓库 111ms）。rg 输出的路径统一 `platform.toPosix` 并去掉 `./`/`.\`（Windows 反斜杠曾让结果对不上），`relativize` 对相对路径也回 POSIX。搜索失败时弹窗空态显示错误码（`paletteSearchFailed`），不再只写「没有匹配项」。
@@ -645,7 +611,6 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 | `dsh-ide-window.terminal` | key | `Alt+2`（`⌥2`）——打开/收起悬浮卡的终端；悬浮球弧线里第 2 颗圆钮 |
 | `code-workspace.search-everywhere` | sequence | 双击 `Shift`（窗口 400ms） |
 | `code-workspace.find-in-file` | key | `⌘F`（Windows `Ctrl+F`）——当前文件内查找 |
-| `code-workspace.screenshot` | key | `⌘⇧S`（Windows `Ctrl+Shift+S`） |
 | `code-workspace.copy-reference-to-chat` | key | 桌面 `⌘⇧C`；Web `⌘⌥C`（`Ctrl+Shift+C` 是浏览器审查元素） |
 | `code-workspace.open-table` | key | `⌘⌥T`（Windows `Ctrl+Alt+T`） |
 | `code-workspace.gesture-definition` | gesture | 双击 / ⌘+单击 / Ctrl+单击（仅 macOS）/ ⌥+单击 |
@@ -654,7 +619,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 
 **加一条新快捷键**：只在 `05-shortcut-registry.js` 加一条，设置页自动出现；`key`/`sequence` 由 `90-apply.js` 的派发器处理。
 
-**按钮悬停提示**：凡是对应快捷键的按钮 / 菜单项，props 一律用 `ideShortcutTipAttributes(label, action, state, tr)` 生成（同时得到 `title` 与 `data-iw-tip`；`05-shortcut-registry.js` 的 `ideShortcutLabel` 按当前 `shortcutBindings`、平台和运行时算，文案模板是字典里的 `shortcutTip`），不要写死 `⌘2` 或 `双击 Shift`。`90-apply.js` 的 `IdeQuickTip` 常驻 `shell.overlay`：`pointerover` 到带 `data-iw-tip` 的控件时立即画 `iw-quicktip` 气泡，并临时摘掉 `title`（否则浏览器约 500ms 后还会再弹一次），离开 / 点击 / 滚动 / 按键时还原；工具栏 `IdeToolButton` 与标签页「对话」也自己带上了 `data-iw-tip`。已接：对话表头入口、侧栏底部入口、标签页「对话」、工具栏搜索、文件树 / 源码右键里的查找 / 复制引用 / 打开表、Search Everywhere 的返回与截图操作、悬浮球与悬浮卡（收起 / Git / 终端）、Git 窗口关闭按钮。改键后提示会即时更新；`test/harness.mjs` 锁住默认值、Web 默认值、序列、改键、提示位置和这些调用点。
+**按钮悬停提示**：凡是对应快捷键的按钮 / 菜单项，props 一律用 `ideShortcutTipAttributes(label, action, state, tr)` 生成（同时得到 `title` 与 `data-iw-tip`；`05-shortcut-registry.js` 的 `ideShortcutLabel` 按当前 `shortcutBindings`、平台和运行时算，文案模板是字典里的 `shortcutTip`），不要写死 `⌘2` 或 `双击 Shift`。`90-apply.js` 的 `IdeQuickTip` 常驻 `shell.overlay`：`pointerover` 到带 `data-iw-tip` 的控件时立即画 `iw-quicktip` 气泡，并临时摘掉 `title`（否则浏览器约 500ms 后还会再弹一次），离开 / 点击 / 滚动 / 按键时还原；工具栏 `IdeToolButton` 与标签页「对话」也自己带上了 `data-iw-tip`。已接：对话表头入口、侧栏底部入口、标签页「对话」、工具栏搜索、文件树 / 源码右键里的查找 / 复制引用 / 打开表、Search Everywhere 的返回操作、悬浮球与悬浮卡（收起 / Git / 终端）、Git 窗口关闭按钮。改键后提示会即时更新；`test/harness.mjs` 锁住默认值、Web 默认值、序列、改键、提示位置和这些调用点。
 
 ---
 
@@ -731,9 +696,7 @@ dsh plugin --profile desktop add link:~/dev/dsh-ide-window
 | 调用链说「没有找到调用方（可能已是入口方法）」，但控制器里明明有调用 | LSP 只回了**声明**（接口签名 + 被走的实现签名，`ideContractReferences` 还会补一条接口签名），非空于是走完流程、全部被 `callerAt === 'declaration'` 丢掉，而文本兜底只在**语义结果为空**时才跑 | 语义结果非空但**一个子节点都没加上**时，必须再跑一次文本匹配兜底；`textual` 标记只在真正用到文本行时置位。首轮索引进（`ImportExecutionKt` / 索引目录还在长大）时 LSP 也会回空，两者叠加就是这个弹窗 |
 | 右键菜单离鼠标很远，飘在面板上方 | 用「条目数 × 28」估高度，估小了就 `y - 估计高度`，真实菜单更高、被夹到面板底边后整体上移 | 高度必须挂载后实测：放不下时让菜单**底边贴在指针**（`top = y - height`），不要用估算值；`useLayoutEffect` 在首帧前算好并保持 `visibility: hidden` 直到定位完成 |
 | 切到浅色主题后代码看不清（深色语法色仍在用） | 语法高亮是写死的深色配色，没有跟着主题走 | 语法色走 `--iw-syn-*` 变量，每套主题各给一组并按对比度校验（正文类 ≥4.5:1，注释 ≥3.5:1）；`test/theme.mjs` 断言每套主题都有这 8 个变量 |
-| 截图点了没反应，或只给一句「失败」 | `screencapture` 在 macOS 未授权时报 `could not create image from display`；浏览器侧也拿不到屏幕（DSH 把 `setDisplayMediaRequestHandler` 设成 `callback({})` 直接拒绝） | 截图只能由宿主用系统工具做；失败按文案归类成 `no-screen-permission`，弹层给「打开系统设置」深链 + 系统化指引 |
 | 编辑器里拖拽完全没反应（或选框永远是全屏） | ① `setPointerCapture` 对合成 pointerId 抛错，异常发生在设置拖动状态之前；② 预设了全屏选框，按下点永远"命中选框内部"，只能移动不能重画 | ① `setPointerCapture` 包 try/catch，且放在状态设置之后；② **不预设选框**，第一下按下-拖动就是画框；① 的检查同理适用于所有合成指针测试 |
-| 想只加一张图却把草稿弄乱 | 直接改输入框内容会动到用户已有的文字/引用/附件 | 合成 `ClipboardEvent('paste')` + `DataTransfer` + `File` 派发给 Lexical 输入框，让 DSH 自己处理粘贴；**不要**写 editor 的 `innerHTML`/`textContent`（`test/screenshot.mjs` 会断言这一点） |
 | 想在悬浮框里直接答题 | 宿主 `remote.userQuestions.answer` 需要 `inject: ['remote.userQuestions']` 才拿得到，且对前台问题一律回 `false`（作答权在 DSH 自己的问答卡上，`publishContinuedQuestions` 只接管已延续的批次） | 悬浮框只渲染题目（读 `tool/call` 的 arguments），提交按钮引导回对话，不伪造作答 |
 | 点「×」关掉悬浮框后，`Shift+Space` 再也叫不出来（也不提示） | 关闭写 `floatClosed`，只重置于重启；而 `toggleFloat` 的判断只看 `floatOpen`，于是每次都走「设为可见」但 `floatClosed` 仍是 true | `toggleFloat` 命中 `floatClosed` 时先 `setFloatClosed(false)` 再展开——快捷键就是用来叫回卡片的 |
 | 卡片缩到最小后 `/` 菜单只剩一行；菜单还半透明，代码从底下透出来 | ① 菜单绝对定位在 `.iw-float-input` 里，卡片 `overflow: hidden` 把超出部分裁掉；② 底色用 `--dsw-specific-menu`，那是 `#fcfdfeb3`（DSH 靠背后模糊，卡片没有 backdrop-filter） | 菜单改成 `position: fixed` 并按输入框的 rect 算 `left/width/bottom/max-height`（fixed 不被祖先 overflow 裁），宽度至少 340 保证名称/说明不被挤；底色用不透明的 `--dsw-alias-bg-layer-1` 加细边框 |
@@ -751,19 +714,17 @@ dsh plugin --profile desktop add link:~/dev/dsh-ide-window
 3. **分享前待办**：包名/License/`engines.dsh` 约束都已完成（MIT、`dsh-ide-window`、锁 `0.2.2-rc.3`）。
 4. **每次改 `src/` 都要重新构建并提交 `client.js`**，否则别人装上跑的是旧代码。主题的调色板不在 bundle 里（`themes/*.css`），改颜色不需要重建。
 5. 插件需要 `webServer` 服务：在没有 web 服务的 profile 里会显示 `pending (waiting for service: webServer)`，属正常。
-6. **截图的临时文件不主动删除**：抓屏结果与「复制到剪贴板」的导出图都落在系统临时目录（`os.tmpdir()/dsh-ide-shot-<ts>.jpg`，中间 PNG 用完即删），由操作系统按自己的节奏清理。
-7. **编辑器不支持再编辑已画的标注**：标注一旦落到画布就是操作记录，只能撤销最近一次，不能选中/拖动已有的矩形或文字（要做需要命中测试 + 选中态，属下一阶段）。
 
 ---
 
 ## 九、文件地图（找东西用）
 
 ```
-index.js                      宿主：21 条路由 + jar ZIP 解析 + git 状态/差异/blame/kinds/分支操作 + 诊断日志
+index.js                      宿主：20 条路由 + jar ZIP 解析 + git 状态/差异/blame/kinds/分支操作 + 诊断日志
 client.js                     构建产物（提交）
 build.mjs                     拼接 + 注入校验（禁止未声明的 ide* 辅助函数）
 cordis.patch.yml              profile 插入项
-locale/zh.json, en.json       UI 文案（227 键）+ 插件展示信息
+locale/zh.json, en.json       UI 文案（874 键）+ 插件展示信息
 src/client/05-shortcut-registry.js   ★ 快捷键唯一登记处
 src/client/07-log.js         客户端环形日志 + 诊断快照
 src/client/10-core.js         store / 偏好 / 标签页 / 视图持久化
@@ -772,7 +733,6 @@ themes/*.css                  10 套调色板（5 深 5 浅），只覆盖 alias
 src/client/30-code.js         代码视图 + 跳转 + 右键菜单挂载
 src/client/42-git.js          Git 分支按钮 + 五个对话框（提交/推送/更新/新建/合并）
 src/client/59-gesture-settings.js  设置分区 + 标签页菜单组件
-src/client/72-screenshot.js   截图编辑器：宿主抓屏 + 选区/标注 Canvas + 导出 + 授权引导
 src/client/90-apply.js        全部注册 + 入口
 platform/{contract,macos,windows,index}.js  平台层（macOS / Windows 的差异都在这里）
 test/platform.mjs            平台层测试：两个实现满足同一契约
@@ -780,7 +740,6 @@ test/diagnostics.mjs         诊断日志：环形缓冲、JSONL 文件、客户
 test/harness.mjs             VM 夹具测试（含客户端平台层）
 test/maven.mjs                真实 ~/.m2 jar 端到端
 test/theme.mjs                主题：注册表/清单/文件一致、token 集合一致、读取器 400/404
-test/screenshot.mjs           截图：两平台命令行、授权错误归类、选区几何、编辑器接法
 docs/guides/navigation.md     代码导航安装引导（给 AI 读，随包发布）
 docs/guides/install.md        插件安装/升级/恢复引导（给 AI 读，随包发布）
 test/guide.mjs                引导：两份文件的关键步骤、白名单 400/404

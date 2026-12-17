@@ -29,6 +29,9 @@ const IDE_PALETTE_TEXT = 60
 /** API 视图最多读几个 controller 文件（每个文件解析一次）。 */
 const IDE_PALETTE_API_FILES = 60
 const IDE_PALETTE_API = 60
+/** Endpoint metadata is reused across keystrokes; a workspace edit changes it. */
+const IDE_PALETTE_API_INDEX_TTL_MS = 30000
+const ideApiIndexCache = new Map()
 
 /**
  * 组词刚结束多久内的回车仍算输入法的（毫秒）。
@@ -464,6 +467,50 @@ function ideApiMatches(endpoint, query) {
   return path.includes(needle) || name.includes(needle) || `${String(endpoint?.verb ?? '').toLowerCase()} ${path}`.includes(needle)
 }
 
+/**
+ * Build (or reuse) the API endpoint index for one workspace.
+ *
+ * The old path ran a workspace-wide grep and read up to sixty Java files again
+ * on every keystroke. The grep + reads now happen once per TTL, and queries
+ * filter the returned rows in memory. Abort signals stop an in-flight build
+ * before its result is cached.
+ */
+async function ideApiIndexFor(store, root, signal) {
+  const now = Date.now()
+  const cached = ideApiIndexCache.get(root)
+  if (cached !== undefined && now - cached.at < IDE_PALETTE_API_INDEX_TTL_MS) {
+    return { ok: true, endpoints: cached.endpoints }
+  }
+  const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', {
+    extensions: ['java'],
+    caseSensitive: true,
+    ...(signal === undefined ? {} : { signal }),
+  })
+  if (signal?.aborted === true) return { ok: false, error: 'aborted' }
+  if (found.ok !== true) return { ok: false, error: found.error }
+  const paths = []
+  const seenPaths = new Set()
+  for (const match of found.matches) {
+    if (seenPaths.has(match.path)) continue
+    seenPaths.add(match.path)
+    paths.push(match.path)
+    if (paths.length >= IDE_PALETTE_API_FILES) break
+  }
+  const endpoints = []
+  for (const filePath of paths) {
+    const lines = await store.readLines(filePath)
+    if (signal?.aborted === true) return { ok: false, error: 'aborted' }
+    if (!Array.isArray(lines)) continue
+    for (const endpoint of ideApiEndpointsOf(lines)) endpoints.push({ ...endpoint, file: filePath })
+  }
+  if (ideApiIndexCache.size >= 4 && !ideApiIndexCache.has(root)) {
+    const oldest = ideApiIndexCache.keys().next()
+    if (oldest.done !== true) ideApiIndexCache.delete(oldest.value)
+  }
+  ideApiIndexCache.set(root, { at: Date.now(), endpoints })
+  return { ok: true, endpoints }
+}
+
 /** 接口端点的匹配度：路径完全相等 > 后缀 > 前缀 > 包含 > 方法名。 */
 function ideApiRank(endpoint, query) {
   const needle = String(query ?? '').trim().toLowerCase()
@@ -720,7 +767,7 @@ function ideIsDeclarationLine(text) {
 }
 
 /** Rank one member match: a real modifier-bearing declaration wins, then any code line. */
-function idePickDeclaration(rows) {
+function idePickPaletteDeclaration(rows) {
   const code = rows.filter((row) => ideIsDeclarationLine(row.text))
   const declaration = code.find((row) => /\b(public|private|protected|static|final|abstract)\b/.test(row.text))
   return declaration ?? code[0]
@@ -736,7 +783,7 @@ function idePickDeclaration(rows) {
  *
  * @returns the 1-based line, or `undefined` when nothing matches.
  */
-async function ideMemberLine(store, root, filePath, member, params, isCancelled) {
+async function ideMemberLine(store, root, filePath, member, params, isCancelled, signal) {
   let lines = []
   try {
     lines = await store.readLines(filePath)
@@ -762,11 +809,15 @@ async function ideMemberLine(store, root, filePath, member, params, isCancelled)
   const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const patterns = [`\\b${escaped}\\s*\\(`, `\\b${escaped}\\s*[;=]`]
   for (const pattern of patterns) {
-    const found = await ideGrepQuery(root, pattern, { path: filePath, caseSensitive: true })
+    const found = await ideGrepQuery(root, pattern, {
+      path: filePath,
+      caseSensitive: true,
+      ...(signal === undefined ? {} : { signal }),
+    })
     if (isCancelled()) return undefined
     if (found.ok !== true) continue
     const rows = found.matches.filter((match) => match.path === filePath)
-    const pick = idePickDeclaration(rows)
+    const pick = idePickPaletteDeclaration(rows)
     if (pick !== undefined) return pick.line
   }
   return undefined
@@ -823,6 +874,8 @@ function IdePalette({ store, tr, actions, onClose }) {
       return undefined
     }
     let cancelled = false
+    const controller = new AbortController()
+    const signal = controller.signal
     setBusy(true)
     // Never keep the previous query's rows on screen: they read as results of
     // the text that is in the box right now.
@@ -844,7 +897,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         const seen = new Set()
         const matched = []
         for (const query of queries) {
-          const found = await store.searchFiles(query)
+          const found = await store.searchFiles(query, signal)
           if (cancelled) return
           if (found.ok !== true) continue
           for (const match of found.matches) {
@@ -860,7 +913,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         // fully-qualified name can resolve to an interface and its implementation.
         if (member !== '' && root !== '') {
           for (const candidate of matched) {
-            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled)
+            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled, signal)
             if (cancelled) return
             if (line !== undefined) {
               candidate.line = line
@@ -880,57 +933,40 @@ function IdePalette({ store, tr, actions, onClose }) {
           })))
       }
       if (wantsApi && root !== '') {
-        const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', { extensions: ['java'], caseSensitive: true })
+        const index = await ideApiIndexFor(store, root, signal)
         if (cancelled) return
-        const paths = []
-        const seenPaths = new Set()
-        if (found.ok === true) {
-          for (const match of found.matches) {
-            if (seenPaths.has(match.path)) continue
-            seenPaths.add(match.path)
-            paths.push(match.path)
-            if (paths.length >= IDE_PALETTE_API_FILES) break
-          }
+        if (index.ok === true) {
+          setApi(index.endpoints.filter((endpoint) => ideApiMatches(endpoint, needle)).slice(0, IDE_PALETTE_API))
+        } else if (index.error !== 'aborted') {
+          setSearchError(index.error)
         }
-        const collected = []
-        for (const filePath of paths) {
-          const lines = await store.readLines(filePath)
-          if (cancelled) return
-          if (!Array.isArray(lines)) continue
-          for (const endpoint of ideApiEndpointsOf(lines)) {
-            if (!ideApiMatches(endpoint, needle)) continue
-            collected.push({ ...endpoint, file: filePath })
-            if (collected.length >= IDE_PALETTE_API) break
-          }
-          if (collected.length >= IDE_PALETTE_API) break
-        }
-        setApi(collected)
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
-        const found = pattern === '' ? { ok: true, matches: [] } : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
+        const found = pattern === ''
+          ? { ok: true, matches: [] }
+          : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true, signal })
         if (cancelled) return
         if (found.ok !== true) {
           ideLogRecord('warn', 'palette', 'symbol search failed', found.error)
           setSearchError(found.error)
         }
         let rows = found.ok === true ? found.matches : []
-        // Windows 上带扩展名过滤的查询可能一条都匹配不到（同样的正则在不带
-        // `--glob` 时能命中）。声明形状本身已经把范围收得很窄，去掉过滤再问一次。
-        if (rows.length === 0 && pattern !== '') {
-          const retry = await ideGrepQuery(root, pattern, { caseSensitive: true })
+        // 只在查询真的失败时重试；一个成功的空结果是正常答案，不能再为它
+        // 追加两次全仓搜索（输入过程中的零结果非常常见）。
+        if (found.ok !== true && pattern !== '') {
+          const retry = await ideGrepQuery(root, pattern, { caseSensitive: true, signal })
           if (cancelled) return
-          ideLogRecord('warn', 'palette', 'symbol search empty with extensions, retried without', retry.ok === true ? retry.matches.length : retry.error)
+          ideLogRecord('warn', 'palette', 'symbol search failed with extensions, retried without', retry.ok === true ? retry.matches.length : retry.error)
           if (retry.ok === true) {
             rows = retry.matches
             if (rows.length > 0) setSearchError('')
           } else {
             setSearchError(retry.error)
           }
-          // 最后一道：连不带过滤的正则都空了，就用纯文本命中再在客户端筛声明。
-          // 文本搜索是可用的（用户能看到文本结果），这条路保证符号不至于整块消失。
-          if (rows.length === 0) {
-            const plain = await ideGrepQuery(root, needle)
+          // 最后一次仍失败时才用纯文本命中兜底；成功但不匹配不是故障。
+          if (retry.ok !== true) {
+            const plain = await ideGrepQuery(root, needle, { signal })
             if (cancelled) return
             if (plain.ok === true) {
               rows = plain.matches
@@ -962,7 +998,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         setSymbols(collected)
       }
       if (wantsText && root !== '') {
-        const found = await ideGrepQuery(root, needle)
+        const found = await ideGrepQuery(root, needle, { signal })
         if (cancelled) return
         if (found.ok !== true) {
           ideLogRecord('warn', 'palette', 'text search failed', found.error)
@@ -975,6 +1011,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     }, 150)
     return () => {
       cancelled = true
+      controller.abort()
       clearTimeout(timer)
     }
   }, [query, category, store])

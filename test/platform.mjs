@@ -40,10 +40,6 @@ check(windowsPlatform.expandUserPath('${user.home}\\.m2\\repository') === `${hom
 check(macPlatform.ripgrepSuffixes.every((suffix) => suffix.includes('darwin') && suffix.endsWith('/rg')), 'macOS lists its own ripgrep builds', macPlatform.ripgrepSuffixes.join(' '))
 check(windowsPlatform.ripgrepSuffixes.every((suffix) => suffix.endsWith('rg.exe')), 'Windows lists .exe ripgrep builds', windowsPlatform.ripgrepSuffixes.join(' '))
 check(windowsPlatform.ripgrepSuffixes.some((suffix) => suffix.includes('win32')), 'Windows covers its own architecture builds', windowsPlatform.ripgrepSuffixes.join(' '))
-check(macPlatform.openUrlCommand('https://x.test').command === 'open', 'macOS opens URLs with open', macPlatform.openUrlCommand('https://x.test').command)
-const windowsOpen = windowsPlatform.openUrlCommand('https://x.test')
-check(windowsOpen.command === 'cmd' && windowsOpen.args[0] === '/c' && windowsOpen.args[1] === 'start', 'Windows opens URLs with cmd /c start', JSON.stringify(windowsOpen.args))
-
 // CVE-2024-27980: spawning a .bat/.cmd without a shell throws EINVAL on Windows.
 check(windowsPlatform.needsShell('C:\\tools\\npm.cmd') === true, 'Windows spawns .cmd launchers through a shell', 'npm.cmd')
 check(windowsPlatform.needsShell('C:\\tools\\server.bat') === true, 'Windows spawns .bat launchers through a shell', 'server.bat')

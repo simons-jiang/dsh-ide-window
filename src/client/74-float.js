@@ -1975,7 +1975,7 @@ function IdeFloatMermaid({ code, tr }) {
 /**
  * 一张 markdown 图：加载不出来就换成一行提示。
  *
- * 助手有时会写 `![说明](/tmp/xxx.jpg)` 指向已经不存在的文件（临时截图被清理了），
+ * 助手有时会写 `![说明](/tmp/xxx.jpg)` 指向已经不存在的文件（临时文件被清理了），
  * 浏览器只会给一枚裂图标 + alt 文字，看着像卡片坏了。这里显式说明「图片无法加载」
  * 并带上文件名，悬停给完整路径。
  */
@@ -2643,6 +2643,22 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
   ])
 }
 
+/** The running row has its own one-second clock, so the whole card stays still. */
+function IdeFloatRunningClock({ turnStart, tr }) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = globalThis.setInterval(() => setTick((tick) => tick + 1), 1000)
+    return () => globalThis.clearInterval(timer)
+  }, [])
+  return h('div', { className: 'iw-float-thinking' }, [
+    h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
+    h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', {
+      running: tr('floatRunning'),
+      elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr),
+    })),
+  ])
+}
+
 function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale, openPanel }) {
   /**
    * 点悬浮卡里的引用链接：先按工作区文件开，开不了再按绝对路径开（外部文件）。
@@ -2745,6 +2761,26 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   const [viewing, setViewing] = useState(null)
   const picturesRef = useRef({})
   picturesRef.current = pictures
+  const pictureRequestsRef = useRef(new Set())
+  // Object URLs own browser-side blobs: revoke them when the Session binding
+  // changes or the card unmounts, and drop per-session pictures with it.
+  useEffect(() => {
+    setPictures({})
+    return () => {
+      if (typeof URL?.revokeObjectURL === 'function') {
+        for (const url of Object.values(picturesRef.current)) {
+          if (typeof url === 'string' && url.startsWith('blob:')) {
+            try {
+              URL.revokeObjectURL(url)
+            } catch (error) {
+              void error
+            }
+          }
+        }
+      }
+      picturesRef.current = {}
+    }
+  }, [binding])
   const [projectedPreset, setProjectedPreset] = useState('')
   const cardRef = useRef(null)
   const titleBtnRef = useRef(null)
@@ -2779,7 +2815,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         const id = image?.attachmentId
         if (typeof id !== 'string' || id === '') continue
         if (picturesRef.current[id] !== undefined) continue
+        if (pictureRequestsRef.current.has(id)) continue
         if (wanted.some((entry) => entry.attachmentId === id)) continue
+        pictureRequestsRef.current.add(id)
         wanted.push(image)
       }
     }
@@ -2787,6 +2825,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     let alive = true
     for (const image of wanted) {
       binding.session.readAttachment(image).then((result) => {
+        pictureRequestsRef.current.delete(image.attachmentId)
         if (alive !== true) return
         if (result?.ok !== true) {
           ideLogRecord('warn', 'float', 'attachment failed', {
@@ -2810,9 +2849,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           url = `data:${mediaType};base64,${btoa(binary)}`
         }
         setPictures((current) => (current[image.attachmentId] !== undefined ? current : { ...current, [image.attachmentId]: url }))
-      }).catch(() => {})
+      }).catch(() => { pictureRequestsRef.current.delete(image.attachmentId) })
     }
-    return () => { alive = false }
+    return () => {
+      alive = false
+      for (const image of wanted) pictureRequestsRef.current.delete(image.attachmentId)
+    }
   }, [binding, entries])
 
   // Coming back into view (conversation → code workspace) shows the newest line
@@ -3555,16 +3597,6 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [menu])
 
   const running = binding !== null && binding.session.getSnapshot()?.running === true
-  // The elapsed clock only runs while the Session is working; a fresh turn
-  // starts it again, so `用时` always means this turn.
-  const [, setClockTick] = useState(0)
-  useEffect(() => {
-    if (running !== true) return undefined
-    // Bumping a counter is what re-renders once a second; setting the same
-    // timestamp again would be a no-op React bails out of.
-    const timer = globalThis.setInterval(() => setClockTick((tick) => tick + 1), 1000)
-    return () => globalThis.clearInterval(timer)
-  }, [running])
   // The timer counts this turn, so it starts at the prompt — not at the moment
   // the card happened to notice the Session became busy.
   const turnStart = (() => {
@@ -3635,7 +3667,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       for (const item of row.attachments ?? []) {
         if (item.kind !== 'image' || item.ref === undefined || item.id === '') continue
         if (picturesRef.current[item.id] !== undefined) continue
+        if (pictureRequestsRef.current.has(item.id)) continue
         if (wanted.some((ref) => ref.attachmentId === item.id)) continue
+        pictureRequestsRef.current.add(item.id)
         wanted.push(item.ref)
       }
     }
@@ -3643,6 +3677,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     let alive = true
     for (const ref of wanted) {
       binding.session.readAttachment(ref).then((result) => {
+        pictureRequestsRef.current.delete(ref.attachmentId)
         if (alive !== true || result?.ok !== true) return
         const data = result.value?.data
         if (data === undefined) return
@@ -3657,9 +3692,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           url = `data:${mediaType};base64,${btoa(binary)}`
         }
         setPictures((current) => (current[ref.attachmentId] !== undefined ? current : { ...current, [ref.attachmentId]: url }))
-      }).catch(() => {})
+      }).catch(() => { pictureRequestsRef.current.delete(ref.attachmentId) })
     }
-    return () => { alive = false }
+    return () => {
+      alive = false
+      for (const ref of wanted) pictureRequestsRef.current.delete(ref.attachmentId)
+    }
   }, [binding, queueImageKey])
 
   if (!open) return null
@@ -4416,12 +4454,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             ? h('span', { key: 't', className: 'iw-float-step-text' }, tr('floatLiveAnalyze'))
             : h('span', { key: 't', className: 'iw-float-step-text', title: liveTail }, `${live.kind === 'reasoning' ? tr('floatLiveThinking') : tr('floatLiveWriting')} · ${liveTail}`),
       ]),
-    running
-      ? h('div', { key: 'think', className: 'iw-float-thinking' }, [
-        h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
-        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { running: tr('floatRunning'), elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
-      ])
-      : null,
+    running ? h(IdeFloatRunningClock, { key: 'think', turnStart, tr }) : null,
     viewing === null ? null : h('div', { key: 'viewer', className: 'iw-float-viewer' }, [
       h('img', {
         key: 'img',

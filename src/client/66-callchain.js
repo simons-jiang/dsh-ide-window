@@ -36,17 +36,34 @@ function ideContractNames(lines) {
   return []
 }
 
-/** Interface simple name → the workspace files that declare it. */
+/** Workspace + interface simple name → the workspace files that declare it. */
 const ideInterfacePaths = new Map()
+const IDE_INTERFACE_CACHE_LIMIT = 200
 
 /** Resolve one interface's declaration files (a name is unique in a workspace). */
 async function ideInterfacePathsOf(root, name) {
-  let pending = ideInterfacePaths.get(name)
+  if (typeof root !== 'string' || root === '' || typeof name !== 'string' || name === '') return []
+  const key = `${root}|${name}`
+  let pending = ideInterfacePaths.get(key)
   if (pending === undefined) {
     pending = ideGrepQuery(root, `\\binterface\\s+${name}\\b`, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
-      .then((answer) => (answer.ok === true ? answer.matches : []))
-      .catch(() => [])
-    ideInterfacePaths.set(name, pending)
+      .then((answer) => {
+        if (answer.ok !== true) {
+          ideInterfacePaths.delete(key)
+          return []
+        }
+        return answer.matches
+      })
+      .catch(() => {
+        ideInterfacePaths.delete(key)
+        return []
+      })
+    ideInterfacePaths.set(key, pending)
+    while (ideInterfacePaths.size > IDE_INTERFACE_CACHE_LIMIT) {
+      const oldest = ideInterfacePaths.keys().next()
+      if (oldest.done === true) break
+      ideInterfacePaths.delete(oldest.value)
+    }
   }
   const matches = await pending
   return matches.filter((match) => typeof match?.path === 'string').map((match) => match.path)

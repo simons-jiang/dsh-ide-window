@@ -16,6 +16,7 @@
  * connection service answers whether the request may be served at all.
  */
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { accessSync, appendFileSync, constants, existsSync, mkdirSync, openSync, fstatSync, readSync, closeSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { homedir, tmpdir } from 'node:os'
@@ -44,9 +45,8 @@ const ROUTE_PATCH = '/dsh-ide/patch'
 const ROUTE_TEXT = '/dsh-ide/text'
 const ROUTE_DIAG = '/dsh-ide/diagnostics'
 const ROUTE_THEME = '/dsh-ide/theme'
-const ROUTE_SCREENSHOT = '/dsh-ide/screenshot'
-const ROUTE_SCREEN_PERMISSION = '/dsh-ide/screen-permission'
 const ROUTE_LSP_UPDATE = '/dsh-ide/lsp-update'
+const ROUTE_LSP_BUDGET = '/dsh-ide/lsp-budget'
 const ROUTE_LSP_DETECT = '/dsh-ide/lsp-detect'
 const ROUTE_SYMBOLS = '/dsh-ide/symbols'
 const ROUTE_PLUGIN_UPDATE = '/dsh-ide/plugin-update'
@@ -59,8 +59,7 @@ const ROUTE_GIT = '/dsh-ide/git'
  * workspace, so it is the one action a read-only Session refuses. The `status`
  * check (the default) only reads local versions and the npm registry — a
  * read-only Session must still be able to ask whether an update exists.
- * Screenshots and diagnostics touch only the OS temp directory and this
- * plugin's own log, which is not workspace data.
+ * Diagnostics touch only this plugin's own log, which is not workspace data.
  */
 const LSP_WRITE_ACTIONS = new Set(['update'])
 
@@ -72,6 +71,8 @@ const LSP_WRITE_ACTIONS = new Set(['update'])
  * not to the host.
  */
 const GIT_READ_ACTIONS = new Set(['info', 'conflicts', 'conflict', 'history', 'commit-detail'])
+/** Per-workspace write queues: two clicks on commit/push must not interleave. */
+const gitWriteQueues = new Map()
 
 /** Where this file lives: the themes sit next to it, not in the profile. */
 const PLUGIN_ROOT = fileURLToPath(new URL('.', import.meta.url))
@@ -433,6 +434,10 @@ export function parseGrepLine(line, root) {
   }
 }
 
+/** ZIP metadata limits: a source archive should never make the Host allocate its declared size. */
+const MAX_ZIP_DIRECTORY_BYTES = 8 * 1024 * 1024
+const MAX_ZIP_ENTRY_BYTES = 4 * 1024 * 1024
+
 /** Read the central directory of a ZIP/JAR and return `name → entry`. */
 function readZipIndex(file, wanted) {
   let fd
@@ -450,8 +455,9 @@ function readZipIndex(file, wanted) {
     const count = tail.readUInt16LE(eocd + 10)
     const directoryOffset = tail.readUInt32LE(eocd + 16)
     const directoryLength = tail.readUInt32LE(eocd + 12)
+    if (count > 100000 || directoryLength > MAX_ZIP_DIRECTORY_BYTES || directoryOffset + directoryLength > size) return undefined
     const directory = Buffer.alloc(directoryLength)
-    readSync(fd, directory, 0, directoryLength, directoryOffset)
+    if (directoryLength > 0 && readSync(fd, directory, 0, directoryLength, directoryOffset) !== directoryLength) return undefined
     let at = 0
     for (let i = 0; i < count; i += 1) {
       if (at + 46 > directory.length || directory.readUInt32LE(at) !== 0x02014b50) break
@@ -462,6 +468,15 @@ function readZipIndex(file, wanted) {
       const extraLength = directory.readUInt16LE(at + 30)
       const commentLength = directory.readUInt16LE(at + 32)
       const localOffset = directory.readUInt32LE(at + 42)
+      if (compressed > MAX_ZIP_ENTRY_BYTES || uncompressed > MAX_ZIP_ENTRY_BYTES || compressed === 0xffffffff || uncompressed === 0xffffffff) {
+        at += 46 + nameLength + extraLength + commentLength
+        continue
+      }
+      if (method !== 0 && method !== 8) {
+        at += 46 + nameLength + extraLength + commentLength
+        continue
+      }
+      if (at + 46 + nameLength > directory.length) break
       const name = directory.toString('utf8', at + 46, at + 46 + nameLength)
       if (name === wanted) return { method, compressed, uncompressed, localOffset }
       at += 46 + nameLength + extraLength + commentLength
@@ -483,14 +498,19 @@ function readZipEntry(file, entry) {
   try {
     fd = openSync(file, 'r')
     const header = Buffer.alloc(30)
-    readSync(fd, header, 0, 30, entry.localOffset)
+    const fileSize = fstatSync(fd).size
+    if (entry.localOffset < 0 || entry.localOffset + 30 > fileSize) return undefined
+    if (readSync(fd, header, 0, 30, entry.localOffset) !== 30 || header.readUInt32LE(0) !== 0x04034b50) return undefined
     const nameLength = header.readUInt16LE(26)
     const extraLength = header.readUInt16LE(28)
     const start = entry.localOffset + 30 + nameLength + extraLength
+    if (start + entry.compressed > fileSize) return undefined
     const data = Buffer.alloc(entry.compressed)
-    readSync(fd, data, 0, entry.compressed, start)
+    if (entry.compressed > 0 && readSync(fd, data, 0, entry.compressed, start) !== entry.compressed) return undefined
     if (entry.method === 0) return data.toString('utf8')
-    return inflateRawSync(data).toString('utf8')
+    const inflated = inflateRawSync(data, { maxOutputLength: Math.max(1, entry.uncompressed) })
+    if (inflated.length !== entry.uncompressed || inflated.length > MAX_ZIP_ENTRY_BYTES) return undefined
+    return inflated.toString('utf8')
   } catch (error) {
     void error
     return undefined
@@ -634,6 +654,7 @@ function jarSource(payload) {
 function runCommand(command, args, cwd, options = {}) {
   return new Promise((resolve) => {
     const timeoutMs = Number(options.timeoutMs) > 0 ? Math.floor(Number(options.timeoutMs)) : 0
+    const maxOutputChars = Number(options.maxOutputChars) > 0 ? Math.floor(Number(options.maxOutputChars)) : 8 * 1024 * 1024
     const environment = options.env === undefined ? process.env : { ...process.env, ...options.env }
     let settled = false
     let timer
@@ -653,6 +674,8 @@ function runCommand(command, args, cwd, options = {}) {
     let stdout = ''
     let stderr = ''
     let timedOut = false
+    let outputTruncated = false
+    let outputChars = 0
     /** Settle once: an `error` is always followed by `close`. */
     const finish = (result) => {
       if (settled) return
@@ -667,21 +690,88 @@ function runCommand(command, args, cwd, options = {}) {
         // browser request forever; killing it turns that into a normal failure.
         try {
           child.kill('SIGKILL')
+          child.stdout?.destroy()
+          child.stderr?.destroy()
         } catch (error) {
           void error
         }
+        // Do not wait for `close`: a shell wrapper can hold the pipes open
+        // after its parent is gone. The response must still settle on time.
+        finish({ code: -1, stdout, stderr, timedOut: true, outputTruncated })
       }, timeoutMs)
     }
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk) => { stdout += chunk })
-    child.stderr.on('data', (chunk) => { stderr += chunk })
+    const collect = (stream) => (chunk) => {
+      if (settled) return
+      let text = String(chunk)
+      const room = maxOutputChars - outputChars
+      if (text.length > room) {
+        text = room > 0 ? text.slice(0, room) : ''
+        outputTruncated = true
+        try {
+          child.kill('SIGKILL')
+        } catch (error) {
+          void error
+        }
+      }
+      outputChars += text.length
+      if (stream === 'stdout') stdout += text
+      else stderr += text
+    }
+    child.stdout.on('data', collect('stdout'))
+    child.stderr.on('data', collect('stderr'))
     child.on('error', (error) => {
       logEvent('warn', 'spawn', `${command} could not start`, error?.message ?? 'spawn failed')
       finish({ code: -1, stdout: '', stderr: 'spawn-failed', timedOut })
     })
-    child.on('close', (code) => finish({ code: code ?? -1, stdout, stderr, timedOut }))
+    child.on('close', (code) => finish({ code: code ?? -1, stdout, stderr, timedOut, outputTruncated }))
   })
+}
+
+/**
+ * Resolve a revision expression to one commit SHA before handing it to any
+ * other Git command. A leading dash is refused so a caller cannot smuggle a
+ * Git option such as `--output=<file>` into the command line.
+ */
+async function resolveGitCommit(root, value) {
+  const asked = typeof value === 'string' ? value.trim() : ''
+  if (asked === '' || asked.startsWith('-')) return ''
+  const result = await runCommand('git', ['rev-parse', '--verify', '--quiet', `${asked}^{commit}`], root)
+  const sha = result.stdout.trim()
+  return result.code === 0 && /^[0-9a-f]{4,64}$/i.test(sha) ? sha : ''
+}
+
+/** The workspace root's path inside the repository (`web/` in `web/`; empty at the root). */
+async function gitWorkspacePrefix(root) {
+  const result = await runCommand('git', ['rev-parse', '--show-prefix'], root)
+  return result.code === 0 ? platform.toPosix(result.stdout.trim()).replace(/\/+$/, '') : ''
+}
+
+/** Convert one repo-root path from porcelain output into a workspace-relative path. */
+function gitWorkspacePathOf(value, prefix) {
+  const path = platform.toPosix(String(value ?? '')).replace(/^\.\//, '')
+  if (prefix === '') return path
+  const fold = (text) => platform.name === 'windows' ? text.toLowerCase() : text
+  if (!fold(path).startsWith(`${fold(prefix)}/`)) return ''
+  return path.slice(prefix.length + 1)
+}
+
+/** Filter and rebase porcelain entries when the workspace is a repository subdirectory. */
+function gitWorkspaceStatus(entries, prefix) {
+  if (prefix === '') return entries
+  const mapped = []
+  for (const entry of entries) {
+    const path = gitWorkspacePathOf(entry.path, prefix)
+    if (path === '') continue
+    const next = { ...entry, path }
+    if (typeof entry.oldPath === 'string') {
+      const oldPath = gitWorkspacePathOf(entry.oldPath, prefix)
+      if (oldPath !== '') next.oldPath = oldPath
+    }
+    mapped.push(next)
+  }
+  return mapped
 }
 
 /** Largest number of diff hunks reported for one file. */
@@ -956,13 +1046,18 @@ export async function patchWorkspace(payload) {
   const context = Math.min(Math.max(Number(payload?.context) || 3, 0), 1000000)
   const tracked = await runCommand('git', ['ls-files', '--error-unmatch', '--', rel], root)
   if (tracked.code !== 0) return { untracked: true, base, target, text: '', truncated: false }
+  const baseSha = await resolveGitCommit(root, base)
+  const targetSha = target === '' ? '' : await resolveGitCommit(root, target)
+  if (baseSha === '' || (target !== '' && targetSha === '')) {
+    throw new RouteError(400, 'invalid-revision', 'base and target must name commits')
+  }
   let diff = await runCommand('git', [
-    'diff', '--no-color', '--no-ext-diff', `-U${context}`, base,
-    ...(target === '' ? [] : [target]),
+    'diff', '--no-color', '--no-ext-diff', `-U${context}`, baseSha,
+    ...(targetSha === '' ? [] : [targetSha]),
     '--', rel,
   ], root)
-  if (diff.code !== 0 && target !== '') {
-    diff = await runCommand('git', ['show', '--format=', '--no-color', `--unified=${context}`, '--patch', target, '--', rel], root)
+  if (diff.code !== 0 && targetSha !== '') {
+    diff = await runCommand('git', ['show', '--format=', '--no-color', `--unified=${context}`, '--patch', targetSha, '--', rel], root)
   }
   if (diff.code !== 0) throw new RouteError(500, 'diff-failed', diff.stderr.trim() || 'git diff failed')
   const text = diff.stdout
@@ -1237,13 +1332,14 @@ function gitFailure(step, result, details = {}) {
 async function gitInfo(root) {
   const top = await runCommand('git', ['rev-parse', '--show-toplevel'], root)
   if (top.code !== 0) return { repo: false }
+  const prefix = await gitWorkspacePrefix(root)
   const branchStatus = await runCommand('git', ['status', '--porcelain=v2', '--branch'], root)
   if (branchStatus.code !== 0) {
     throw new RouteError(500, 'git-status-failed', branchStatus.stderr.trim() || 'git status failed')
   }
   const status = parseBranchStatus(branchStatus.stdout)
   const files = await runCommand('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], root)
-  const changed = files.code === 0 ? parseStatus(files.stdout) : []
+  const changed = files.code === 0 ? gitWorkspaceStatus(parseStatus(files.stdout), prefix) : []
   const refs = await runCommand('git', [
     'for-each-ref', '--sort=-committerdate',
     '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(objectname:short)%09%(committerdate:short)%09%(HEAD)%09%(upstream:track)',
@@ -1330,18 +1426,16 @@ async function gitHistory(root, payload) {
   const limit = Math.min(Math.max(Number(payload?.limit) || 120, 1), MAX_GIT_HISTORY)
   const skip = Math.max(Number(payload?.skip) || 0, 0)
   const asked = typeof payload?.ref === 'string' ? payload.ref.trim() : ''
-  if (asked !== '') {
-    const resolved = await runCommand('git', ['rev-parse', '--verify', '--quiet', `${asked}^{commit}`], root)
-    if (resolved.code !== 0) {
-      throw new RouteError(400, 'git-unknown-ref', 'the requested ref does not exist', '', { ref: asked })
-    }
+  const resolved = asked === '' ? '' : await resolveGitCommit(root, asked)
+  if (asked !== '' && resolved === '') {
+    throw new RouteError(400, 'git-unknown-ref', 'the requested ref does not exist', '', { ref: asked })
   }
   const args = [
     'log', '--no-color', '--decorate=short', '--date-order',
     `--max-count=${limit + 1}`, `--skip=${skip}`,
     '--pretty=format:%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1e',
   ]
-  args.push(asked === '' ? '--all' : asked)
+  args.push(asked === '' ? '--all' : resolved)
   const result = await runCommand('git', args, root)
   if (result.code !== 0) {
     if (asked === '' && /does not have any commits yet|bad default revision/i.test(`${result.stderr}${result.stdout}`)) {
@@ -1370,8 +1464,8 @@ async function gitCommitDetail(root, payload) {
   if (fields.length < 7) throw new RouteError(404, 'git-commit-not-found', 'the commit was not found', '', { hash })
   const parents = fields[1] === '' ? [] : fields[1].split(' ')
   const nameArgs = parents.length === 0
-    ? ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--name-status', '-z', hash]
-    : ['diff', '--name-status', '-M', '-z', '--no-color', `${hash}^1`, hash]
+    ? ['diff-tree', '--root', '--no-commit-id', '-r', '-M', '--name-status', '--relative', '-z', hash]
+    : ['diff', '--name-status', '-M', '--relative', '-z', '--no-color', `${hash}^1`, hash]
   const names = await runCommand('git', nameArgs, root)
   if (names.code !== 0) throw gitFailure('commit-detail', names, { hash })
   const records = names.stdout.split('\0')
@@ -1496,12 +1590,14 @@ async function gitUpdateBranch(root, payload) {
 }
 
 /** 提交时选中的相对路径；拒绝绝对路径与 `..`。 */
-function gitPathsOf(payload) {
+function gitPathsOf(root, payload) {
   const asked = Array.isArray(payload?.paths) ? payload.paths.slice(0, MAX_GIT_FILES) : []
   const paths = []
   for (const item of asked) {
     const rel = safeRelativePath(item)
-    if (rel !== '' && !paths.includes(rel)) paths.push(rel)
+    if (rel === '' || paths.includes(rel)) continue
+    assertWorkspacePath(root, rel)
+    paths.push(rel)
   }
   return paths
 }
@@ -1510,7 +1606,7 @@ function gitPathsOf(payload) {
 async function gitCommit(root, payload) {
   const message = typeof payload?.message === 'string' ? payload.message.trim().slice(0, MAX_GIT_MESSAGE) : ''
   if (message === '') throw new RouteError(400, 'git-empty-message', 'a commit message is required')
-  const paths = gitPathsOf(payload)
+  const paths = gitPathsOf(root, payload)
   if (paths.length === 0) throw new RouteError(400, 'git-no-paths', 'select at least one file')
   if (await gitMerging(root) || await gitRebasing(root)) {
     const marked = await gitConflictMarkerPaths(root, paths)
@@ -1542,11 +1638,11 @@ async function gitCommit(root, payload) {
  * 删除；重命名要连旧路径一起恢复，否则暂存区会留下一个只删不加的旧路径。
  */
 async function gitRollback(root, payload) {
-  const paths = gitPathsOf(payload)
+  const paths = gitPathsOf(root, payload)
   if (paths.length === 0) throw new RouteError(400, 'git-no-paths', 'select at least one file')
   const statusResult = await runCommand('git', ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], root)
   if (statusResult.code !== 0) throw gitFailure('rollback', statusResult)
-  const changed = parseStatus(statusResult.stdout)
+  const changed = gitWorkspaceStatus(parseStatus(statusResult.stdout), await gitWorkspacePrefix(root))
   const byPath = new Map(changed.map((entry) => [entry.path, entry]))
   const missing = paths.filter((rel) => !byPath.has(rel))
   if (missing.length > 0) {
@@ -1592,7 +1688,21 @@ async function gitPush(root, payload) {
     if (upstream === '' && payload?.setUpstream !== true) {
       throw new RouteError(400, 'git-no-upstream', 'the selected branch has no upstream branch', '', { branch: target, ahead: 0 })
     }
-    let remote = upstream === '' ? '' : upstream.split('/')[0]
+    let remote = ''
+    let upstreamRef = ''
+    if (upstream !== '') {
+      // The upstream branch may have a different name than the local branch
+      // (`feature/x` tracking `origin/review/x`). Read the configured remote and
+      // ref so an explicit refspec pushes to that branch, not a same-named one.
+      const tracking = await runCommand('git', [
+        'for-each-ref', '--format=%(upstream:remotename)%09%(upstream:remoteref)', `refs/heads/${target}`,
+      ], root)
+      if (tracking.code === 0) {
+        const [trackedRemote, trackedRef] = tracking.stdout.trim().split('\t')
+        remote = trackedRemote ?? ''
+        upstreamRef = trackedRef ?? ''
+      }
+    }
     if (remote === '') {
       const remotes = await runCommand('git', ['remote'], root)
       const names = remotes.stdout.split('\n').map((line) => line.trim()).filter((line) => line !== '')
@@ -1601,7 +1711,7 @@ async function gitPush(root, payload) {
     }
     const args = upstream === ''
       ? ['push', '-u', remote, target]
-      : ['push', remote, target]
+      : (upstreamRef === '' ? ['push', remote, target] : ['push', remote, `${target}:${upstreamRef}`])
     const result = await runCommand('git', args, root, { timeoutMs: GIT_NETWORK_TIMEOUT, env: GIT_ENV })
     if (result.code !== 0) throw gitFailure('push', result, { branch: target, remote, publishing: upstream === '' })
     return {
@@ -1771,7 +1881,8 @@ async function gitConflicts(root) {
   if (result.code !== 0) {
     throw new RouteError(500, 'git-status-failed', result.stderr.trim() || 'git status failed')
   }
-  const files = parseStatus(result.stdout).filter((entry) => UNMERGED_STATUSES.has(entry.status))
+  const files = gitWorkspaceStatus(parseStatus(result.stdout), await gitWorkspacePrefix(root))
+    .filter((entry) => UNMERGED_STATUSES.has(entry.status))
   return {
     files,
     total: files.length,
@@ -1795,9 +1906,27 @@ async function gitConflict(root, payload) {
   if (unmerged.code !== 0 || unmerged.stdout.trim() === '') {
     return { resolved: true, path: rel }
   }
+  const prefix = await gitWorkspacePrefix(root)
+  const indexPath = prefix === '' ? rel : `${prefix}/${rel}`
   const stage = async (number) => {
-    const result = await runCommand('git', ['show', `:${number}:${rel}`], root)
+    const result = await runCommand('git', ['show', `:${number}:${indexPath}`], root)
     return result.code === 0 ? result.stdout : null
+  }
+  const stageSize = async (number) => {
+    const result = await runCommand('git', ['cat-file', '-s', `:${number}:${indexPath}`], root)
+    return result.code === 0 ? Number(result.stdout.trim()) || 0 : 0
+  }
+  let workSize = 0
+  try {
+    workSize = statSync(join(root, rel)).size
+  } catch (error) {
+    void error
+  }
+  const totalStageSize = (await Promise.all([1, 2, 3].map(stageSize))).reduce((sum, size) => sum + size, 0)
+  if (totalStageSize + workSize > MAX_CONFLICT_BYTES) {
+    // Do not read three copies of an oversized file just to discard the text
+    // after the fact; the client only needs the flag for this branch.
+    return { resolved: false, path: rel, binary: false, tooLarge: true, segments: [] }
   }
   const base = await stage(1)
   const ours = await stage(2)
@@ -1809,7 +1938,7 @@ async function gitConflict(root, payload) {
     result = ''
   }
   const parts = [base, ours, theirs, result].filter((value) => typeof value === 'string')
-  const bytes = parts.reduce((sum, value) => sum + value.length, 0)
+  const bytes = parts.reduce((sum, value) => sum + Buffer.byteLength(value), 0)
   const binary = parts.some((value) => value.includes('\u0000'))
   const tooLarge = bytes > MAX_CONFLICT_BYTES
   if (binary || tooLarge) {
@@ -1818,10 +1947,6 @@ async function gitConflict(root, payload) {
       path: rel,
       binary,
       tooLarge,
-      ours,
-      base,
-      theirs,
-      result: '',
       segments: [],
     }
   }
@@ -1885,6 +2010,7 @@ async function gitResolve(root, payload) {
 async function gitResolveSide(root, payload) {
   const rel = safeRelativePath(payload?.path)
   if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
+  assertWorkspacePath(root, rel)
   const side = payload?.side === 'theirs' ? 'theirs' : payload?.side === 'ours' ? 'ours' : ''
   if (side === '') throw new RouteError(400, 'invalid-arguments', 'side must be ours or theirs')
   const checkout = await runCommand('git', ['checkout', `--${side}`, '--', rel], root, { env: GIT_ENV })
@@ -1903,8 +2029,9 @@ async function gitResolveSide(root, payload) {
  * 当前合并/变基里改动的文件，是否还留着 `<<<<<<<` / `>>>>>>>` 冲突标记。
  *
  * `git ls-files -u` 只能发现「未 add」的冲突；用户一旦 `git add` 了带标记的
- * 文件，索引就会把它当作已解决，`git commit` 也会照单全收。这里额外扫一遍
- * 改动的文本文件，避免把冲突标记提交进历史。
+ * 文件，索引就会把它当作已解决，`git commit` 也会照单全收。这里只看这次
+ * 暂存 diff 的新增行，既能看到未解决的标记，也不会把文档里早就存在的
+ * `<<<<<<<` 示例当成冲突。
  */
 async function gitConflictMarkerPaths(root, paths) {
   const marked = []
@@ -1912,13 +2039,9 @@ async function gitConflictMarkerPaths(root, paths) {
     if (rel === '' || rel.includes('\0')) continue
     const absolute = join(root, rel)
     if (!insideRoot(root, absolute)) continue
-    try {
-      if (statSync(absolute).size > 2 * 1024 * 1024) continue
-      const text = readFileSync(absolute, 'utf8')
-      if (/^<<<<<<< /m.test(text) && /^>>>>>>> /m.test(text)) marked.push(rel)
-    } catch (error) {
-      void error
-    }
+    const diff = await runCommand('git', ['diff', '--cached', '--unified=0', '--no-color', '--', rel], root)
+    if (diff.code !== 0) continue
+    if (/^\+<<<<<<< /m.test(diff.stdout) && /^\+>>>>>>> /m.test(diff.stdout)) marked.push(rel)
   }
   return marked
 }
@@ -1926,7 +2049,7 @@ async function gitConflictMarkerPaths(root, paths) {
 /** 合并/变基期间改动过的路径（暂存与未暂存都算）。 */
 async function gitMergeTouchedPaths(root) {
   const paths = new Set()
-  for (const args of [['diff', '--cached', '--name-only', '-z'], ['diff', '--name-only', '-z']]) {
+  for (const args of [['diff', '--cached', '--name-only', '--relative', '-z'], ['diff', '--name-only', '--relative', '-z']]) {
     const result = await runCommand('git', args, root)
     if (result.code !== 0) continue
     for (const field of result.stdout.split('\0')) {
@@ -1968,7 +2091,7 @@ async function gitCompleteMerge(root) {
  * the working tree and is therefore refused for a read-only Session by the
  * route guard before it gets here.
  */
-export async function gitCommand(payload) {
+async function gitCommandNow(payload) {
   const { root } = scopeOf(payload)
   const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'info'
   if (action === 'info') return gitInfo(root)
@@ -2016,13 +2139,46 @@ export async function gitCommand(payload) {
   }
 }
 
+/** Serialize every git write for one workspace; read actions stay unblocked. */
+export async function gitCommand(payload) {
+  const { root } = scopeOf(payload)
+  const action = typeof payload?.action === 'string' && payload.action !== '' ? payload.action : 'info'
+  if (GIT_READ_ACTIONS.has(action)) return gitCommandNow(payload)
+  const previous = gitWriteQueues.get(root) ?? Promise.resolve()
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const queued = previous.then(() => gate)
+  gitWriteQueues.set(root, queued)
+  await previous
+  try {
+    return await gitCommandNow(payload)
+  } finally {
+    release()
+    if (gitWriteQueues.get(root) === queued) gitWriteQueues.delete(root)
+  }
+}
+
 /** The text of one workspace file, for the tree's copy action. */
 export function fileText(payload) {
   const { root, rel } = scopeOf(payload)
   if (rel === '') throw new RouteError(400, 'invalid-arguments', 'path is required')
   let text
   try {
-    text = readFileSync(join(root, rel), 'utf8')
+    const file = join(root, rel)
+    if (statSync(file).size <= MAX_COPY_CHARS * 4) {
+      text = readFileSync(file, 'utf8')
+    } else {
+      // Read at most enough UTF-8 bytes to fill the character budget instead
+      // of loading a multi-megabyte file only to slice it afterwards.
+      const fd = openSync(file, 'r')
+      try {
+        const buffer = Buffer.alloc(MAX_COPY_CHARS * 4)
+        const read = readSync(fd, buffer, 0, buffer.length, 0)
+        text = buffer.toString('utf8', 0, read)
+      } finally {
+        closeSync(fd)
+      }
+    }
   } catch {
     throw new RouteError(400, 'read-failed', 'cannot read the file')
   }
@@ -2077,10 +2233,10 @@ const GREP_FALLBACK_MAX_FILES = 4000
 const GREP_FALLBACK_MAX_BYTES = 1024 * 1024
 const GREP_SKIP_DIRS = new Set(['.git', 'node_modules', 'target', 'build', 'out', 'dist', '.idea', '.gradle', '.mvn'])
 
-export function grepFallback(payload) {
+export function grepFallback(payload, signal) {
   const query = typeof payload?.query === 'string' ? payload.query.trim() : ''
   const root = typeof payload?.workspaceRoot === 'string' ? payload.workspaceRoot : ''
-  if (query === '' || root === '') return { matches: [], truncated: false }
+  if (query === '' || root === '' || signal?.aborted === true) return { matches: [], truncated: false }
   let pattern
   try {
     pattern = new RegExp(query, payload?.caseSensitive === true ? '' : 'i')
@@ -2100,6 +2256,7 @@ export function grepFallback(payload) {
   let files = 0
   let truncated = false
   const scanFile = (absolute) => {
+    if (signal?.aborted === true) return
     // 目录里的符号链接可能指向工作区外，逐个真实路径再确认一次。
     if (!insideRoot(root, absolute)) return
     let text
@@ -2113,6 +2270,7 @@ export function grepFallback(payload) {
     const relative = relativize(root, platform.toPosix(absolute))
     const lines = text.split('\n')
     for (let index = 0; index < lines.length; index += 1) {
+      if (signal?.aborted === true) return
       pattern.lastIndex = 0
       if (!pattern.test(lines[index])) continue
       const key = `${relative}:${index + 1}`
@@ -2126,7 +2284,7 @@ export function grepFallback(payload) {
     }
   }
   const walk = (directory, depth) => {
-    if (truncated || files >= GREP_FALLBACK_MAX_FILES || depth > 16) return
+    if (signal?.aborted === true || truncated || files >= GREP_FALLBACK_MAX_FILES || depth > 16) return
     let entries = []
     try {
       entries = readdirSync(directory, { withFileTypes: true })
@@ -2135,7 +2293,7 @@ export function grepFallback(payload) {
       return
     }
     for (const entry of entries) {
-      if (truncated) return
+      if (signal?.aborted === true || truncated) return
       const absolute = `${directory}/${entry.name}`
       if (entry.isDirectory()) {
         if (entry.name.startsWith('.') || GREP_SKIP_DIRS.has(entry.name)) continue
@@ -2166,11 +2324,12 @@ export function grepFallback(payload) {
   return { matches, truncated }
 }
 
-function grepWorkspace(payload) {
+function grepWorkspace(payload, signal) {
+  if (signal?.aborted === true) return Promise.resolve({ matches: [], truncated: false })
   const binary = resolveRipgrep()
   if (binary === undefined) {
     logEvent('warn', 'grep', 'ripgrep not found; falling back to a Node scan')
-    return grepFallback(payload)
+    return grepFallback(payload, signal)
   }
   const query = typeof payload?.query === 'string' ? payload.query.trim() : ''
   if (query === '') throw new RouteError(400, 'query-required', 'query is required')
@@ -2179,6 +2338,7 @@ function grepWorkspace(payload) {
   // Optional scope: one workspace-relative file or directory. Anything that
   // escapes the workspace is refused rather than resolved.
   const relScope = safeRelativePath(payload?.path)
+  assertWorkspacePath(root, relScope)
   const scope = relScope === '' ? '.' : relScope
   const caseFlag = payload?.caseSensitive === true ? '--case-sensitive' : '--smart-case'
 
@@ -2205,11 +2365,26 @@ function grepWorkspace(payload) {
     let buffer = ''
     let stderr = ''
     let settled = false
+    let abortListener
     const finish = (failure, fallback) => {
       if (settled) return
       settled = true
+      if (abortListener !== undefined) signal?.removeEventListener('abort', abortListener)
       if (failure !== undefined) reject(failure)
       else resolve(fallback ?? { matches, truncated: matches.length >= MAX_GREP_MATCHES })
+    }
+    if (signal !== undefined) {
+      abortListener = () => {
+        if (settled) return
+        try {
+          child.kill('SIGTERM')
+        } catch (error) {
+          void error
+        }
+        finish(undefined, { matches, truncated: true })
+      }
+      if (signal.aborted) abortListener()
+      else signal.addEventListener('abort', abortListener, { once: true })
     }
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk) => {
@@ -2217,6 +2392,7 @@ function grepWorkspace(payload) {
     })
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk) => {
+      if (settled) return
       buffer += chunk
       let index = buffer.indexOf('\n')
       while (index >= 0) {
@@ -2244,7 +2420,7 @@ function grepWorkspace(payload) {
     child.on('error', (error) => {
       if (settled) return
       logEvent('warn', 'grep', `ripgrep failed to start: ${error.message}`, binary)
-      finish(undefined, grepFallback(payload))
+      finish(undefined, grepFallback(payload, signal))
     })
     // rg exits 1 when nothing matched; that is an empty result, not a failure.
     // Any other code is a real rg error (a Windows build rejecting a pattern or
@@ -2260,7 +2436,7 @@ function grepWorkspace(payload) {
       if (code === 0 || code === 1) finish()
       else {
         logEvent('warn', 'grep', `ripgrep exited with ${code}; using the Node scan`, stderr.trim().slice(0, 500))
-        finish(undefined, grepFallback(payload))
+        finish(undefined, grepFallback(payload, signal))
       }
     })
   })
@@ -2268,12 +2444,6 @@ function grepWorkspace(payload) {
 
 /** Largest JSON request body accepted; `/dsh-ide/kinds` sends a directory of paths. */
 const MAX_BODY_BYTES = 64 * 1024
-/**
- * Screenshot bodies carry the annotated image itself (a data URL), which is
- * hundreds of kilobytes by design; the default cap is for JSON commands.
- */
-const MAX_SCREENSHOT_BODY_BYTES = 8 * 1024 * 1024
-
 /** The four queries the seam exposes; anything else is a caller bug. */
 const OPERATIONS = new Set(['goToDefinition', 'findReferences', 'goToImplementation', 'hover'])
 
@@ -2317,191 +2487,6 @@ export function themeCss(id) {
 }
 
 /**
- * Run a one-shot command and collect its output.
- *
- * Screenshot and clipboard helpers are short-lived OS tools; the same shell
- * rule as the licence verbs applies on Windows (a `.bat`/`.cmd` needs a shell).
- */
-function runProcess(command, args, timeoutMs) {
-  return new Promise((resolve) => {
-    let child
-    try {
-      child = spawn(command, args, {
-        stdio: ['ignore', 'pipe', 'pipe'],
-        shell: platform.needsShell(command),
-      })
-    } catch (error) {
-      resolve({ code: -1, output: String(error?.message ?? error) })
-      return
-    }
-    let output = ''
-    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
-    const collect = (chunk) => {
-      output += String(chunk)
-      if (output.length > 20000) output = output.slice(-20000)
-    }
-    child.stdout.on('data', collect)
-    child.stderr.on('data', collect)
-    child.on('error', (error) => {
-      clearTimeout(timer)
-      resolve({ code: -1, output: String(error?.message ?? error) })
-    })
-    child.on('close', (code) => {
-      clearTimeout(timer)
-      resolve({ code: code ?? -1, output })
-    })
-  })
-}
-
-/**
- * Whether a failed capture looks like a missing screen-recording grant.
- *
- * `screencapture` says "could not create image from display" when macOS denied
- * the permission; the wording is the only signal available, so it is pinned by
- * a test rather than being an inline regex.
- */
-export function screenshotLooksPermissionDenied(output) {
-  return /could not create image|not permitt|permission|denied|屏幕录制|隐私/i.test(String(output ?? ''))
-}
-
-/**
- * Capture the screen into a temp PNG.
- *
- * `copy` also puts it on the system clipboard, which is what "只截图" hands the
- * user. The data URL is what the panel previews and what gets pasted into the
- * conversation, so the client never needs a file:// URL.
- */
-/** The capture is shrunk to a JPEG (the platform sets the long edge). */
-const IDE_SCREENSHOT_MAX_BYTES = 1024 * 1024
-/**
- * Capture resolution used by the editor.
- *
- * Bigger than the final 1080p export: the user crops a region, and cropping a
- * 1080p capture would leave a blurry result.
- */
-/** `null`: keep the capture at the screen's real pixel size. */
-const IDE_SCREENSHOT_EDIT_EDGE = null
-/** JPEG quality ladder: the first result under the budget wins. */
-const IDE_SCREENSHOT_QUALITIES = [80, 70, 60, 50]
-
-/**
- * Shrink a capture to a 1080p-class JPEG under 1 MB.
- *
- * A Retina full-screen capture is several megabytes and no chat needs that. The
- * ladder stops at the first size that fits, so a mostly-flat screen keeps its
- * quality while a text-heavy one steps down. Returns the file that was written,
- * or the PNG when no quality produced a file (the caller still has an image).
- */
-async function optimizeScreenshot(pngPath, longEdge) {
-  const jpegPath = pngPath.replace(/\.png$/i, '') + '.jpg'
-  let best = null
-  for (const quality of IDE_SCREENSHOT_QUALITIES) {
-    const { command, args } = platform.imageOptimizeCommand(pngPath, jpegPath, quality, longEdge)
-    const { code, output } = await runProcess(command, args, 20000)
-    let bytes = 0
-    try {
-      bytes = statSync(jpegPath).size
-    } catch {
-      bytes = 0
-    }
-    if (code !== 0 || bytes === 0) {
-      logEvent('warn', 'screenshot', `optimise failed at quality ${quality}`, output.trim())
-      continue
-    }
-    best = { path: jpegPath, bytes, quality }
-    if (bytes <= IDE_SCREENSHOT_MAX_BYTES) break
-  }
-  return best
-}
-
-export async function captureScreen(payload) {
-  // The editor produces the final image in the page; write it out, then copy it.
-  if (typeof payload?.copyDataUrl === 'string' && payload.copyDataUrl.startsWith('data:image/')) {
-    const comma = payload.copyDataUrl.indexOf(',')
-    const binary = Buffer.from(payload.copyDataUrl.slice(comma + 1), 'base64')
-    const file = join(tmpdir(), `dsh-ide-shot-${Date.now()}.jpg`)
-    writeFileSync(file, binary)
-    const clipboard = platform.clipboardImageCommand(file)
-    const copied = await runProcess(clipboard.command, clipboard.args, 20000)
-    if (copied.code !== 0) {
-      logEvent('warn', 'screenshot', 'clipboard copy failed', copied.output)
-      throw new RouteError(500, 'clipboard-failed', copied.output.trim() || 'clipboard copy failed')
-    }
-    return { path: file, copied: true, bytes: binary.length, dataUrl: '' }
-  }
-  // "只截图" after a capture only needs the existing file on the clipboard.
-  if (typeof payload?.copyOf === 'string' && payload.copyOf !== '') {
-    const existing = payload.copyOf
-    // Only a file this route produced (they all land in the OS temp directory)
-    // may be copied; the caller cannot point the clipboard at an arbitrary path.
-    if (!insideRoot(tmpdir(), existing)) {
-      throw new RouteError(403, 'path-outside-workspace', 'copyOf must be a captured temporary file')
-    }
-    const clipboard = platform.clipboardImageCommand(existing)
-    const copied = await runProcess(clipboard.command, clipboard.args, 20000)
-    if (copied.code !== 0) {
-      logEvent('warn', 'screenshot', 'clipboard copy failed', copied.output)
-      throw new RouteError(500, 'clipboard-failed', copied.output.trim() || 'clipboard copy failed')
-    }
-    return { path: existing, copied: true, bytes: 0, dataUrl: '' }
-  }
-
-  // One capture path for both runtimes: grab the whole screen, then let the
-  // editor frame it. The Host runs on the machine that owns the screen, so this
-  // works from a browser tab as well as from the desktop window.
-  const target = join(tmpdir(), `dsh-ide-shot-${Date.now()}.png`)
-  const { command, args } = platform.screenshotCommand(target)
-  const attempt = await runProcess(command, args, 20000)
-  if (attempt.code !== 0) {
-    if (screenshotLooksPermissionDenied(attempt.output)) {
-      throw new RouteError(403, 'no-screen-permission', attempt.output.trim() || 'screen recording is not permitted')
-    }
-    throw new RouteError(500, 'capture-failed', attempt.output.trim() || `screenshot exited ${attempt.code}`)
-  }
-
-  if (payload?.copy === true) {
-    const clipboard = platform.clipboardImageCommand(target)
-    const copied = await runProcess(clipboard.command, clipboard.args, 20000)
-    if (copied.code !== 0) {
-      logEvent('warn', 'screenshot', 'clipboard copy failed', copied.output)
-    }
-  }
-  // A raw screen is far too big for a chat attachment: shrink it before it is
-  // ever shown or pasted, and keep only the small file on disk.
-  // Native device pixels: the editor displays 1:1 and the crop keeps its detail.
-  const optimized = await optimizeScreenshot(target, null)
-  try {
-    rmSync(target, { force: true })
-  } catch {
-    /* the OS will clean the temp dir anyway */
-  }
-  if (optimized === null) {
-    throw new RouteError(500, 'capture-failed', 'the capture could not be optimised')
-  }
-  const mime = /\.jpe?g$/i.test(optimized.path) ? 'image/jpeg' : 'image/png'
-  const dataUrl = `data:${mime};base64,${readFileSync(optimized.path).toString('base64')}`
-  logEvent('info', 'screenshot', 'captured', { bytes: optimized.bytes, quality: optimized.quality, path: optimized.path })
-  // Two facts the editor needs: the file to keep for "只截图", and the picture.
-  return { path: optimized.path, bytes: optimized.bytes, quality: optimized.quality, dataUrl }
-}
-
-/**
- * Open the OS place where screen recording is granted.
- *
- * Only macOS gates capture behind a permission; on Windows the answer says so
- * instead of opening a settings window that does not exist.
- */
-export async function openScreenPermission() {
-  if (platform.name !== 'mac') {
-    return { opened: false, hint: platform.name === 'windows' ? 'windows-no-permission' : 'unsupported' }
-  }
-  const url = 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'
-  const opened = platform.openUrlCommand(url)
-  const { code } = await runProcess(opened.command, opened.args, 10000)
-  return { opened: code === 0, hint: 'macos-screen-recording' }
-}
-
-/**
  * Serve one palette as CSS; the ETag keeps a reopened panel from refetching.
  *
  * It answers GET (the browser fetches it with `<link>`), so it carries the
@@ -2523,10 +2508,17 @@ function createThemeHandler(ctx) {
       }
       id = new URL(request.url ?? '/', 'http://dsh-ide.internal').searchParams.get('id') ?? ''
       const body = themeCss(id)
+      const etag = `"${createHash('sha256').update(body).digest('base64url').slice(0, 24)}"`
+      if (request.headers?.['if-none-match'] === etag) {
+        response.statusCode = 304
+        response.setHeader('etag', etag)
+        response.end()
+        return
+      }
       response.statusCode = 200
       response.setHeader('content-type', 'text/css; charset=utf-8')
       response.setHeader('cache-control', 'no-cache')
-      response.setHeader('etag', `"${Buffer.byteLength(body)}-${id}"`)
+      response.setHeader('etag', etag)
       if (request.method === 'HEAD') {
         response.end()
         return
@@ -2612,22 +2604,46 @@ const LSP_UPDATE_TIMEOUT_MS = 180000
 let lspUpdateInFlight = null
 
 /**
- * Compare two plain versions (`0.0.1` < `0.0.2`).
+ * Compare two semantic versions (`0.0.1` < `0.0.2`, `1.0.0-rc.1` < `1.0.0`).
  *
- * Only the shape npm gives this package is supported: dotted numbers, with an
- * optional `-tag` suffix compared as text. Returns <0, 0 or >0 like a sort
- * comparator.
+ * Build metadata is ignored, prerelease identifiers follow SemVer precedence,
+ * and an unparseable version sorts below a valid one. Returns <0, 0 or >0 like
+ * a sort comparator.
  */
 export function compareLspVersions(left, right) {
-  const parse = (value) => String(value ?? '').split(/[.+-]/).map((part) => (/^\d+$/.test(part) ? Number(part) : part))
+  const parse = (value) => {
+    let text = String(value ?? '').trim()
+    if (text.startsWith('v')) text = text.slice(1)
+    text = text.split('+')[0]
+    const dash = text.indexOf('-')
+    const coreText = dash < 0 ? text : text.slice(0, dash)
+    const preText = dash < 0 ? '' : text.slice(dash + 1)
+    if (coreText === '') return null
+    const core = coreText.split('.')
+    if (core.length > 3 || core.some((part) => !/^\d+$/.test(part))) return null
+    while (core.length < 3) core.push('0')
+    const pre = preText === '' ? [] : preText.split('.').map((part) => (/^\d+$/.test(part) ? Number(part) : part))
+    return { core: core.map(Number), pre }
+  }
   const a = parse(left)
   const b = parse(right)
-  const length = Math.max(a.length, b.length)
-  for (let index = 0; index < length; index += 1) {
-    const x = a[index] ?? 0
-    const y = b[index] ?? 0
+  if (a === null || b === null) return a === null ? (b === null ? 0 : -1) : 1
+  for (let index = 0; index < 3; index += 1) {
+    if (a.core[index] !== b.core[index]) return a.core[index] < b.core[index] ? -1 : 1
+  }
+  if (a.pre.length === 0 || b.pre.length === 0) {
+    if (a.pre.length === b.pre.length) return 0
+    return a.pre.length === 0 ? 1 : -1
+  }
+  for (let index = 0; index < Math.max(a.pre.length, b.pre.length); index += 1) {
+    const x = a.pre[index]
+    const y = b.pre[index]
+    if (x === undefined) return -1
+    if (y === undefined) return 1
     if (x === y) continue
     if (typeof x === 'number' && typeof y === 'number') return x < y ? -1 : 1
+    if (typeof x === 'number') return -1
+    if (typeof y === 'number') return 1
     return String(x) < String(y) ? -1 : 1
   }
   return 0
@@ -2685,33 +2701,65 @@ export function shellCommandLine(command, args) {
   return [command, ...args].map(quote).join(' ')
 }
 
+/**
+ * Quote arguments for a shell-spawned command on Windows.
+ *
+ * Node joins `argv` into one command line when `shell: true`; without quotes a
+ * prefix or cache path such as `C:\Users\John Doe\…` would split into several
+ * arguments. Every token is quoted, and embedded quotes are doubled the way
+ * `cmd.exe` expects.
+ */
+export function shellArgv(command, argv, needsShell = platform.needsShell(command)) {
+  if (needsShell !== true) return [...argv]
+  return argv.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`)
+}
+
 function runNpmCommand(command, argv, timeoutMs) {
   return new Promise((resolve) => {
     let child
     try {
-      child = spawn(command, argv, {
+      const needsShell = platform.needsShell(command)
+      // `shell: true` joins argv into one command line on Windows, where the
+      // paths we pass (`--prefix`, `--cache`) may contain spaces or `&`.
+      child = spawn(command, shellArgv(command, argv, needsShell), {
         stdio: ['ignore', 'pipe', 'pipe'],
-        shell: platform.needsShell(command),
+        shell: needsShell,
       })
     } catch (error) {
       resolve({ code: -1, output: String(error?.message ?? error) })
       return
     }
     let output = ''
-    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs)
+    let settled = false
+    let timer
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(result)
+    }
+    timer = setTimeout(() => {
+      try {
+        child.kill('SIGTERM')
+        child.stdout?.destroy()
+        child.stderr?.destroy()
+      } catch (error) {
+        void error
+      }
+      finish({ code: -1, output, timedOut: true })
+    }, timeoutMs)
     const collect = (chunk) => {
+      if (settled) return
       output += String(chunk)
       if (output.length > 20000) output = output.slice(-20000)
     }
     child.stdout.on('data', collect)
     child.stderr.on('data', collect)
     child.on('error', (error) => {
-      clearTimeout(timer)
-      resolve({ code: -1, output: String(error?.message ?? error) })
+      finish({ code: -1, output: String(error?.message ?? error) })
     })
     child.on('close', (code) => {
-      clearTimeout(timer)
-      resolve({ code: typeof code === 'number' ? code : -1, output })
+      finish({ code: typeof code === 'number' ? code : -1, output })
     })
   })
 }
@@ -2760,6 +2808,12 @@ async function lspUpdate() {
       throw new RouteError(502, 'lsp-update-stale', `still ${to} after the install (expected ${latest})${detail === '' ? '' : `: ${detail}`}`, command, { to, latest })
     }
     logEvent('info', 'lsp', `updated ${LSP_PACKAGE} ${install.version} → ${to}`, install.root)
+    // Parsers are loaded with ESM import caching; invalidate them so the next
+    // symbols route loads the newly installed version instead of staying
+    // "unavailable" or using the old parser until a full restart.
+    symbolsModulePromises.delete(LSP_PACKAGE)
+    symbolsCache.clear()
+    globalNpmRootPromise = undefined
     return { from: install.version, to, root: install.root, mode: install.mode }
   })()
   try {
@@ -2772,6 +2826,117 @@ async function lspUpdate() {
 /** `status` reports versions; `update` installs `@latest` where the server already lives. */
 export async function lspUpdateCommand(payload) {
   return payload?.action === 'update' ? lspUpdate() : lspUpdateStatus()
+}
+
+/**
+ * `sourceJarBudget` is a `dsh-lsp-java` initialization option, configured by
+ * `dsh-lsp-stdio` in the profile. Read and edit that live entry through the
+ * config editor instead of rewriting the user's profile file by hand.
+ */
+const LSP_STDIO_PACKAGE = '@deepseek-ai/dsh-lsp-stdio'
+export const LSP_SOURCE_JAR_BUDGET_DEFAULT = 3000
+const LSP_SOURCE_JAR_BUDGET_MIN = 100
+const LSP_SOURCE_JAR_BUDGET_MAX = 20000
+
+/** The Java server id in an lsp-stdio `servers` map (usually `java`). */
+function lspJavaServerKey(servers) {
+  if (servers === null || typeof servers !== 'object') return ''
+  if (Object.hasOwn(servers, 'java')) return 'java'
+  for (const [key, value] of Object.entries(servers)) {
+    if (value?.extensionToLanguage?.['.java'] === 'java') return key
+  }
+  return ''
+}
+
+/** The live dsh-lsp-stdio loader entry, when the profile has one. */
+function lspStdioEditorEntry(editor) {
+  if (editor === undefined || editor === null || typeof editor.entries !== 'function') return undefined
+  let rows
+  try {
+    rows = editor.entries()
+  } catch (error) {
+    void error
+    return undefined
+  }
+  if (!Array.isArray(rows)) return undefined
+  const candidates = rows.filter((entry) => entry?.options?.name === LSP_STDIO_PACKAGE)
+  return candidates.find((entry) => lspJavaServerKey(entry?.options?.config?.servers) !== '') ?? candidates[0]
+}
+
+/** Current source-jar budget and whether this DSH can persist it. */
+function lspSourceJarBudgetStatus(editor) {
+  const base = {
+    editable: false,
+    budget: LSP_SOURCE_JAR_BUDGET_DEFAULT,
+    defaultValue: LSP_SOURCE_JAR_BUDGET_DEFAULT,
+    min: LSP_SOURCE_JAR_BUDGET_MIN,
+    max: LSP_SOURCE_JAR_BUDGET_MAX,
+    reason: '',
+  }
+  if (editor === undefined || editor === null || typeof editor.entries !== 'function' || typeof editor.edit !== 'function') {
+    return { ...base, reason: 'config-editor-unavailable' }
+  }
+  const entry = lspStdioEditorEntry(editor)
+  if (entry === undefined) return { ...base, reason: 'lsp-stdio-missing' }
+  const config = entry.options?.config ?? entry.fiber?.effectiveConfig ?? {}
+  const key = lspJavaServerKey(config?.servers)
+  if (key === '') return { ...base, reason: 'java-lsp-missing' }
+  const raw = config.servers[key]?.initializationOptions?.sourceJarBudget
+  const parsed = Number(raw)
+  return {
+    ...base,
+    editable: true,
+    configured: raw !== undefined,
+    budget: Number.isInteger(parsed) && parsed > 0 ? parsed : LSP_SOURCE_JAR_BUDGET_DEFAULT,
+  }
+}
+
+/** `get` reads the effective value; `set` writes it through DSH's config editor. */
+export async function lspSourceJarBudgetCommand(ctx, payload) {
+  let editor
+  try {
+    editor = ctx.get('configEditor')
+  } catch (error) {
+    void error
+    editor = undefined
+  }
+  const status = lspSourceJarBudgetStatus(editor)
+  if (payload?.action !== 'set') return status
+  if (status.editable !== true) {
+    throw new RouteError(409, 'lsp-budget-unavailable', `the DSH config editor cannot change sourceJarBudget (${status.reason})`, '', { reason: status.reason })
+  }
+  const requested = Number(payload?.budget)
+  if (!Number.isFinite(requested) || requested <= 0) {
+    throw new RouteError(400, 'invalid-budget', 'sourceJarBudget must be a positive number')
+  }
+  const budget = Math.min(LSP_SOURCE_JAR_BUDGET_MAX, Math.max(LSP_SOURCE_JAR_BUDGET_MIN, Math.round(requested)))
+  if (budget === status.budget) return { ...status, changed: false }
+  const entry = lspStdioEditorEntry(editor)
+  try {
+    await editor.edit(entry, (current, inherited) => {
+      const base = current !== null && typeof current === 'object' ? current : {}
+      const servers = base.servers ?? inherited?.servers ?? {}
+      const key = lspJavaServerKey(servers)
+      if (key === '') throw new Error('no Java language server is configured in dsh-lsp-stdio')
+      const java = servers[key] !== null && typeof servers[key] === 'object' ? servers[key] : {}
+      const options = java.initializationOptions !== null && typeof java.initializationOptions === 'object'
+        ? java.initializationOptions
+        : {}
+      return {
+        ...base,
+        servers: {
+          ...servers,
+          [key]: {
+            ...java,
+            initializationOptions: { ...options, sourceJarBudget: budget },
+          },
+        },
+      }
+    })
+  } catch (error) {
+    throw new RouteError(409, 'lsp-budget-save-failed', error?.message ?? String(error))
+  }
+  return { ...status, budget, configured: true, changed: true }
 }
 
 /** The plugin updates itself through its own profile, not through npm directly. */
@@ -2892,8 +3057,18 @@ async function query(ctx, payload) {
   }
   // The editor names a file inside the tree; an absolute path must stay inside
   // the Session's workspace, which the route guard has already pinned.
-  if (platform.isAbsolutePath(filePath) && !insideRoot(workspaceRoot, filePath)) {
-    throw new RouteError(403, 'path-outside-workspace', 'filePath must stay inside the workspace')
+  let queryPath = filePath
+  if (platform.isAbsolutePath(filePath)) {
+    if (!insideRoot(workspaceRoot, filePath)) {
+      throw new RouteError(403, 'path-outside-workspace', 'filePath must stay inside the workspace')
+    }
+  } else {
+    // A relative filePath must be resolved against the workspace, not left for
+    // the language server to resolve against an arbitrary process cwd.
+    const relativeFile = safeRelativePath(filePath)
+    if (relativeFile === '') throw new RouteError(400, 'invalid-arguments', 'filePath is required')
+    assertWorkspacePath(workspaceRoot, relativeFile)
+    queryPath = `${workspaceRoot.replace(/[\\/]+$/, '')}/${relativeFile}`
   }
   const line = Number(payload?.position?.line)
   const character = Number(payload?.position?.character)
@@ -2905,7 +3080,7 @@ async function query(ctx, payload) {
   try {
     // The provider runs on this machine, so it gets the platform's own path
     // form; the browser gets POSIX paths back.
-    result = await lsp.query({ operation, filePath: platform.toNative(filePath), position, workspaceRoot })
+    result = await lsp.query({ operation, filePath: platform.toNative(queryPath), position, workspaceRoot })
   } catch (error) {
     // The seam reports its own stable codes; hand them to the browser verbatim.
     const code = typeof error?.code === 'string' ? error.code : 'lsp-failed'
@@ -3102,6 +3277,9 @@ function symbolsModule(packageName) {
       }
     })()
     symbolsModulePromises.set(packageName, pending)
+    void pending.then((loaded) => {
+      if (loaded === null && symbolsModulePromises.get(packageName) === pending) symbolsModulePromises.delete(packageName)
+    })
   }
   return pending
 }
@@ -3147,7 +3325,11 @@ export async function symbolsWorkspace(payload) {
   if (info.size > 4_000_000) return { ok: false, reason: 'too-large' }
   const key = `${absolute}|${info.mtimeMs}|${info.size}`
   const cached = symbolsCache.get(key)
-  if (cached !== undefined) return { ok: true, symbols: cached }
+  if (cached !== undefined) {
+    symbolsCache.delete(key)
+    symbolsCache.set(key, cached)
+    return { ok: true, symbols: cached }
+  }
   try {
     const text = await readFile(absolute, 'utf8')
     await module.prepareSymbols()
@@ -3393,7 +3575,7 @@ export function sameWorkspaceRoot(left, right) {
  * points outside is outside, however its text reads.
  *
  * Used for every place a request names a path: the workspace-relative paths of
- * the file routes, the LSP `filePath`, and the screenshot `copyOf`.
+ * the file routes and the LSP `filePath`.
  */
 export function insideRoot(root, target) {
   if (typeof root !== 'string' || typeof target !== 'string') return false
@@ -3606,7 +3788,7 @@ export function accessRefusal(ctx, request) {
 /**
  * Whether the payload belongs to the Session's own workspace and mode.
  *
- * A route that needs no workspace (a capability probe, a screenshot) may omit
+ * A route that needs no workspace (a capability probe) may omit
  * `workspaceRoot`; every file route states it, and a stated root must be the
  * live Session's own root. The mode decides the few host-changing routes.
  */
@@ -3669,26 +3851,30 @@ function createHandler(ctx) {
         return
       }
       pathname = new URL(request.url ?? '/', 'http://dsh-ide.internal').pathname
-      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_SCREENSHOT && pathname !== ROUTE_SCREEN_PERMISSION && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_SYMBOLS && pathname !== ROUTE_PLUGIN_UPDATE && pathname !== ROUTE_GIT) {
+      if (pathname !== ROUTE_LSP && pathname !== ROUTE_GREP && pathname !== ROUTE_DIFF && pathname !== ROUTE_JAR && pathname !== ROUTE_STATUS && pathname !== ROUTE_BLAME && pathname !== ROUTE_DOCTOR && pathname !== ROUTE_KINDS && pathname !== ROUTE_LOG && pathname !== ROUTE_REFS && pathname !== ROUTE_PATCH && pathname !== ROUTE_TEXT && pathname !== ROUTE_DIAG && pathname !== ROUTE_LSP_UPDATE && pathname !== ROUTE_LSP_BUDGET && pathname !== ROUTE_LSP_DETECT && pathname !== ROUTE_SYMBOLS && pathname !== ROUTE_PLUGIN_UPDATE && pathname !== ROUTE_GIT) {
         writeJson(response, 404, { ok: false, error: { code: 'not-found', message: 'unknown route' } })
         return
       }
-      // The editor sends the finished image back when copying it: that body is
-      // the picture, not a command, so it gets its own ceiling.
-      const payload = await readJsonBody(
-        request,
-        pathname === ROUTE_SCREENSHOT ? MAX_SCREENSHOT_BODY_BYTES : MAX_BODY_BYTES,
-      )
+      const payload = await readJsonBody(request, MAX_BODY_BYTES)
       // Everything below reads or reports on the workspace, so the payload must
       // name the live Session and its own root.
       // 插件自身更新是应用级操作：不读写工作区，没有会话也能查版本、装新版本。
-      const refused = pathname === ROUTE_PLUGIN_UPDATE ? undefined : await scopeRefusal(ctx, payload, pathname)
+      // 插件自更新和语言服务预算都是应用级设置，不属于当前会话工作区。
+      const refused = pathname === ROUTE_PLUGIN_UPDATE || pathname === ROUTE_LSP_BUDGET
+        ? undefined
+        : await scopeRefusal(ctx, payload, pathname)
       if (refused !== undefined) {
         refuse(response, refused, pathname)
         return
       }
+      // A closed browser connection cancels a running ripgrep search instead
+      // of leaving the process to finish work nobody will read.
+      const requestAbort = new AbortController()
+      response.once('close', () => {
+        if (!response.writableEnded) requestAbort.abort()
+      })
       const value = pathname === ROUTE_GREP
-        ? await grepWorkspace(payload)
+        ? await grepWorkspace(payload, requestAbort.signal)
         : pathname === ROUTE_DIFF
           ? await diffWorkspace(payload)
           : pathname === ROUTE_JAR
@@ -3711,12 +3897,10 @@ function createHandler(ctx) {
                 ? fileText(payload)
               : pathname === ROUTE_DIAG
                 ? diagnosticsReport(payload)
-              : pathname === ROUTE_SCREENSHOT
-                ? await captureScreen(payload)
-              : pathname === ROUTE_SCREEN_PERMISSION
-                ? await openScreenPermission()
               : pathname === ROUTE_LSP_UPDATE
                 ? await lspUpdateCommand(payload)
+              : pathname === ROUTE_LSP_BUDGET
+                ? await lspSourceJarBudgetCommand(ctx, payload)
               : pathname === ROUTE_LSP_DETECT
                 ? detectLanguageServers(payload)
               : pathname === ROUTE_SYMBOLS
@@ -3826,19 +4010,14 @@ export function apply(ctx) {
   }), 'dsh-ide-window: theme route')
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
-    path: ROUTE_SCREENSHOT,
-    handler,
-  }), 'dsh-ide-window: screenshot route')
-  ctx.effect(() => ctx.webServer.register({
-    kind: 'prefix',
-    path: ROUTE_SCREEN_PERMISSION,
-    handler,
-  }), 'dsh-ide-window: screen permission route')
-  ctx.effect(() => ctx.webServer.register({
-    kind: 'prefix',
     path: ROUTE_LSP_UPDATE,
     handler,
   }), 'dsh-ide-window: lsp update route')
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: ROUTE_LSP_BUDGET,
+    handler,
+  }), 'dsh-ide-window: lsp budget route')
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: ROUTE_LSP_DETECT,

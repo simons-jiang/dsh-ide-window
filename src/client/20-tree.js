@@ -19,6 +19,9 @@ const IDE_INDENT = 14
  * from asking twice. `''` means "asked, no declaration found".
  */
 const ideJavaKinds = new Map()
+const ideJavaKindsPending = new Set()
+const IDE_JAVA_KINDS_TTL_MS = 30000
+const IDE_JAVA_KINDS_LIMIT = 2000
 
 /**
  * Ask the Host for the Java kinds of `paths` that are not cached yet.
@@ -28,9 +31,15 @@ const ideJavaKinds = new Map()
  */
 function ideRequestJavaKinds(root, paths, done) {
   const wanted = new Set()
+  const pendingKeys = []
   for (const path of paths) {
     if (typeof path !== 'string' || !path.endsWith('.java')) continue
-    if (ideJavaKinds.has(`${root}|${path}`)) continue
+    const key = `${root}|${path}`
+    const cached = ideJavaKinds.get(key)
+    if (cached !== undefined && Date.now() - cached.at < IDE_JAVA_KINDS_TTL_MS) continue
+    if (ideJavaKindsPending.has(key)) continue
+    ideJavaKindsPending.add(key)
+    pendingKeys.push(key)
     wanted.add(path)
   }
   if (wanted.size === 0) return
@@ -41,15 +50,27 @@ function ideRequestJavaKinds(root, paths, done) {
   for (let index = 0; index < missing.length; index += 120) batches.push(missing.slice(index, index + 120))
   void (async () => {
     let answered = false
-    for (const batch of batches) {
-      const found = await ideKindsQuery(root, batch)
-      if (found.ok !== true) continue
-      answered = true
-      for (const rel of batch) {
-        ideJavaKinds.set(`${root}|${rel}`, typeof found.kinds[rel] === 'string' ? found.kinds[rel] : '')
+    try {
+      for (const batch of batches) {
+        const found = await ideKindsQuery(root, batch)
+        if (found.ok !== true) continue
+        answered = true
+        for (const rel of batch) {
+          ideJavaKinds.set(`${root}|${rel}`, {
+            kind: typeof found.kinds[rel] === 'string' ? found.kinds[rel] : '',
+            at: Date.now(),
+          })
+          while (ideJavaKinds.size > IDE_JAVA_KINDS_LIMIT) {
+            const oldest = ideJavaKinds.keys().next()
+            if (oldest.done === true) break
+            ideJavaKinds.delete(oldest.value)
+          }
+        }
       }
+    } finally {
+      for (const key of pendingKeys) ideJavaKindsPending.delete(key)
+      if (answered) done()
     }
-    if (answered) done()
   })()
 }
 
@@ -86,7 +107,7 @@ function IdeTreeRow({ entry, depth, node, state, store, tr }) {
   const isDir = entry.type === 'directory'
   const open = isDir && state.expanded.includes(entry.path)
   const active = !isDir && state.activePath === entry.path
-  const javaKind = isDir ? '' : ideJavaKinds.get(`${state.rootPath}|${entry.path}`) ?? ''
+  const javaKind = isDir ? '' : ideJavaKinds.get(`${state.rootPath}|${entry.path}`)?.kind ?? ''
   const vcs = isDir ? '' : ideVcsClass(state.vcs?.[entry.path])
   const depthPx = 8 + depth * IDE_INDENT
   return h('div', {
@@ -347,17 +368,29 @@ function IdeTree({ store, state, tr }) {
 
 /** The drag handle between the tree and the editor. */
 function IdeResizer({ store, state, tr }) {
+  const dragRef = useRef(null)
+  useEffect(() => () => dragRef.current?.abort(), [])
   const begin = (event) => {
     event.preventDefault()
     const startX = event.clientX
     const startWidth = state.treeWidth
-    const move = (moveEvent) => store.setTreeWidth(startWidth + (moveEvent.clientX - startX))
-    const stop = () => {
-      globalThis.removeEventListener('pointermove', move)
-      globalThis.removeEventListener('pointerup', stop)
+    let nextWidth = startWidth
+    const controller = new AbortController()
+    dragRef.current?.abort()
+    dragRef.current = controller
+    const move = (moveEvent) => {
+      nextWidth = startWidth + (moveEvent.clientX - startX)
+      store.setTreeWidth(nextWidth, false)
     }
-    globalThis.addEventListener('pointermove', move)
-    globalThis.addEventListener('pointerup', stop)
+    const stop = () => {
+      if (controller.signal.aborted) return
+      controller.abort()
+      if (dragRef.current === controller) dragRef.current = null
+      store.setTreeWidth(nextWidth, true)
+    }
+    globalThis.addEventListener('pointermove', move, { signal: controller.signal })
+    globalThis.addEventListener('pointerup', stop, { signal: controller.signal })
+    globalThis.addEventListener('pointercancel', stop, { signal: controller.signal })
   }
   return h('div', {
     className: 'iw-resizer',
@@ -605,7 +638,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
     })
     items.push({ key: 'diff', icon: IdeLayersIcon, label: tr('treeDiff'), run: then(() => ideShowPatch(store, tr, root, path, 'HEAD', '')) })
     items.push({ key: 'history', icon: IdeClockIcon, label: tr('treeHistory'), run: then(() => ideShowLog(store, tr, root, path, 'history')) })
-    items.push({ key: 'revision', icon: IdeArrowLeftIcon, label: tr('treeCompareRevision'), run: then(() => ideShowLog(store, tr, root, path, 'revision')) })
+    items.push({ key: 'revision', icon: IdeMenuArrowLeftIcon, label: tr('treeCompareRevision'), run: then(() => ideShowLog(store, tr, root, path, 'revision')) })
     items.push({ key: 'ref', icon: IdeStackIcon, label: tr('treeCompareRef'), run: then(() => ideShowRefs(store, tr, root, path)) })
   }
   // A directory now leads the menu with a separator, which would be a stray line.

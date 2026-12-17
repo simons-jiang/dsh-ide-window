@@ -82,7 +82,10 @@ async function ideGrepQuery(root, query, options = {}) {
       signal,
     })
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') throw error
+    if (error instanceof Error && error.name === 'AbortError') {
+      if (signal !== undefined) return { ok: false, error: 'aborted' }
+      throw error
+    }
     return { ok: false, error: 'network' }
   }
   const parsed = await response.json().catch(() => null)

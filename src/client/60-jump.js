@@ -78,8 +78,8 @@ function ideDecodeSegment(segment) {
  */
 function ideRelativeWorkspacePath(absolute, root, fallback) {
   if (typeof absolute === 'string' && absolute !== '' && typeof root === 'string' && root !== '') {
-    if (absolute === root) return ''
-    if (absolute.startsWith(`${root}/`)) return absolute.slice(root.length + 1)
+    const relative = ideRelativeTo(root, absolute)
+    if (relative !== null) return relative
   }
   return typeof fallback === 'string' ? fallback : ''
 }
@@ -92,8 +92,10 @@ function ideParseFileAddress(address) {
   const segments = body.split('/').map(ideDecodeSegment)
   const scope = segments[0]
   if (scope === 'absolute') {
-    const path = segments.slice(1).join('/')
-    return path === '' ? undefined : { scope: 'absolute', sessionId: '', path: `/${path}` }
+    const path = idePlatform.toPosix(segments.slice(1).join('/'))
+    if (path === '') return undefined
+    const absolute = /^[A-Za-z]:\//.test(path) || path.startsWith('/') ? path : `/${path}`
+    return { scope: 'absolute', sessionId: '', path: absolute }
   }
   if (scope === 'session') {
     const sessionId = segments[1]

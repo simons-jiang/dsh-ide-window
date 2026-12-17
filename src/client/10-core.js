@@ -1094,6 +1094,38 @@ function ideSessionBody(body) {
 }
 
 /**
+ * 把「依赖与源码」里的 jar 预算同步给 dsh-lsp-java。
+ *
+ * 语言服务读的是 lsp-stdio 的 `initializationOptions.sourceJarBudget`，浏览器
+ * 的 localStorage 它看不到；所以这里仍然由客户端调宿主路由，用 configEditor
+ * 把同一个值写进去。这个值不另设 UI，唯一的入口是依赖与源码的 jarBudget。
+ */
+async function ideLspBudgetQuery(action, budget) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-budget', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody(budget === undefined ? { action } : { action, budget })),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) {
+      return {
+        ok: false,
+        error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        code: typeof parsed.error?.code === 'string' ? parsed.error.code : '',
+      }
+    }
+    return { ok: true, value: parsed.value ?? {} }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'network' }
+  }
+}
+
+/**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
  */
@@ -1178,11 +1210,6 @@ function ideCreateStore(refs) {
     theme: typeof prefs.theme === 'string' ? prefs.theme : '',
     /** Whether the palette popup is open (rendered at panel level, not in the bar). */
     themeMenu: false,
-    /**
-     * Screenshot dialog: `null` when closed, otherwise
-     * `{ phase: 'editing' | 'error', dataUrl?, path?, code?, message? }`.
-     */
-    screenshot: null,
     /** Editor and tree font sizes, in px, shared by the whole workspace. */
     codeFontSize: Number.isFinite(prefs.codeFontSize) ? prefs.codeFontSize : 12.5,
     /** 行高倍数（1.0–3.0，默认 1.6）——像素值由 `ideCodeLineHeightPx` 算。 */
@@ -1327,6 +1354,11 @@ function ideCreateStore(refs) {
   let searchTimer
   /** Monotonic token: only the newest search may apply its answer. */
   let searchToken = 0
+  /** Every workspace restart invalidates in-flight reads; per-path ids stop older answers too. */
+  let readEpoch = 0
+  let readRequestSeq = 0
+  const dirRequests = new Map()
+  const tabRequests = new Map()
   /** Pending debounced save of the visible state. */
   let viewTimer
   /** Auto-dismiss timer for the current toast. */
@@ -1349,6 +1381,10 @@ function ideCreateStore(refs) {
         void error
       }
     }
+  }
+  /** Update state without notifying subscribers: for data only the store reads. */
+  const patchSilent = (next) => {
+    state = { ...state, ...next }
   }
 
   /** Message kinds the toast knows; unknown strings fall back to `info`. */
@@ -1424,12 +1460,15 @@ function ideCreateStore(refs) {
     if (face === undefined || sessionId === null || sessionId === undefined) return
     if (state.rootPath === '') return
     if (dirOf(path).status === 'loading' && options.force !== true) return
+    const requestId = ++readRequestSeq
+    dirRequests.set(path, requestId)
+    const epoch = readEpoch
     putDir(path, { status: 'loading', error: '' })
     // `list` accepts an absolute path, and the Host refuses an empty one
     // (`gateway/bad-request: path is required`), so the root is addressed by
     // its absolute form. The response's own `path` is workspace-relative.
     const result = await ideCall(face, 'list', [sessionId, ideAbs(state.rootPath, path), new AbortController().signal])
-    if (disposed) return
+    if (disposed || epoch !== readEpoch || dirRequests.get(path) !== requestId) return
     if (!result.ok) {
       putDir(path, { status: 'error', entries: [], error: result.error })
       return
@@ -1515,8 +1554,9 @@ function ideCreateStore(refs) {
     // 工作区外的文件（openExternal 打开的）不参与 VCS：问 /dsh-ide/diff 只会
     // 拿到 400 invalid-scope，色带本来就是空的。
     if (/^(?:\/|[A-Za-z]:\/)/.test(path)) return
+    const epoch = readEpoch
     const found = await ideDiffQuery(root, path)
-    if (disposed) return
+    if (disposed || epoch !== readEpoch || state.rootPath !== root) return
     const tab = state.tabs.find((entry) => entry.path === path)
     if (tab === undefined || tab.version !== version) return
     putTab(path, {
@@ -1528,6 +1568,7 @@ function ideCreateStore(refs) {
   }
 
   async function loadTabFile(tab, options = {}) {
+    if (tab.kind === 'jar' || String(tab.path ?? '').startsWith('#jar#')) return
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) {
@@ -1540,6 +1581,9 @@ function ideCreateStore(refs) {
       putTab(tab.path, { status: 'error', error: 'no-workspace-root' })
       return
     }
+    const requestId = ++readRequestSeq
+    tabRequests.set(tab.path, requestId)
+    const epoch = readEpoch
     const absolutePath = ideAbs(state.rootPath, tab.path)
     const startedAt = ideNow()
     putTab(tab.path, { status: options.silent === true ? 'ready' : 'loading', error: options.silent === true ? tab.error : '' })
@@ -1553,7 +1597,7 @@ function ideCreateStore(refs) {
       // No `limit`: the Host fills in its configured maximum, and a larger one
       // would be refused as `gateway/bad-request: limit must be at most …`.
       const result = await ideCall(face, 'read', [sessionId, absolutePath, { offset }, new AbortController().signal])
-      if (disposed) return
+      if (disposed || epoch !== readEpoch || tabRequests.get(tab.path) !== requestId) return
       if (!result.ok) {
         putTab(tab.path, { status: 'error', error: result.error })
         return
@@ -1617,6 +1661,12 @@ function ideCreateStore(refs) {
    */
   function restart(options = {}) {
     clearNoticeTimer()
+    readEpoch += 1
+    if (searchTimer !== undefined) {
+      clearTimeout(searchTimer)
+      searchTimer = undefined
+    }
+    searchToken += 1
     for (const [path] of watchers) unwatchDir(path)
     tabByAbsolute.clear()
     if (options.keepView === true) {
@@ -1632,6 +1682,7 @@ function ideCreateStore(refs) {
     if (state.rootPath !== '') void refreshGit({ force: true })
     if (options.keepView === true) {
       for (const tab of state.tabs) {
+        if (tab.kind === 'jar') continue
         tabByAbsolute.set(ideAbs(state.rootPath, tab.path), tab.path)
         void loadTabFile(tab)
       }
@@ -1896,8 +1947,9 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 }) })
-    restart({ restore: true })
+    const rootChanged = nextRoot !== state.rootPath
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(rootChanged ? { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 } : {}) })
+    restart(rootChanged ? { restore: true } : { keepView: state.tabs.length > 0 })
   }
 
   /** Adopt the absolute workspace root the Session list reports for that Session. */
@@ -1916,7 +1968,15 @@ function ideCreateStore(refs) {
    * 甚至跳出工作区（用户要求换工作区时清空历史）。
    */
   function clearedNavigation() {
-    return { historyBack: [], historyForward: [], cursor: null, scroll: {}, lastSymbol: null }
+    return {
+      historyBack: [],
+      historyForward: [],
+      cursor: null,
+      scroll: {},
+      lastSymbol: null,
+      filter: '',
+      search: { status: 'idle', query: '', matches: [], truncated: false, error: '' },
+    }
   }
 
   /** Expand or collapse one directory; expansion subscribes it to changes. */
@@ -2063,7 +2123,9 @@ function ideCreateStore(refs) {
     if (typeof path !== 'string' || path === '') return
     if (!Number.isFinite(top) || top < 0) return
     if (state.scroll[path] === top) return
-    patch({ scroll: { ...state.scroll, [path]: Math.round(top) } })
+    // Scroll offsets are read back only by currentPosition/reveal. Notifying
+    // every subscriber here would re-render the whole panel while reading.
+    patchSilent({ scroll: { ...state.scroll, [path]: Math.round(top) } })
   }
 
   /** Mark a `reveal` line as already applied, so a remount restores the scroll. */
@@ -2164,14 +2226,17 @@ function ideCreateStore(refs) {
    * `refreshGit({ force: true })` 立刻更新。
    */
   let gitReadAt = 0
+  let gitReadSeq = 0
+  let gitInfoAt = 0
   async function refreshGit(options = {}) {
     const root = state.rootPath
     if (root === '') return
     const now = Date.now()
     if (options.force !== true && now - gitReadAt < 4000) return
     gitReadAt = now
+    const seq = ++gitReadSeq
     const found = await ideGitRequest(root, 'info')
-    if (disposed || state.rootPath !== root) return
+    if (disposed || state.rootPath !== root || seq !== gitReadSeq) return
     if (found.ok !== true) {
       patch({ git: { ...ideEmptyGit(), loaded: true, error: found.code } })
       return
@@ -2188,7 +2253,9 @@ function ideCreateStore(refs) {
   function afterGitWrite() {
     patch({ gitWindowRev: (state.gitWindowRev ?? 0) + 1 })
     refreshAll()
-    void refreshGit({ force: true })
+    // Write responses already carry the fresh info and setGitInfo just applied
+    // it; fetching the same status again is an unnecessary second round trip.
+    if (Date.now() - gitInfoAt > 500) void refreshGit({ force: true })
   }
 
   function refreshAll() {
@@ -2480,10 +2547,10 @@ function ideCreateStore(refs) {
   }
 
   /** Resize the tree column. */
-  function setTreeWidth(width) {
+  function setTreeWidth(width, persist = true) {
     const next = ideClamp(Math.round(width), 190, 560)
     patch({ treeWidth: next })
-    ideWritePrefs({ treeWidth: next })
+    if (persist !== false) ideWritePrefs({ treeWidth: next })
   }
 
   /**
@@ -2498,12 +2565,15 @@ function ideCreateStore(refs) {
     patch({ filter })
     if (searchTimer !== undefined) clearTimeout(searchTimer)
     const query = filter.trim()
+    const token = ++searchToken
     if (query === '') {
-      searchToken += 1
       patch({ search: { status: 'idle', query: '', matches: [], truncated: false, error: '' } })
       return
     }
-    searchTimer = setTimeout(() => { void runSearch(query) }, IDE_SEARCH_DEBOUNCE_MS)
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined
+      void runSearch(query, token)
+    }, IDE_SEARCH_DEBOUNCE_MS)
   }
 
   /**
@@ -2512,7 +2582,7 @@ function ideCreateStore(refs) {
    * Shared by the tree's search box and the palette; callers own their own
    * staleness handling.
    */
-  async function searchFiles(query) {
+  async function searchFiles(query, signal) {
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) {
@@ -2523,15 +2593,14 @@ function ideCreateStore(refs) {
       excludedPaths: [],
       includeHidden: false,
       respectGitignore: true,
-    }, new AbortController().signal])
+    }, signal ?? new AbortController().signal])
     if (!result.ok) return { ok: false, error: result.error }
     const matches = (result.value.matches ?? []).filter((entry) => entry.type === 'file')
     return { ok: true, matches, truncated: result.value.truncated === true }
   }
 
   /** Run one workspace search and apply it if it is still the newest one. */
-  async function runSearch(query) {
-    const token = ++searchToken
+  async function runSearch(query, token = ++searchToken) {
     patch({ search: { status: 'loading', query, matches: [], truncated: false, error: '' } })
     const found = await searchFiles(query)
     if (token !== searchToken || disposed) return
@@ -2576,9 +2645,10 @@ function ideCreateStore(refs) {
     // 只认跳转落点会出错：用户在第 50 行双击跳走时，`reveal` 可能还是上一次
     // 跳转留下的第 25 行，回退就会选中 import 行（用户实测）。
     const cursor = state.cursor
+    const pendingReveal = typeof tab.reveal === 'number' && tab.reveal > 0 && tab.revealApplied !== tab.reveal
     const line = cursor !== null && cursor !== undefined && cursor.path === tab.path && cursor.line > 0
       ? cursor.line
-      : (typeof tab.reveal === 'number' && tab.reveal > 0
+      : (pendingReveal
         ? tab.reveal
         : (typeof top === 'number' && top > 0 ? ideLineAtOffset(top) : 1))
     return {
@@ -2737,8 +2807,6 @@ function ideCreateStore(refs) {
     /** Turn reference interception on or off (persisted). */
     /** Open or close the palette popup. */
     setThemeMenu: (themeMenu) => patch({ themeMenu }),
-    /** Show, replace or clear the screenshot dialog. */
-    setScreenshot: (screenshot) => patch({ screenshot }),
     /** Switch the panel palette; an empty id goes back to the DSH colours. */
     setTheme: (theme) => {
       ideWritePrefs({ theme })
@@ -2824,6 +2892,12 @@ function ideCreateStore(refs) {
       ideJarBudgetPref = next
       ideWritePrefs({ jarBudget: next })
       patch({ jarBudget: next })
+      // 同一个预算也是 dsh-lsp-java 的 sourceJarBudget；写到 lsp-stdio 的
+      // initializationOptions 后它会重启。没有单独的语言服务设置。
+      void ideLspBudgetQuery('set', next).then((result) => {
+        if (result.ok === true) return
+        showNotice(storeTranslate('settingsJarBudgetLspSyncFailed', { error: String(result.error ?? 'failed') }), 'warning')
+      })
     },
     /** Remember the repository the Host detected (settings hint only). */
     setMavenRepoDetected: (mavenRepoDetected, mavenRepoDetectedExists = true) => {
@@ -2883,6 +2957,8 @@ function ideCreateStore(refs) {
     afterGitWrite,
     setGitInfo: (info) => {
       if (info === null || typeof info !== 'object') return
+      gitInfoAt = Date.now()
+      gitReadAt = gitInfoAt
       patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
     },
     setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
@@ -2915,16 +2991,16 @@ function ideCreateStore(refs) {
      * 决定——中间那栏必须留够放提交图的地方；CSS 那侧还有一层 `min(…, %)`
      * 兜底，窗口变窄时两栏会自己收缩，不会把中栏挤没。
      */
-    setGitWindowLeftWidth: (width) => {
+    setGitWindowLeftWidth: (width, persist = true) => {
       const next = ideClamp(Number(width) || 210, 120, 900)
+      if (persist !== false) ideWritePrefs({ gitWindowLeftWidth: next })
       if (next === state.gitWindowLeftWidth) return
-      ideWritePrefs({ gitWindowLeftWidth: next })
       patch({ gitWindowLeftWidth: next })
     },
-    setGitWindowRightWidth: (width) => {
+    setGitWindowRightWidth: (width, persist = true) => {
       const next = ideClamp(Number(width) || 318, 160, 900)
+      if (persist !== false) ideWritePrefs({ gitWindowRightWidth: next })
       if (next === state.gitWindowRightWidth) return
-      ideWritePrefs({ gitWindowRightWidth: next })
       patch({ gitWindowRightWidth: next })
     },
     /**

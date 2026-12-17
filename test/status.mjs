@@ -10,7 +10,7 @@
  * These fixtures are the exact shapes `git status --porcelain=v1 -z` prints,
  * including the rename/copy pair whose second field has no status prefix.
  */
-import { parseStatus, parseBlame, doctorReport, dshLayoutOf, lspPipelineReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine, symbolPackageOf } from '../index.js'
+import { parseStatus, parseBlame, doctorReport, dshLayoutOf, lspPipelineReport, parseJavaKind, parseCommitLog, parseGitRefs, logWorkspace, refsWorkspace, patchWorkspace, fileText, jarBudgetOf, relativize, grepFallback, findRipgrepUnder, ripgrepBases, compareLspVersions, shellCommandLine, shellArgv, symbolPackageOf, lspSourceJarBudgetCommand, LSP_SOURCE_JAR_BUDGET_DEFAULT } from '../index.js'
 import { macPlatform, windowsPlatform, platform } from '../platform/index.js'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -207,6 +207,21 @@ const nul = (fields) => fields.map((field) => `${field}\0`).join('')
   const head = log.rows[0].sha
   const patch = await patchWorkspace({ workspaceRoot: repo, path: 'index.js', base: `${head}^`, target: head })
   check(patch.text.startsWith('diff --git') && patch.text.includes('index.js'), 'a commit patch is returned', patch.text.slice(0, 48))
+  const injectionTarget = join(tmpdir(), `dsh-ide-patch-injection-${Date.now()}.txt`)
+  let injected
+  try {
+    await patchWorkspace({ workspaceRoot: repo, path: 'index.js', base: `--output=${injectionTarget}` })
+  } catch (error) {
+    injected = error.code
+  }
+  check(injected === 'invalid-revision' && !existsSync(injectionTarget), 'a revision cannot smuggle a Git option into the patch command', String(injected))
+  let injectedTarget
+  try {
+    await patchWorkspace({ workspaceRoot: repo, path: 'index.js', base: 'HEAD', target: `--output=${injectionTarget}` })
+  } catch (error) {
+    injectedTarget = error.code
+  }
+  check(injectedTarget === 'invalid-revision' && !existsSync(injectionTarget), 'a target revision cannot smuggle a Git option either', String(injectedTarget))
   const refsList = await refsWorkspace({ workspaceRoot: repo })
   check(refsList.rows.some((row) => row.kind === 'branch'), 'branches are listed', String(refsList.rows.length))
   const copy = fileText({ workspaceRoot: repo, path: 'package.json' })
@@ -297,6 +312,10 @@ check(compareLspVersions('1.2.3', '1.2.3') === 0, 'equal versions compare equal'
 check(compareLspVersions('0.0.2', '0.0.10') < 0, 'numbers compare numerically, not as text')
 check(compareLspVersions('1.0.0', '0.9.9') > 0, 'a bigger minor wins')
 check(compareLspVersions('', '0.0.1') < 0, 'an unknown installed version is older')
+check(compareLspVersions('1.0.0-rc.1', '1.0.0') < 0, 'a prerelease is older than its release')
+check(compareLspVersions('1.0.0', '1.0.0-rc.1') > 0, 'the stable release beats its candidate')
+check(compareLspVersions('1.0.0-rc.2', '1.0.0-rc.10') < 0, 'prerelease numbers compare numerically')
+check(compareLspVersions('1.0.0+build.1', '1.0.0') === 0, 'build metadata is ignored')
 
 console.log('\n升级失败要能把命令原样贴出来')
 check(shellCommandLine('npm', ['install', 'dsh-lsp-java@0.0.2', '--prefix', '/Users/x/.local/lib/dsh-lsp'])
@@ -307,6 +326,10 @@ check(shellCommandLine('npm', ['install', '--prefix', '/Users/x/My Dir'])
   'an argument with a space is quoted')
 check(shellCommandLine('npm.cmd', ['install', '-g', 'dsh-lsp-java@latest']) === 'npm.cmd install -g dsh-lsp-java@latest',
   'the Windows launcher keeps its own name')
+const quotedPrefix = shellArgv('npm.cmd', ['install', '--prefix', 'C:\\Users\\John Doe\\app'], true)
+check(quotedPrefix[2] === '"C:\\Users\\John Doe\\app"', 'a Windows shell argument with spaces is quoted', quotedPrefix[2])
+check(shellArgv('npm.cmd', ['--prefix', 'C:\\a&b'], true)[1] === '"C:\\a&b"', 'Windows shell arguments quote cmd metacharacters')
+check(shellArgv('npm', ['install', '--prefix', '/tmp/a b'], false)[2] === '/tmp/a b', 'macOS arguments are untouched')
 
 console.log('\n/dsh-ide/symbols 的扩展名 → 语言服务器包')
 check(symbolPackageOf('src/A.java') === 'dsh-lsp-java', '.java goes to dsh-lsp-java')
@@ -314,6 +337,59 @@ check(symbolPackageOf('src/A.kt') === 'dsh-lsp-kotlin', '.kt goes to dsh-lsp-kot
 check(symbolPackageOf('src/build.gradle.kts') === 'dsh-lsp-kotlin', '.kts goes to dsh-lsp-kotlin')
 check(symbolPackageOf('src/A.PHP') === 'dsh-lsp-php', 'the extension match is case-insensitive')
 check(symbolPackageOf('README.md') === '' && symbolPackageOf('Makefile') === '', 'a file without a mapped extension is unsupported')
+
+console.log('\n语言服务的 sourceJarBudget：设置读写经过 configEditor')
+{
+  check(LSP_SOURCE_JAR_BUDGET_DEFAULT === 3000, 'the sourceJarBudget default is 3000', String(LSP_SOURCE_JAR_BUDGET_DEFAULT))
+  const entry = {
+    options: {
+      id: 'lsp-stdio',
+      name: '@deepseek-ai/dsh-lsp-stdio',
+      config: {
+        servers: {
+          java: { command: 'node', initializationOptions: { keep: true } },
+          typescript: { command: 'tsserver' },
+        },
+      },
+    },
+    fiber: {},
+  }
+  let edits = 0
+  const editor = {
+    entries: () => [entry],
+    edit: async (target, change) => {
+      edits += 1
+      const next = change(structuredClone(target.options.config), {})
+      target.options.config = next
+      entry.fiber.effectiveConfig = next
+    },
+  }
+  const ctx = { get: (name) => (name === 'configEditor' ? editor : undefined) }
+  const initial = await lspSourceJarBudgetCommand(ctx, { action: 'get' })
+  check(initial.editable === true && initial.budget === 3000, 'reading reports the default before any override', JSON.stringify(initial))
+  const saved = await lspSourceJarBudgetCommand(ctx, { action: 'set', budget: 4200 })
+  check(saved.budget === 4200, 'setting returns the applied budget', JSON.stringify(saved))
+  check(entry.options.config.servers.java.initializationOptions.sourceJarBudget === 4200,
+    'the budget lands in the Java server initializationOptions', JSON.stringify(entry.options.config))
+  check(entry.options.config.servers.java.initializationOptions.keep === true
+    && entry.options.config.servers.java.command === 'node'
+    && entry.options.config.servers.typescript.command === 'tsserver',
+  'setting preserves the other Java options and every other server')
+  check(edits === 1, 'one edit is one configEditor call', String(edits))
+  const unchanged = await lspSourceJarBudgetCommand(ctx, { action: 'set', budget: 4200 })
+  check(unchanged.changed === false && edits === 1, 'setting the same value does not reload the language server')
+  const clamped = await lspSourceJarBudgetCommand(ctx, { action: 'set', budget: 1 })
+  check(clamped.budget === 100, 'a too-small budget is clamped to the lower bound', String(clamped.budget))
+  let invalid = ''
+  try {
+    await lspSourceJarBudgetCommand(ctx, { action: 'set', budget: 'nope' })
+  } catch (error) {
+    invalid = error.code
+  }
+  check(invalid === 'invalid-budget', 'a non-numeric budget is refused', invalid)
+  const noEditor = await lspSourceJarBudgetCommand({ get: () => undefined }, { action: 'get' })
+  check(noEditor.editable === false && noEditor.budget === 3000, 'a DSH without configEditor still reports the default', JSON.stringify(noEditor))
+}
 
 console.log(failures === 0 ? '\nall status checks passed' : `\n${failures} status check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

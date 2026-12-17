@@ -126,18 +126,6 @@ const IDE_SHORTCUTS = [
     action: 'find-in-file',
   },
   {
-    id: 'code-workspace.screenshot',
-    kind: 'key',
-    labelKey: 'shortcutScreenshot',
-    aliases: ['screenshot', 'capture', 'shot', '截图', '截屏'],
-    // ⌘⇧4 belongs to macOS itself, so the workspace uses its own combination.
-    defaults: {
-      desktop: { code: 'KeyS', modifiers: ['primary', 'shift'] },
-      web: { code: 'KeyS', modifiers: ['primary', 'shift'] },
-    },
-    action: 'screenshot',
-  },
-  {
     id: 'code-workspace.copy-reference-to-chat',
     kind: 'key',
     labelKey: 'shortcutCopyReference',

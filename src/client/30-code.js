@@ -1,14 +1,8 @@
 /**
- * The editor column: the tab strip, the breadcrumb and the virtualised source
- * view.
- *
- * Only the rows inside the viewport are mounted, so a several-thousand-line
- * file scrolls at the same cost as a short one — which matters here because the
- * agent rewrites files under the user's eyes and the panel must stay responsive
- * while that happens.
+ * The editor column: the tab strip, the breadcrumb and the source view.
  */
 
-/** Row height of the source view, matching `.iw-line` in the stylesheet. */
+/** Fallback row height when the CSS variable or a mounted row cannot be read. */
 const IDE_LINE_HEIGHT = 20
 
 /** Tab width used when measuring the widest line. */
@@ -182,8 +176,12 @@ function ideSymbolOfRun(run) {
   return undefined
 }
 
+/** Stable empty values keep memoized rows from re-rendering on every state patch. */
+const IDE_EMPTY_HITS = []
+const IDE_EMPTY_ANNOTATE = { label: '', band: 0 }
+
 /** One rendered source row. */
-function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current }) {
+const IdeCodeLine = React.memo(function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current }) {
   let column = 0
   const segments = ideFindSegments(runs, hits)
   const rendered = segments.map((run, order) => {
@@ -226,7 +224,7 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
     h('span', { key: 'src', className: 'iw-src' }, rendered),
     vision === undefined ? null : h('span', { key: 'vision', className: 'iw-vision' }, vision),
   ])
-}
+})
 
 /** Width of the usage popup, matching `.iw-pop` in the stylesheet. */
 const IDE_USAGE_POPUP_WIDTH = 500
@@ -623,12 +621,27 @@ function ideVisionCount(locations, path, line) {
 /** Counts and blame for one file version, keyed by `${root}|${path}|${version}`. */
 const ideVisionCounts = new Map()
 const ideBlames = new Map()
+const IDE_VISION_CACHE_LIMIT = 48
+const IDE_VISION_RETRY_MS = 30000
 
 /** Queries already issued, so scrolling never repeats one. */
 const ideVisionPending = new Set()
 
-/** Set when the LSP seam is absent, so the panel stops asking. */
-let ideVisionDisabled = false
+/** The LSP seam was absent; retry after a pause instead of disabling for the page lifetime. */
+let ideVisionDisabledUntil = 0
+
+/** Drop older versions of the same file and keep the module cache bounded. */
+function ideVisionPruneCache(cache, key) {
+  const prefix = key.slice(0, key.lastIndexOf('|') + 1)
+  for (const existing of [...cache.keys()]) {
+    if (existing !== key && existing.startsWith(prefix)) cache.delete(existing)
+  }
+  while (cache.size > IDE_VISION_CACHE_LIMIT) {
+    const oldest = cache.keys().next()
+    if (oldest.done === true) break
+    cache.delete(oldest.value)
+  }
+}
 
 /** Two declarations enriched at a time: the provider serialises queries anyway. */
 let ideVisionSlots = 2
@@ -794,8 +807,9 @@ function ideAnnotateRows(blames, lineCount, uncommittedLabel, untracked) {
 /** Fetch usage and implementation counts for the given declarations. */
 function ideRequestVision(store, tab, declarations, done) {
   const state = store.getState()
-  if (ideVisionDisabled || tab.kind === 'jar' || state.sessionId === null || state.rootPath === '') return
+  if (Date.now() < ideVisionDisabledUntil || tab.kind === 'jar' || state.sessionId === null || state.rootPath === '') return
   const key = ideVisionKey(state.rootPath, tab)
+  ideVisionPruneCache(ideVisionCounts, key)
   if (!ideVisionCounts.has(key)) ideVisionCounts.set(key, new Map())
   const filePath = ideAbs(state.rootPath, tab.path)
   for (const declaration of declarations) {
@@ -809,7 +823,7 @@ function ideRequestVision(store, tab, declarations, done) {
       let failed = false
       const fail = (error) => {
         failed = true
-        if (error?.code === 'lsp-unavailable') ideVisionDisabled = true
+        if (error?.code === 'lsp-unavailable') ideVisionDisabledUntil = Date.now() + IDE_VISION_RETRY_MS
         return { locations: [] }
       }
       try {
@@ -828,8 +842,11 @@ function ideRequestVision(store, tab, declarations, done) {
           const usages = ideVisionCount([...(references?.locations ?? []), ...contract], tab.path, line)
           const implemented = ideVisionCount(implementations?.locations, tab.path, line)
           // 缓存的是数字，不是句子：语言切换后同一份计数要能换成另一种文案。
-          ideVisionCounts.get(key).set(line, { usages, implemented })
-          done()
+          const bucket = ideVisionCounts.get(key)
+          if (bucket !== undefined) {
+            bucket.set(line, { usages, implemented })
+            done()
+          }
         }
       } finally {
         ideVisionPending.delete(id)
@@ -878,6 +895,7 @@ function ideRequestBlame(store, tab, done, options = {}) {
   const state = store.getState()
   if (tab.kind === 'jar' || state.rootPath === '') return
   const key = ideVisionKey(state.rootPath, tab)
+  ideVisionPruneCache(ideBlames, key)
   const id = `${key}|blame`
   const cached = ideBlames.get(key)
   if (options.force !== true && ideBlameIsFresh(cached, Date.now())) return
@@ -1119,7 +1137,19 @@ function IdeCodeView({ tab, tr, store, navigate }) {
   const pick = useCallback((path, line) => {
     setPopup(undefined)
     const opened = store.openAt(path, line)
-    store.setNotice(opened ? `→ ${ideBasename(path)}:${line}` : `${tr('jumpFailed')}: ${path}`)
+    if (opened) {
+      store.setNotice(`→ ${ideBasename(path)}:${line}`)
+      return
+    }
+    // 重载候选来自 sources jar 时（例如多个 `JSONUtil.toJsonStr`），路径是
+    // 外部 jar-sources 绝对路径，openAt 必然失败；和单结果一样走 jar 标签。
+    if (ideJarFqnOfLspSource({ path }) !== '') {
+      void openLspJarLocation({ path, line }).then((openedJar) => {
+        if (!openedJar) store.setNotice(`${tr('jumpFailed')}: ${path}`)
+      })
+      return
+    }
+    store.setNotice(`${tr('jumpFailed')}: ${path}`)
   }, [store, tr])
 
   const closePopup = useCallback(() => setPopup(undefined), [])
@@ -1220,18 +1250,15 @@ function IdeCodeView({ tab, tr, store, navigate }) {
           store.setNotice(`\u2192 ${ideBasename(locations[0].path)}:${locations[0].line} \u00b7 \u67e5\u8be2 ${queryMs ?? '?'}ms \u00b7 \u8f7d\u5165 ${loadMs ?? '?'}ms`)
           return
         }
-        // The server answered with a location outside the workspace — a
-        // dependency jar. The editor cannot open that path, but its sources are
-        // readable, so the fallbacks below still apply.
-        // 服务器已经正确解析到外部父类字段（Lombok 继承来的 reviserId），
-        // 只是它的路径在工作区外；先把这个 LSP 位置落成 jar 标签，别丢掉。
-        if (javaFallbacks && !declaresHere && await openLspJarField(locations[0], name)) return
-        // A type click (`extends BaseEntity`) must open that class, not ask for
-        // its subclasses: `goToImplementation` would answer with all 26 entities.
-        if (javaFallbacks && typePosition && await openLspJarLocation(locations[0])) return
-        // 对调用点来说，接口方法本身不是「实际执行的代码」：先问实现，
-        // 能落到工作区实现就打开；问不到再让后面的兜底决定是否提示找不到。
-        if (javaFallbacks && !declaresHere && !typePosition && await openImplementation(name, position, event)) return
+        // 路径含 `jar-sources/` 就是 dsh-lsp-java 给出的 jar 源码位置：FQN 和
+        // 行号都已经由 LSP 确定，直接开对应 jar 标签。类型、访问器和普通调用
+        // 走同一个入口，不再按访问器/typePosition 拆成多条 jar 分支；只有
+        // 普通调用点仍保留「先找实现」的规则（接口有实现时先跳到实现）。
+        if (javaFallbacks && ideJarFqnOfLspSource(locations[0]) !== '') {
+          const accessor = ideAccessorProperty(name) !== ''
+          if (!declaresHere && !typePosition && !accessor && await openImplementation(name, position, event)) return
+          if (await openLspJarLocation(locations[0])) return
+        }
       }
 
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
@@ -1684,28 +1711,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     return true
   }
 
-  /** Open an external LSP answer whose destination is a jar source field. */
-  const openLspJarField = async (location, name) => {
-    const property = ideAccessorProperty(name)
-    if (property === '' || typeof location?.path !== 'string') return false
-    const fqn = ideJarFqnOfLspSource(location)
-    if (fqn === '') return false
-    const found = await ideJarSourceQuery(fqn)
-    if (found.ok !== true || found.found !== true) return false
-    const lines = found.text.split('\n')
-    const index = Math.max(0, Number(location.line) - 1)
-    if (!ideIsFieldDeclaration(lines[index] ?? '', property)) return false
-    store.openJarSource({
-      className: fqn,
-      jar: found.jar,
-      text: found.text,
-      line: index + 1,
-    })
-    const jarFile = found.jar.split('/').pop() ?? ''
-    store.setNotice(`\u2192 ${jarFile} \u203a ${fqn.split('.').pop()}.java:${index + 1} \u00b7 ${tr('propertyLabel')}`)
-    return true
-  }
-
   const openFromJar = async (name, position, typePosition = false) => {
     // Where the owner comes from, in order of certainty:
     //   1. `Type::getX` states it in the line;
@@ -2039,7 +2044,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const element = scrollRef.current
     if (element === null || tab.status !== 'ready') return
     if (typeof reveal === 'number' && reveal > 0 && tab.revealApplied !== reveal) {
-      element.scrollTop = Math.max(0, (reveal - 1) * IDE_LINE_HEIGHT - Math.round(element.clientHeight / 3))
+      const state = store.getState()
+      const rowHeight = element.querySelector('.iw-line')?.getBoundingClientRect().height
+        || ideCodeLineHeightPx(state.codeFontSize, state.codeLineHeight)
+        || IDE_LINE_HEIGHT
+      element.scrollTop = Math.max(0, (reveal - 1) * rowHeight - Math.round(element.clientHeight / 3))
       store.setRevealApplied(tab.path, reveal)
       store.rememberScroll(tab.path, element.scrollTop)
       return
@@ -2120,13 +2129,13 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     key: index,
     index,
     runs: markedRuns[index],
-    hits: scan.perLine[index] ?? [],
+    hits: scan.perLine[index] ?? IDE_EMPTY_HITS,
     current: findIndex,
     lang,
     hit: index === hitIndex,
     vcs: changeKinds.get(index),
     vision: annotateRows === undefined ? visionRows.get(index + 1) : undefined,
-    annotate: annotateRows === undefined ? undefined : (annotateRows.get(index + 1) ?? { label: '', band: 0 }),
+    annotate: annotateRows === undefined ? undefined : (annotateRows.get(index + 1) ?? IDE_EMPTY_ANNOTATE),
   }))
 
   const code = h('div', {

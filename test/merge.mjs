@@ -89,6 +89,44 @@ const lines = (text) => text.split('\n')
   equal(ideMergeResult(plan, { g0: ['ours'] }, {}).lines, ['local'], 'accepting ours inserts its line')
 }
 
+// ── 零长度冲突不能卡住拼装 ───────────────────────────────────────
+{
+  const plan = ideMergePlan(lines('a\nc'), lines('a\nX\nc'), lines('a\nY\nc'))
+  equal(plan.groups[0].baseStart === 1 && plan.groups[0].baseEnd === 1, true, 'a same-point insertion conflict has a zero-length base range')
+  const result = ideMergeResult(plan, {}, {})
+  equal(result.lines, ['a', 'c'], 'an unresolved zero-length conflict keeps the base text')
+  equal(result.ranges, [{ start: 1, end: 1, groupId: 'g0' }], 'an unresolved zero-length conflict still reports its range')
+  equal(ideMergeResult(plan, { g0: ['ours'] }, {}).lines, ['a', 'X', 'c'], 'accepting a zero-length conflict cannot loop either')
+
+  const tail = ideMergePlan(lines('a'), lines('a\nX'), lines('a\nY'))
+  equal(tail.groups[0].baseEnd, 1, 'an insertion conflict at the end of the file is a zero-length group')
+  const tailResult = ideMergeResult(tail, {}, {})
+  equal(tailResult.lines, ['a'], 'an unresolved conflict at EOF keeps the base text')
+  equal(tailResult.ranges, [{ start: 1, end: 1, groupId: 'g0' }], 'an unresolved conflict at EOF is still reportable')
+}
+
+// ── 传递合并组要保留两侧未改动的行 ───────────────────────────────
+{
+  const base = lines('a\nb\nc\nd\ne\nf\ng')
+  const ours = lines('a\nB\nc\nd\nE\nf\ng')
+  const theirs = lines('a\nT\ng')
+  const plan = ideMergePlan(base, ours, theirs)
+  equal(plan.groups.length, 1, 'a large hunk overlapping two small hunks is one conflict group')
+  equal(plan.groups[0].oursLines, ['B', 'c', 'd', 'E', 'f'], 'the ours slice includes unchanged lines between its hunks')
+  const result = ideMergeResult(plan, { g0: ['ours'] }, {})
+  equal(result.lines, ours, 'accepting ours restores the whole ours version, not only its changed lines')
+}
+
+// ── 插入点与另一侧修改区起点相同会归入冲突组 ─────────────────────
+{
+  const plan = ideMergePlan(lines('a\nb\nc'), lines('a\nB\nc'), lines('a\nX\nb\nc'))
+  equal(plan.groups.length, 1, 'an insertion at the start of another change is not a second non-conflict group')
+  equal(plan.groups[0].conflict, true, 'that boundary case is a conflict')
+  equal(plan.groups[0].theirsLines, ['X', 'b'], 'the theirs slice starts with the inserted line and keeps the edited line')
+  equal(ideMergeResult(plan, { g0: ['ours'] }, {}).lines, ['a', 'B', 'c'], 'accepting ours keeps the local edit')
+  equal(ideMergeResult(plan, { g0: ['theirs'] }, {}).lines, ['a', 'X', 'b', 'c'], 'accepting theirs keeps the insertion and remote line')
+}
+
 if (failures > 0) {
   console.error(`${failures} merge check(s) failed`)
   process.exit(1)

@@ -88,12 +88,39 @@ function ideMergeHunksOverlap(a, b) {
     return a.baseStart === b.baseStart
   }
   if (a.baseStart === a.baseEnd) {
-    return a.baseStart > b.baseStart && a.baseStart < b.baseEnd
+    return a.baseStart >= b.baseStart && a.baseStart < b.baseEnd
   }
   if (b.baseStart === b.baseEnd) {
-    return b.baseStart > a.baseStart && b.baseStart < a.baseEnd
+    return b.baseStart >= a.baseStart && b.baseStart < a.baseEnd
   }
   return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd
+}
+
+/**
+ * One side's line boundary for a base line boundary.
+ *
+ * A transitive conflict group can span several hunks with unchanged lines
+ * between them. Slicing only the hunks loses those lines; mapping both edges
+ * through the hunks and slicing the side file keeps them.
+ */
+function ideMergeSideBoundary(hunks, boundary, upper = false) {
+  let basePos = 0
+  let sidePos = 0
+  for (const hunk of hunks) {
+    if (hunk.baseEnd < boundary) {
+      basePos = hunk.baseEnd
+      sidePos = hunk.sideEnd
+      continue
+    }
+    if (hunk.baseStart > boundary) break
+    if (hunk.baseStart === boundary) {
+      if (hunk.baseStart === hunk.baseEnd) return upper ? hunk.sideEnd : hunk.sideStart
+      return hunk.sideStart
+    }
+    if (boundary === hunk.baseEnd) return hunk.sideEnd
+    if (boundary < hunk.baseEnd) return hunk.sideStart + (boundary - hunk.baseStart)
+  }
+  return sidePos + (boundary - basePos)
 }
 
 /**
@@ -143,6 +170,10 @@ function ideMergePlan(baseLines, oursLines, theirsLines) {
     const theirs = hunks.filter((hunk) => hunk.side === 'theirs').sort((a, b) => a.sideStart - b.sideStart)
     const baseStart = Math.min(...hunks.map((hunk) => hunk.baseStart))
     const baseEnd = Math.max(...hunks.map((hunk) => hunk.baseEnd))
+    const oursStart = ideMergeSideBoundary(oursHunks, baseStart)
+    const oursEnd = ideMergeSideBoundary(oursHunks, baseEnd, true)
+    const theirsStart = ideMergeSideBoundary(theirsHunks, baseStart)
+    const theirsEnd = ideMergeSideBoundary(theirsHunks, baseEnd, true)
     return {
       id: `g${index}`,
       conflict: ours.length > 0 && theirs.length > 0,
@@ -150,8 +181,8 @@ function ideMergePlan(baseLines, oursLines, theirsLines) {
       baseEnd,
       oursHunks: ours,
       theirsHunks: theirs,
-      oursLines: ours.flatMap((hunk) => oursLines.slice(hunk.sideStart, hunk.sideEnd)),
-      theirsLines: theirs.flatMap((hunk) => theirsLines.slice(hunk.sideStart, hunk.sideEnd)),
+      oursLines: oursLines.slice(oursStart, oursEnd),
+      theirsLines: theirsLines.slice(theirsStart, theirsEnd),
     }
   }).sort((a, b) => a.baseStart - b.baseStart)
   groups.forEach((group, index) => { group.id = `g${index}` })
@@ -223,13 +254,21 @@ function ideMergeResult(plan, decisionMap, applied) {
       const start = lines.length
       for (let row = group.baseStart; row < group.baseEnd; row += 1) lines.push(baseLines[row])
       ranges.push({ start, end: lines.length, groupId: group.id })
-      i = group.baseEnd
-      continue
+      if (group.baseEnd > group.baseStart) {
+        i = group.baseEnd
+        continue
+      }
+      // A zero-length insertion conflict has no base line to skip; the range
+      // above records it, then the loop must still consume the current line.
     }
     lines.push(baseLines[i])
     i += 1
   }
   applyAt(baseLines.length)
+  const trailing = starts.get(baseLines.length)
+  if (trailing !== undefined) {
+    ranges.push({ start: lines.length, end: lines.length, groupId: trailing.id })
+  }
   return { lines, ranges, origins }
 }
 

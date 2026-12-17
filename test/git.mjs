@@ -447,5 +447,79 @@ try {
   }
 }
 
+// ── 工作区是仓库子目录：状态路径、提交与 commit-detail 都要相对工作区 ──
+{
+  const subBase = mkdtempSync(join(tmpdir(), 'dsh-ide-git-subdir-'))
+  const subRepo = join(subBase, 'repo')
+  mkdirSync(subRepo)
+  const gitSub = (args, cwd = subRepo) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`)
+    return result.stdout.trim()
+  }
+  try {
+    gitSub(['init', '-q'])
+    gitSub(['config', 'user.email', 'test@example.com'])
+    gitSub(['config', 'user.name', 'Test'])
+    mkdirSync(join(subRepo, 'web', 'api'), { recursive: true })
+    writeFileSync(join(subRepo, 'web', 'api', 'a.java'), 'one\n')
+    writeFileSync(join(subRepo, 'outside.txt'), 'outside\n')
+    gitSub(['add', '.'])
+    gitSub(['commit', '-qm', 'init'])
+    writeFileSync(join(subRepo, 'web', 'api', 'a.java'), 'one\ntwo\n')
+    writeFileSync(join(subRepo, 'outside.txt'), 'changed outside\n')
+
+    const workspace = join(subRepo, 'web')
+    const info = await gitCommand({ workspaceRoot: workspace, action: 'info' })
+    equal(info.files.length, 1, 'a subdirectory workspace only lists files inside it')
+    equal(info.files[0]?.path, 'api/a.java', 'a subdirectory status path is relative to the workspace')
+    const committed = await gitCommand({ workspaceRoot: workspace, action: 'commit', message: 'fix: subdir', paths: ['api/a.java'] })
+    equal(committed.files, 1, 'a subdirectory workspace can commit its own file')
+    const detail = await gitCommand({ workspaceRoot: workspace, action: 'commit-detail', hash: committed.sha })
+    equal(detail.files[0]?.path, 'api/a.java', 'a subdirectory commit detail is relative to the workspace')
+  } finally {
+    rmSync(subBase, { recursive: true, force: true })
+  }
+}
+
+// ── 非当前分支的上游可以和本地分支不同名：推送仍要落到它的上游分支 ──
+{
+  const pushBase = mkdtempSync(join(tmpdir(), 'dsh-ide-git-upstream-'))
+  const pushRepo = join(pushBase, 'repo')
+  const pushRemote = join(pushBase, 'remote.git')
+  mkdirSync(pushRepo)
+  const gitPush = (args, cwd = pushRepo) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr.trim()}`)
+    return result.stdout.trim()
+  }
+  try {
+    gitPush(['init', '-q'])
+    gitPush(['config', 'user.email', 'test@example.com'])
+    gitPush(['config', 'user.name', 'Test'])
+    writeFileSync(join(pushRepo, 'a.txt'), 'one\n')
+    gitPush(['add', '.'])
+    gitPush(['commit', '-qm', 'init'])
+    gitPush(['checkout', '-qb', 'topic'])
+    writeFileSync(join(pushRepo, 'a.txt'), 'two\n')
+    gitPush(['commit', '-qam', 'topic'])
+    gitPush(['checkout', '-q', '-'])
+    gitPush(['init', '--bare', '-q', pushRemote], pushBase)
+    gitPush(['remote', 'add', 'origin', pushRemote])
+    gitPush(['push', '-q', '-u', 'origin', 'topic:review/topic'])
+    gitPush(['branch', '--set-upstream-to=origin/review/topic', 'topic'])
+    gitPush(['checkout', '-q', 'topic'])
+    writeFileSync(join(pushRepo, 'a.txt'), 'three\n')
+    gitPush(['commit', '-qam', 'topic 2'])
+    gitPush(['checkout', '-q', '-'])
+    const pushed = await gitCommand({ workspaceRoot: pushRepo, action: 'push', branch: 'topic' })
+    equal(pushed.branch, 'topic', 'pushing a named branch uses that branch')
+    equal(gitPush(['ls-remote', '--heads', pushRemote, 'refs/heads/topic']), '', 'a renamed upstream does not create a same-named remote branch')
+    equal(gitPush(['ls-remote', '--heads', pushRemote, 'refs/heads/review/topic']) !== '', true, 'the configured upstream branch receives the push')
+  } finally {
+    rmSync(pushBase, { recursive: true, force: true })
+  }
+}
+
 console.log(failures === 0 ? '\nall git checks passed' : `\n${failures} git check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

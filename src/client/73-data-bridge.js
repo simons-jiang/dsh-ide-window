@@ -77,6 +77,9 @@ let ideDataWindowEnvResolve = null
 
 function ideDataWindowPickEnv(store, rows) {
   return new Promise((resolve) => {
+    // A second picker supersedes the first: release the old caller with null
+    // instead of leaving its promise pending forever.
+    if (ideDataWindowEnvResolve !== null) ideDataWindowEnvResolve(null)
     ideDataWindowEnvResolve = resolve
     store.setEnvPicker({ rows })
   })

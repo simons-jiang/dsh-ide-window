@@ -13,12 +13,17 @@
 # 用法：
 #   ./check-dsh-untouched.sh           校验
 #   ./check-dsh-untouched.sh --rebase  升级 DSH 后重设基线（确认过是官方升级再用）
-set -uo pipefail
+set -euo pipefail
 
 APP="${DSH_APP:-/Applications/DeepSeek Harness.app}"
 ASAR="$APP/Contents/Resources/app.asar"
 BASELINE="$(cd "$(dirname "$0")" && pwd)/.dsh-asar.sha256"
 fail=0
+
+if [ ! -f "$ASAR" ]; then
+  echo "✗ 找不到 app.asar：$ASAR"
+  exit 1
+fi
 
 echo "== 1/3 代码签名 =="
 if codesign --verify --deep --strict "$APP" 2>/dev/null; then
@@ -30,6 +35,10 @@ fi
 
 echo "== 2/3 app.asar 哈希 =="
 CURRENT=$(shasum -a 256 "$ASAR" | awk '{print $1}')
+if [[ ! "$CURRENT" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "   ✗ 无法读取 app.asar 的 SHA-256"
+  exit 1
+fi
 if [ "${1:-}" = "--rebase" ]; then
   echo "$CURRENT" > "$BASELINE"
   echo "   · 基线已重设为 ${CURRENT:0:16}…"
@@ -48,7 +57,7 @@ fi
 
 echo "== 3/3 包内可疑新文件 =="
 INSTALLED=$(stat -f "%Sm" -t "%Y-%m-%d %H:%M:%S" "$ASAR")
-THRESHOLD=$(date -j -f "%Y-%m-%d %H:%M:%S" "$INSTALLED" -v+1H "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo "$INSTALLED")
+THRESHOLD=$(date -j -f "%Y-%m-%d %H:%M:%S" "$INSTALLED" -v+1H "+%Y-%m-%d %H:%M:%S")
 echo "   安装时间: ${INSTALLED}（容忍安装后 1 小时内的写入）"
 SUSPECT=$(find "$APP" -type f -newermt "$THRESHOLD" 2>/dev/null | head -5 || true)
 if [ -z "$SUSPECT" ]; then

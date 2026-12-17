@@ -98,8 +98,8 @@ const buildIndex = async () => {
         name: PACKAGE,
         title: { en: 'Code workspace', zh: '代码工作区' },
         description: {
-          en: 'Turns the centre area into a code workspace: a workspace file tree, editor tabs, a live-updating source view with syntax colours, LSP navigation and a screenshot editor. The left navigation column hides while it is open; ⌘1 returns to the conversation and ⌘2 reopens the workspace.',
-          zh: '把中央区域切成代码工作区：工作区文件树、编辑标签页、带语法高亮的实时源码、LSP 跳转与截图编辑器。打开时自动收起左侧导航栏，⌘1 回对话、⌘2 再进工作区。',
+          en: 'Turns the centre area into a code workspace: a workspace file tree, editor tabs, a live-updating source view with syntax colours, LSP navigation and Git tools. The left navigation column hides while it is open; ⌘1 returns to the conversation and ⌘2 reopens the workspace.',
+          zh: '把中央区域切成代码工作区：工作区文件树、编辑标签页、带语法高亮的实时源码、LSP 跳转与 Git 工具。打开时自动收起左侧导航栏，⌘1 回对话、⌘2 再进工作区。',
         },
         icon: iconDataUrl(),
         author: 'simons-jiang',

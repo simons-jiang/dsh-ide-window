@@ -28,16 +28,6 @@
  * @property {string[]} ripgrepSuffixes     Binary paths inside the bundled packages.
  * @property {(path: string) => boolean} needsShell  `spawn` needs `shell: true`
  * @property {string} packageManagerCommand  The npm launcher (`npm` / `npm.cmd`).
- * @property {(path: string) => {command: string, args: string[]}} screenshotCommand
- *   Capture the whole screen into that PNG with an OS built-in tool.
-
- * @property {(input: string, output: string, quality: number, longEdge: number) => {command: string, args: string[]}} imageOptimizeCommand
- *   Shrink that PNG to a JPEG whose long edge is `longEdge` (1920 = 1080p on a
- *   16:9 screen; the editor keeps a larger capture to crop from), at `quality`.
- * @property {(path: string) => {command: string, args: string[]}} clipboardImageCommand
- *   Put that image file on the system clipboard.
- *   for this path (Windows blocks `.bat`/`.cmd` without it since CVE-2024-27980).
- * @property {(url: string) => { command: string, args: string[] }} openUrlCommand
  */
 
 /** Every member a platform implementation must carry. */
@@ -50,8 +40,4 @@ export const PLATFORM_METHODS = [
   'ripgrepSuffixes',
   'needsShell',
   'packageManagerCommand',
-  'openUrlCommand',
-  'screenshotCommand',
-  'imageOptimizeCommand',
-  'clipboardImageCommand',
 ]

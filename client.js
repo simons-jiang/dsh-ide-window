@@ -284,7 +284,8 @@ window.__ModuleLoader__.load({
     "settingsMavenRepoDetecting": "Detecting the repository…",
     "settingsMavenRepoMissingDir": "directory not found",
     "settingsJarBudget": "Jar source scan limit",
-    "settingsJarBudgetHint": "How many -sources.jar files one lookup may scan (default 3000, max 20000); raise it when a huge local repository keeps the sources of a dependency far down the list, at the cost of time",
+    "settingsJarBudgetHint": "How many -sources.jar files each dependency-source lookup and the Java language server may scan (default 3000, range 100–20000); raise it when a huge local repository keeps sources far down the list, at the cost of time. Changing it restarts the Java language server.",
+    "settingsJarBudgetLspSyncFailed": "Jar limit saved, but syncing it to the Java language server failed: {error}",
     "settingsLspGroup": "Language servers",
     "settingsLspJava": "dsh-lsp-java (Java navigation)",
     "settingsLspCopyCommand": "Copy command",
@@ -349,25 +350,6 @@ window.__ModuleLoader__.load({
     "theme_atom_one_light": "Atom One Light",
     "theme_solarized_light": "Solarized Light",
     "theme_intellij_light": "Classic Light",
-    "shortcutScreenshot": "Screenshot (can jump to chat)",
-    "shotBusy": "Capturing…",
-    "shotRetry": "Retry",
-    "shotFailed": "Screenshot failed",
-    "shotNoPermissionTitle": "Cannot capture: Screen Recording permission is missing",
-    "shotNoPermissionMac": "Enable DeepSeek Harness under System Settings → Privacy & Security → Screen Recording, then quit and reopen the app (the grant only applies after a relaunch).",
-    "shotNoPermissionWindows": "Windows needs no permission for this. Check that the screen is unlocked and no remote-desktop session or policy blocks capture, then retry.",
-    "shotOpenSettings": "Open System Settings",
-    "shotAttached": "Screenshot inserted into the conversation",
-    "shotCopied": "Screenshot copied to the clipboard",
-    "shotNoEditor": "Composer not found: the screenshot is on the clipboard, press ⌘V",
-    "shotOpenFailed": "Could not open System Settings. Open it manually: Privacy & Security → Screen Recording",
-    "paletteActionScreenshot": "Take a screenshot",
-    "shotTool_rect": "Box",
-    "shotTool_text": "Text",
-    "shotUndo": "Undo",
-    "shotTextPlaceholder": "Type, then press Enter",
-    "shotCopy": "Capture",
-    "shotJump": "Capture and open chat",
     "settingsNav": "Code workspace",
     "settingsCollapse": "Collapse",
     "treeOpenInDataWindow": "Open table in data window",
@@ -634,7 +616,6 @@ window.__ModuleLoader__.load({
     "settingsLspVersionNote": "{version} ({note})",
     "settingsLspCopyWithAction": "{copy} ({action})",
     "settingsMavenRepoInUseLine": "In use ({source}): ",
-    "shotFailedWith": "{failed}: {detail}",
     "lspServerIdJoin": "`, `",
     "lspPlaceholderNode": "<absolute node path>",
     "lspPlaceholderPrefix": "<global npm package directory>",
@@ -1178,7 +1159,8 @@ window.__ModuleLoader__.load({
     "settingsMavenRepoDetecting": "正在检测仓库位置…",
     "settingsMavenRepoMissingDir": "目录不存在",
     "settingsJarBudget": "jar 源码扫描上限",
-    "settingsJarBudgetHint": "查依赖源码时最多扫多少个 -sources.jar（默认 3000，上限 20000）；本地仓库很大、依赖源码排得很靠后时可以调大，代价是查找慢一点",
+    "settingsJarBudgetHint": "查依赖源码和 Java 语言服务时，每次最多扫多少个 -sources.jar（默认 3000，范围 100–20000）；本地仓库很大、依赖源码排得很靠后时可以调大，代价是查找慢一点。修改后会重启 Java 语言服务。",
+    "settingsJarBudgetLspSyncFailed": "jar 上限已生效，但同步给 Java 语言服务失败：{error}",
     "settingsLspGroup": "语言服务",
     "settingsLspJava": "dsh-lsp-java（Java 代码导航）",
     "settingsLspCopyCommand": "复制命令",
@@ -1243,25 +1225,6 @@ window.__ModuleLoader__.load({
     "theme_atom_one_light": "Atom One 浅色",
     "theme_solarized_light": "Solarized 浅色",
     "theme_intellij_light": "经典浅色",
-    "shortcutScreenshot": "截图（可跳转会话）",
-    "shotBusy": "正在截图…",
-    "shotRetry": "重试",
-    "shotFailed": "截图失败",
-    "shotNoPermissionTitle": "无法截图：缺少屏幕录制权限",
-    "shotNoPermissionMac": "请在「系统设置 → 隐私与安全性 → 屏幕录制」里勾选 DeepSeek Harness，然后完全退出并重新打开应用（授权后必须重启才生效）。",
-    "shotNoPermissionWindows": "Windows 截图不需要授权。请确认没有锁屏、远程桌面占用或企业策略拦截，然后重试。",
-    "shotOpenSettings": "打开系统设置",
-    "shotAttached": "已把截图插入对话",
-    "shotCopied": "截图已复制到剪贴板",
-    "shotNoEditor": "没找到对话框：截图已复制到剪贴板，按 ⌘V 粘贴",
-    "shotOpenFailed": "打不开系统设置，请手动打开：系统设置 → 隐私与安全性 → 屏幕录制",
-    "paletteActionScreenshot": "截图",
-    "shotTool_rect": "矩形",
-    "shotTool_text": "文字",
-    "shotUndo": "撤销",
-    "shotTextPlaceholder": "输入文字后回车",
-    "shotCopy": "截图",
-    "shotJump": "截图并跳转会话",
     "settingsNav": "代码工作区",
     "settingsCollapse": "收起",
     "treeOpenInDataWindow": "在数据窗口打开表",
@@ -1528,7 +1491,6 @@ window.__ModuleLoader__.load({
     "settingsLspVersionNote": "{version}（{note}）",
     "settingsLspCopyWithAction": "{copy}（{action}）",
     "settingsMavenRepoInUseLine": "当前使用（{source}）：",
-    "shotFailedWith": "{failed}：{detail}",
     "lspServerIdJoin": "`、`",
     "lspPlaceholderNode": "<node 绝对路径>",
     "lspPlaceholderPrefix": "<npm 全局包目录>",
@@ -2289,7 +2251,7 @@ html[data-windows-titlebar] .iw-root .iw-back-chat {
 .iw-line {
   display: flex;
   align-items: flex-start;
-  height: 20px;
+  height: var(--iw-code-line-height, 20px);
   min-width: 100%;
   white-space: pre;
 }
@@ -5586,171 +5548,6 @@ html.iw-select-code .iw-code .iw-vision {
 }
 .iw-theme-dot--follow { background: linear-gradient(135deg, #1b1d21 50%, #f3f4f6 50%); }
 
-/* ---- screenshot: veil, permission card, editor ---- */
-.iw-shot-veil {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 60;
-}
-.iw-shot-veil--editor {
-  flex-direction: column;
-  gap: 0;
-  padding: 0;
-  box-sizing: border-box;
-  background: #000;
-  outline: none;
-  overflow: hidden;
-}
-.iw-shot {
-  width: 420px;
-  max-width: calc(100% - 32px);
-  padding: 14px;
-  box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
-  border-radius: var(--dsw-radius-lg, 10px);
-  background: var(--dsw-alias-bg-layer-2, #23262c);
-  box-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.4));
-}
-.iw-shot-title {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-primary, #e6e8ec);
-}
-.iw-shot-guide {
-  margin-top: 8px;
-  color: var(--dsw-alias-label-secondary, #98a0ad);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.iw-shot-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-.iw-shot-actions--bar {
-  margin-top: 0;
-}
-.iw-shot-button,
-.iw-shot-primary {
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--dsw-radius-sm, 4px);
-  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
-  background: transparent;
-  color: var(--dsw-alias-label-primary, #e6e8ec);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.iw-shot-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.iw-shot-primary {
-  border-color: transparent;
-  background: var(--dsw-alias-brand-primary, #4f8cff);
-  color: #fff;
-}
-.iw-shot-button:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, 0.16));
-}
-.iw-shot-card {
-  position: fixed;
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 4px;
-  padding: 5px 6px;
-  box-sizing: border-box;
-  border-radius: var(--dsw-radius-md, 8px);
-  background: var(--dsw-alias-bg-layer-2, #23262c);
-  border: 1px solid var(--dsw-alias-border-l1, #2c3038);
-  box-shadow: var(--dsw-elevation-prominent, 0 10px 28px rgba(0, 0, 0, 0.45));
-  color: var(--dsw-alias-label-primary, #e6e8ec);
-  z-index: 62;
-}
-.iw-shot-tool,
-.iw-shot-card .iw-shot-button,
-.iw-shot-card .iw-shot-primary {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.iw-shot-card .iw-btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-  font-size: inherit;
-}
-.iw-shot-card .iw-sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 2px;
-  flex: 0 0 auto;
-  background: var(--dsw-alias-border-l1, #2c3038);
-}
-.iw-shot-grow {
-  flex: 1;
-}
-.iw-shot-hint {
-  color: var(--dsw-alias-label-secondary, #98a0ad);
-}
-.iw-shot-hint--top {
-  padding: 0 4px 2px;
-  text-align: center;
-}
-.iw-shot-stage {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  touch-action: none;
-  cursor: crosshair;
-}
-.iw-shot-frame {
-  position: relative;
-  display: block;
-  flex: 0 0 auto;
-}
-.iw-shot-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 4px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-}
-/* The text box has to sit *on* the picture without covering it: no fill, no
-   chrome, just a hairline so the caret has somewhere to live. Its colour is the
-   annotation colour, so what you type looks like the mark you will get. */
-.iw-shot-text {
-  position: absolute;
-  min-width: 0;
-  margin: 0;
-  padding: 1px 2px;
-  border: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
-  border-radius: 3px;
-  background: transparent;
-  color: currentColor;
-  font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif;
-  font-weight: 600;
-  line-height: 1.25;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-  caret-color: currentColor;
-  outline: none;
-}
-.iw-shot-text::placeholder {
-  color: currentColor;
-  opacity: 0.45;
-  font-weight: 400;
-}
-
 /* Full-size picture viewer over the card. */
 .iw-float-viewer {
   position: absolute;
@@ -7600,11 +7397,11 @@ function IdeLinkIcon({ size = 15 }) {
 }
 
 /** Menu glyphs: arrows, copy, layers and a lock, all 14px on the same grid. */
-function IdeArrowLeftIcon({ size = 13 }) {
+function IdeMenuArrowLeftIcon({ size = 13 }) {
   return ideSvg(size, [h('path', { key: 'a', d: 'M11 7H3M6.5 3.5 3 7l3.5 3.5' })])
 }
 
-function IdeArrowRightIcon({ size = 13 }) {
+function IdeMenuArrowRightIcon({ size = 13 }) {
   return ideSvg(size, [h('path', { key: 'a', d: 'M3 7h8M7.5 3.5 11 7l-3.5 3.5' })])
 }
 
@@ -7886,18 +7683,6 @@ const IDE_SHORTCUTS = [
       web: { code: 'KeyF', modifiers: ['primary'] },
     },
     action: 'find-in-file',
-  },
-  {
-    id: 'code-workspace.screenshot',
-    kind: 'key',
-    labelKey: 'shortcutScreenshot',
-    aliases: ['screenshot', 'capture', 'shot', '截图', '截屏'],
-    // ⌘⇧4 belongs to macOS itself, so the workspace uses its own combination.
-    defaults: {
-      desktop: { code: 'KeyS', modifiers: ['primary', 'shift'] },
-      web: { code: 'KeyS', modifiers: ['primary', 'shift'] },
-    },
-    action: 'screenshot',
   },
   {
     id: 'code-workspace.copy-reference-to-chat',
@@ -9333,6 +9118,38 @@ function ideSessionBody(body) {
 }
 
 /**
+ * 把「依赖与源码」里的 jar 预算同步给 dsh-lsp-java。
+ *
+ * 语言服务读的是 lsp-stdio 的 `initializationOptions.sourceJarBudget`，浏览器
+ * 的 localStorage 它看不到；所以这里仍然由客户端调宿主路由，用 configEditor
+ * 把同一个值写进去。这个值不另设 UI，唯一的入口是依赖与源码的 jarBudget。
+ */
+async function ideLspBudgetQuery(action, budget) {
+  const base = typeof document !== 'undefined' && typeof document.baseURI === 'string'
+    ? document.baseURI
+    : 'http://dsh.internal/'
+  try {
+    const response = await fetch(new URL('dsh-ide/lsp-budget', base).href, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody(budget === undefined ? { action } : { action, budget })),
+    })
+    const parsed = await response.json().catch(() => null)
+    if (parsed === null) return { ok: false, error: `http-${response.status}` }
+    if (parsed.ok !== true) {
+      return {
+        ok: false,
+        error: parsed.error?.message ?? parsed.error?.code ?? 'failed',
+        code: typeof parsed.error?.code === 'string' ? parsed.error.code : '',
+      }
+    }
+    return { ok: true, value: parsed.value ?? {} }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'network' }
+  }
+}
+
+/**
  * Build the store. `layoutRef` and `remoteRef` are resolved lazily so the store
  * can exist before those services are reachable.
  */
@@ -9417,11 +9234,6 @@ function ideCreateStore(refs) {
     theme: typeof prefs.theme === 'string' ? prefs.theme : '',
     /** Whether the palette popup is open (rendered at panel level, not in the bar). */
     themeMenu: false,
-    /**
-     * Screenshot dialog: `null` when closed, otherwise
-     * `{ phase: 'editing' | 'error', dataUrl?, path?, code?, message? }`.
-     */
-    screenshot: null,
     /** Editor and tree font sizes, in px, shared by the whole workspace. */
     codeFontSize: Number.isFinite(prefs.codeFontSize) ? prefs.codeFontSize : 12.5,
     /** 行高倍数（1.0–3.0，默认 1.6）——像素值由 `ideCodeLineHeightPx` 算。 */
@@ -9566,6 +9378,11 @@ function ideCreateStore(refs) {
   let searchTimer
   /** Monotonic token: only the newest search may apply its answer. */
   let searchToken = 0
+  /** Every workspace restart invalidates in-flight reads; per-path ids stop older answers too. */
+  let readEpoch = 0
+  let readRequestSeq = 0
+  const dirRequests = new Map()
+  const tabRequests = new Map()
   /** Pending debounced save of the visible state. */
   let viewTimer
   /** Auto-dismiss timer for the current toast. */
@@ -9588,6 +9405,10 @@ function ideCreateStore(refs) {
         void error
       }
     }
+  }
+  /** Update state without notifying subscribers: for data only the store reads. */
+  const patchSilent = (next) => {
+    state = { ...state, ...next }
   }
 
   /** Message kinds the toast knows; unknown strings fall back to `info`. */
@@ -9663,12 +9484,15 @@ function ideCreateStore(refs) {
     if (face === undefined || sessionId === null || sessionId === undefined) return
     if (state.rootPath === '') return
     if (dirOf(path).status === 'loading' && options.force !== true) return
+    const requestId = ++readRequestSeq
+    dirRequests.set(path, requestId)
+    const epoch = readEpoch
     putDir(path, { status: 'loading', error: '' })
     // `list` accepts an absolute path, and the Host refuses an empty one
     // (`gateway/bad-request: path is required`), so the root is addressed by
     // its absolute form. The response's own `path` is workspace-relative.
     const result = await ideCall(face, 'list', [sessionId, ideAbs(state.rootPath, path), new AbortController().signal])
-    if (disposed) return
+    if (disposed || epoch !== readEpoch || dirRequests.get(path) !== requestId) return
     if (!result.ok) {
       putDir(path, { status: 'error', entries: [], error: result.error })
       return
@@ -9754,8 +9578,9 @@ function ideCreateStore(refs) {
     // 工作区外的文件（openExternal 打开的）不参与 VCS：问 /dsh-ide/diff 只会
     // 拿到 400 invalid-scope，色带本来就是空的。
     if (/^(?:\/|[A-Za-z]:\/)/.test(path)) return
+    const epoch = readEpoch
     const found = await ideDiffQuery(root, path)
-    if (disposed) return
+    if (disposed || epoch !== readEpoch || state.rootPath !== root) return
     const tab = state.tabs.find((entry) => entry.path === path)
     if (tab === undefined || tab.version !== version) return
     putTab(path, {
@@ -9767,6 +9592,7 @@ function ideCreateStore(refs) {
   }
 
   async function loadTabFile(tab, options = {}) {
+    if (tab.kind === 'jar' || String(tab.path ?? '').startsWith('#jar#')) return
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) {
@@ -9779,6 +9605,9 @@ function ideCreateStore(refs) {
       putTab(tab.path, { status: 'error', error: 'no-workspace-root' })
       return
     }
+    const requestId = ++readRequestSeq
+    tabRequests.set(tab.path, requestId)
+    const epoch = readEpoch
     const absolutePath = ideAbs(state.rootPath, tab.path)
     const startedAt = ideNow()
     putTab(tab.path, { status: options.silent === true ? 'ready' : 'loading', error: options.silent === true ? tab.error : '' })
@@ -9792,7 +9621,7 @@ function ideCreateStore(refs) {
       // No `limit`: the Host fills in its configured maximum, and a larger one
       // would be refused as `gateway/bad-request: limit must be at most …`.
       const result = await ideCall(face, 'read', [sessionId, absolutePath, { offset }, new AbortController().signal])
-      if (disposed) return
+      if (disposed || epoch !== readEpoch || tabRequests.get(tab.path) !== requestId) return
       if (!result.ok) {
         putTab(tab.path, { status: 'error', error: result.error })
         return
@@ -9856,6 +9685,12 @@ function ideCreateStore(refs) {
    */
   function restart(options = {}) {
     clearNoticeTimer()
+    readEpoch += 1
+    if (searchTimer !== undefined) {
+      clearTimeout(searchTimer)
+      searchTimer = undefined
+    }
+    searchToken += 1
     for (const [path] of watchers) unwatchDir(path)
     tabByAbsolute.clear()
     if (options.keepView === true) {
@@ -9871,6 +9706,7 @@ function ideCreateStore(refs) {
     if (state.rootPath !== '') void refreshGit({ force: true })
     if (options.keepView === true) {
       for (const tab of state.tabs) {
+        if (tab.kind === 'jar') continue
         tabByAbsolute.set(ideAbs(state.rootPath, tab.path), tab.path)
         void loadTabFile(tab)
       }
@@ -10135,8 +9971,9 @@ function ideCreateStore(refs) {
     if (nextRoot === '') return
     const nextSession = typeof sessionId === 'string' && sessionId !== '' ? sessionId : state.sessionId
     if (nextRoot === state.rootPath && nextSession === state.sessionId) return
-    patch({ rootPath: nextRoot, sessionId: nextSession, ...(nextRoot === state.rootPath ? {} : { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 }) })
-    restart({ restore: true })
+    const rootChanged = nextRoot !== state.rootPath
+    patch({ rootPath: nextRoot, sessionId: nextSession, ...(rootChanged ? { ...clearedNavigation(), git: ideEmptyGit(), gitDialog: null, gitWindowOpen: state.gitWindowDefault, gitWindowBranch: '', gitWindowRev: 0 } : {}) })
+    restart(rootChanged ? { restore: true } : { keepView: state.tabs.length > 0 })
   }
 
   /** Adopt the absolute workspace root the Session list reports for that Session. */
@@ -10155,7 +9992,15 @@ function ideCreateStore(refs) {
    * 甚至跳出工作区（用户要求换工作区时清空历史）。
    */
   function clearedNavigation() {
-    return { historyBack: [], historyForward: [], cursor: null, scroll: {}, lastSymbol: null }
+    return {
+      historyBack: [],
+      historyForward: [],
+      cursor: null,
+      scroll: {},
+      lastSymbol: null,
+      filter: '',
+      search: { status: 'idle', query: '', matches: [], truncated: false, error: '' },
+    }
   }
 
   /** Expand or collapse one directory; expansion subscribes it to changes. */
@@ -10302,7 +10147,9 @@ function ideCreateStore(refs) {
     if (typeof path !== 'string' || path === '') return
     if (!Number.isFinite(top) || top < 0) return
     if (state.scroll[path] === top) return
-    patch({ scroll: { ...state.scroll, [path]: Math.round(top) } })
+    // Scroll offsets are read back only by currentPosition/reveal. Notifying
+    // every subscriber here would re-render the whole panel while reading.
+    patchSilent({ scroll: { ...state.scroll, [path]: Math.round(top) } })
   }
 
   /** Mark a `reveal` line as already applied, so a remount restores the scroll. */
@@ -10403,14 +10250,17 @@ function ideCreateStore(refs) {
    * `refreshGit({ force: true })` 立刻更新。
    */
   let gitReadAt = 0
+  let gitReadSeq = 0
+  let gitInfoAt = 0
   async function refreshGit(options = {}) {
     const root = state.rootPath
     if (root === '') return
     const now = Date.now()
     if (options.force !== true && now - gitReadAt < 4000) return
     gitReadAt = now
+    const seq = ++gitReadSeq
     const found = await ideGitRequest(root, 'info')
-    if (disposed || state.rootPath !== root) return
+    if (disposed || state.rootPath !== root || seq !== gitReadSeq) return
     if (found.ok !== true) {
       patch({ git: { ...ideEmptyGit(), loaded: true, error: found.code } })
       return
@@ -10427,7 +10277,9 @@ function ideCreateStore(refs) {
   function afterGitWrite() {
     patch({ gitWindowRev: (state.gitWindowRev ?? 0) + 1 })
     refreshAll()
-    void refreshGit({ force: true })
+    // Write responses already carry the fresh info and setGitInfo just applied
+    // it; fetching the same status again is an unnecessary second round trip.
+    if (Date.now() - gitInfoAt > 500) void refreshGit({ force: true })
   }
 
   function refreshAll() {
@@ -10719,10 +10571,10 @@ function ideCreateStore(refs) {
   }
 
   /** Resize the tree column. */
-  function setTreeWidth(width) {
+  function setTreeWidth(width, persist = true) {
     const next = ideClamp(Math.round(width), 190, 560)
     patch({ treeWidth: next })
-    ideWritePrefs({ treeWidth: next })
+    if (persist !== false) ideWritePrefs({ treeWidth: next })
   }
 
   /**
@@ -10737,12 +10589,15 @@ function ideCreateStore(refs) {
     patch({ filter })
     if (searchTimer !== undefined) clearTimeout(searchTimer)
     const query = filter.trim()
+    const token = ++searchToken
     if (query === '') {
-      searchToken += 1
       patch({ search: { status: 'idle', query: '', matches: [], truncated: false, error: '' } })
       return
     }
-    searchTimer = setTimeout(() => { void runSearch(query) }, IDE_SEARCH_DEBOUNCE_MS)
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined
+      void runSearch(query, token)
+    }, IDE_SEARCH_DEBOUNCE_MS)
   }
 
   /**
@@ -10751,7 +10606,7 @@ function ideCreateStore(refs) {
    * Shared by the tree's search box and the palette; callers own their own
    * staleness handling.
    */
-  async function searchFiles(query) {
+  async function searchFiles(query, signal) {
     const face = files()
     const sessionId = state.sessionId
     if (face === undefined || sessionId === null || sessionId === undefined) {
@@ -10762,15 +10617,14 @@ function ideCreateStore(refs) {
       excludedPaths: [],
       includeHidden: false,
       respectGitignore: true,
-    }, new AbortController().signal])
+    }, signal ?? new AbortController().signal])
     if (!result.ok) return { ok: false, error: result.error }
     const matches = (result.value.matches ?? []).filter((entry) => entry.type === 'file')
     return { ok: true, matches, truncated: result.value.truncated === true }
   }
 
   /** Run one workspace search and apply it if it is still the newest one. */
-  async function runSearch(query) {
-    const token = ++searchToken
+  async function runSearch(query, token = ++searchToken) {
     patch({ search: { status: 'loading', query, matches: [], truncated: false, error: '' } })
     const found = await searchFiles(query)
     if (token !== searchToken || disposed) return
@@ -10815,9 +10669,10 @@ function ideCreateStore(refs) {
     // 只认跳转落点会出错：用户在第 50 行双击跳走时，`reveal` 可能还是上一次
     // 跳转留下的第 25 行，回退就会选中 import 行（用户实测）。
     const cursor = state.cursor
+    const pendingReveal = typeof tab.reveal === 'number' && tab.reveal > 0 && tab.revealApplied !== tab.reveal
     const line = cursor !== null && cursor !== undefined && cursor.path === tab.path && cursor.line > 0
       ? cursor.line
-      : (typeof tab.reveal === 'number' && tab.reveal > 0
+      : (pendingReveal
         ? tab.reveal
         : (typeof top === 'number' && top > 0 ? ideLineAtOffset(top) : 1))
     return {
@@ -10976,8 +10831,6 @@ function ideCreateStore(refs) {
     /** Turn reference interception on or off (persisted). */
     /** Open or close the palette popup. */
     setThemeMenu: (themeMenu) => patch({ themeMenu }),
-    /** Show, replace or clear the screenshot dialog. */
-    setScreenshot: (screenshot) => patch({ screenshot }),
     /** Switch the panel palette; an empty id goes back to the DSH colours. */
     setTheme: (theme) => {
       ideWritePrefs({ theme })
@@ -11063,6 +10916,12 @@ function ideCreateStore(refs) {
       ideJarBudgetPref = next
       ideWritePrefs({ jarBudget: next })
       patch({ jarBudget: next })
+      // 同一个预算也是 dsh-lsp-java 的 sourceJarBudget；写到 lsp-stdio 的
+      // initializationOptions 后它会重启。没有单独的语言服务设置。
+      void ideLspBudgetQuery('set', next).then((result) => {
+        if (result.ok === true) return
+        showNotice(storeTranslate('settingsJarBudgetLspSyncFailed', { error: String(result.error ?? 'failed') }), 'warning')
+      })
     },
     /** Remember the repository the Host detected (settings hint only). */
     setMavenRepoDetected: (mavenRepoDetected, mavenRepoDetectedExists = true) => {
@@ -11122,6 +10981,8 @@ function ideCreateStore(refs) {
     afterGitWrite,
     setGitInfo: (info) => {
       if (info === null || typeof info !== 'object') return
+      gitInfoAt = Date.now()
+      gitReadAt = gitInfoAt
       patch({ git: { ...ideEmptyGit(), ...info, loaded: true, error: '' } })
     },
     setGitDialog: (gitDialog) => patch({ gitDialog: gitDialog ?? null }),
@@ -11154,16 +11015,16 @@ function ideCreateStore(refs) {
      * 决定——中间那栏必须留够放提交图的地方；CSS 那侧还有一层 `min(…, %)`
      * 兜底，窗口变窄时两栏会自己收缩，不会把中栏挤没。
      */
-    setGitWindowLeftWidth: (width) => {
+    setGitWindowLeftWidth: (width, persist = true) => {
       const next = ideClamp(Number(width) || 210, 120, 900)
+      if (persist !== false) ideWritePrefs({ gitWindowLeftWidth: next })
       if (next === state.gitWindowLeftWidth) return
-      ideWritePrefs({ gitWindowLeftWidth: next })
       patch({ gitWindowLeftWidth: next })
     },
-    setGitWindowRightWidth: (width) => {
+    setGitWindowRightWidth: (width, persist = true) => {
       const next = ideClamp(Number(width) || 318, 160, 900)
+      if (persist !== false) ideWritePrefs({ gitWindowRightWidth: next })
       if (next === state.gitWindowRightWidth) return
-      ideWritePrefs({ gitWindowRightWidth: next })
       patch({ gitWindowRightWidth: next })
     },
     /**
@@ -11577,6 +11438,9 @@ const IDE_INDENT = 14
  * from asking twice. `''` means "asked, no declaration found".
  */
 const ideJavaKinds = new Map()
+const ideJavaKindsPending = new Set()
+const IDE_JAVA_KINDS_TTL_MS = 30000
+const IDE_JAVA_KINDS_LIMIT = 2000
 
 /**
  * Ask the Host for the Java kinds of `paths` that are not cached yet.
@@ -11586,9 +11450,15 @@ const ideJavaKinds = new Map()
  */
 function ideRequestJavaKinds(root, paths, done) {
   const wanted = new Set()
+  const pendingKeys = []
   for (const path of paths) {
     if (typeof path !== 'string' || !path.endsWith('.java')) continue
-    if (ideJavaKinds.has(`${root}|${path}`)) continue
+    const key = `${root}|${path}`
+    const cached = ideJavaKinds.get(key)
+    if (cached !== undefined && Date.now() - cached.at < IDE_JAVA_KINDS_TTL_MS) continue
+    if (ideJavaKindsPending.has(key)) continue
+    ideJavaKindsPending.add(key)
+    pendingKeys.push(key)
     wanted.add(path)
   }
   if (wanted.size === 0) return
@@ -11599,15 +11469,27 @@ function ideRequestJavaKinds(root, paths, done) {
   for (let index = 0; index < missing.length; index += 120) batches.push(missing.slice(index, index + 120))
   void (async () => {
     let answered = false
-    for (const batch of batches) {
-      const found = await ideKindsQuery(root, batch)
-      if (found.ok !== true) continue
-      answered = true
-      for (const rel of batch) {
-        ideJavaKinds.set(`${root}|${rel}`, typeof found.kinds[rel] === 'string' ? found.kinds[rel] : '')
+    try {
+      for (const batch of batches) {
+        const found = await ideKindsQuery(root, batch)
+        if (found.ok !== true) continue
+        answered = true
+        for (const rel of batch) {
+          ideJavaKinds.set(`${root}|${rel}`, {
+            kind: typeof found.kinds[rel] === 'string' ? found.kinds[rel] : '',
+            at: Date.now(),
+          })
+          while (ideJavaKinds.size > IDE_JAVA_KINDS_LIMIT) {
+            const oldest = ideJavaKinds.keys().next()
+            if (oldest.done === true) break
+            ideJavaKinds.delete(oldest.value)
+          }
+        }
       }
+    } finally {
+      for (const key of pendingKeys) ideJavaKindsPending.delete(key)
+      if (answered) done()
     }
-    if (answered) done()
   })()
 }
 
@@ -11644,7 +11526,7 @@ function IdeTreeRow({ entry, depth, node, state, store, tr }) {
   const isDir = entry.type === 'directory'
   const open = isDir && state.expanded.includes(entry.path)
   const active = !isDir && state.activePath === entry.path
-  const javaKind = isDir ? '' : ideJavaKinds.get(`${state.rootPath}|${entry.path}`) ?? ''
+  const javaKind = isDir ? '' : ideJavaKinds.get(`${state.rootPath}|${entry.path}`)?.kind ?? ''
   const vcs = isDir ? '' : ideVcsClass(state.vcs?.[entry.path])
   const depthPx = 8 + depth * IDE_INDENT
   return h('div', {
@@ -11905,17 +11787,29 @@ function IdeTree({ store, state, tr }) {
 
 /** The drag handle between the tree and the editor. */
 function IdeResizer({ store, state, tr }) {
+  const dragRef = useRef(null)
+  useEffect(() => () => dragRef.current?.abort(), [])
   const begin = (event) => {
     event.preventDefault()
     const startX = event.clientX
     const startWidth = state.treeWidth
-    const move = (moveEvent) => store.setTreeWidth(startWidth + (moveEvent.clientX - startX))
-    const stop = () => {
-      globalThis.removeEventListener('pointermove', move)
-      globalThis.removeEventListener('pointerup', stop)
+    let nextWidth = startWidth
+    const controller = new AbortController()
+    dragRef.current?.abort()
+    dragRef.current = controller
+    const move = (moveEvent) => {
+      nextWidth = startWidth + (moveEvent.clientX - startX)
+      store.setTreeWidth(nextWidth, false)
     }
-    globalThis.addEventListener('pointermove', move)
-    globalThis.addEventListener('pointerup', stop)
+    const stop = () => {
+      if (controller.signal.aborted) return
+      controller.abort()
+      if (dragRef.current === controller) dragRef.current = null
+      store.setTreeWidth(nextWidth, true)
+    }
+    globalThis.addEventListener('pointermove', move, { signal: controller.signal })
+    globalThis.addEventListener('pointerup', stop, { signal: controller.signal })
+    globalThis.addEventListener('pointercancel', stop, { signal: controller.signal })
   }
   return h('div', {
     className: 'iw-resizer',
@@ -12163,7 +12057,7 @@ function IdeTreeMenu({ store, state, tr, onReferenceToChat }) {
     })
     items.push({ key: 'diff', icon: IdeLayersIcon, label: tr('treeDiff'), run: then(() => ideShowPatch(store, tr, root, path, 'HEAD', '')) })
     items.push({ key: 'history', icon: IdeClockIcon, label: tr('treeHistory'), run: then(() => ideShowLog(store, tr, root, path, 'history')) })
-    items.push({ key: 'revision', icon: IdeArrowLeftIcon, label: tr('treeCompareRevision'), run: then(() => ideShowLog(store, tr, root, path, 'revision')) })
+    items.push({ key: 'revision', icon: IdeMenuArrowLeftIcon, label: tr('treeCompareRevision'), run: then(() => ideShowLog(store, tr, root, path, 'revision')) })
     items.push({ key: 'ref', icon: IdeStackIcon, label: tr('treeCompareRef'), run: then(() => ideShowRefs(store, tr, root, path)) })
   }
   // A directory now leads the menu with a separator, which would be a stray line.
@@ -12429,16 +12323,10 @@ function IdeTreePopup({ store, state, tr }) {
 
 // ---- 30-code.js ----------------------------------------------------------
 /**
- * The editor column: the tab strip, the breadcrumb and the virtualised source
- * view.
- *
- * Only the rows inside the viewport are mounted, so a several-thousand-line
- * file scrolls at the same cost as a short one — which matters here because the
- * agent rewrites files under the user's eyes and the panel must stay responsive
- * while that happens.
+ * The editor column: the tab strip, the breadcrumb and the source view.
  */
 
-/** Row height of the source view, matching `.iw-line` in the stylesheet. */
+/** Fallback row height when the CSS variable or a mounted row cannot be read. */
 const IDE_LINE_HEIGHT = 20
 
 /** Tab width used when measuring the widest line. */
@@ -12612,8 +12500,12 @@ function ideSymbolOfRun(run) {
   return undefined
 }
 
+/** Stable empty values keep memoized rows from re-rendering on every state patch. */
+const IDE_EMPTY_HITS = []
+const IDE_EMPTY_ANNOTATE = { label: '', band: 0 }
+
 /** One rendered source row. */
-function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current }) {
+const IdeCodeLine = React.memo(function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current }) {
   let column = 0
   const segments = ideFindSegments(runs, hits)
   const rendered = segments.map((run, order) => {
@@ -12656,7 +12548,7 @@ function IdeCodeLine({ index, runs, hit, vcs, vision, annotate, hits, current })
     h('span', { key: 'src', className: 'iw-src' }, rendered),
     vision === undefined ? null : h('span', { key: 'vision', className: 'iw-vision' }, vision),
   ])
-}
+})
 
 /** Width of the usage popup, matching `.iw-pop` in the stylesheet. */
 const IDE_USAGE_POPUP_WIDTH = 500
@@ -13053,12 +12945,27 @@ function ideVisionCount(locations, path, line) {
 /** Counts and blame for one file version, keyed by `${root}|${path}|${version}`. */
 const ideVisionCounts = new Map()
 const ideBlames = new Map()
+const IDE_VISION_CACHE_LIMIT = 48
+const IDE_VISION_RETRY_MS = 30000
 
 /** Queries already issued, so scrolling never repeats one. */
 const ideVisionPending = new Set()
 
-/** Set when the LSP seam is absent, so the panel stops asking. */
-let ideVisionDisabled = false
+/** The LSP seam was absent; retry after a pause instead of disabling for the page lifetime. */
+let ideVisionDisabledUntil = 0
+
+/** Drop older versions of the same file and keep the module cache bounded. */
+function ideVisionPruneCache(cache, key) {
+  const prefix = key.slice(0, key.lastIndexOf('|') + 1)
+  for (const existing of [...cache.keys()]) {
+    if (existing !== key && existing.startsWith(prefix)) cache.delete(existing)
+  }
+  while (cache.size > IDE_VISION_CACHE_LIMIT) {
+    const oldest = cache.keys().next()
+    if (oldest.done === true) break
+    cache.delete(oldest.value)
+  }
+}
 
 /** Two declarations enriched at a time: the provider serialises queries anyway. */
 let ideVisionSlots = 2
@@ -13224,8 +13131,9 @@ function ideAnnotateRows(blames, lineCount, uncommittedLabel, untracked) {
 /** Fetch usage and implementation counts for the given declarations. */
 function ideRequestVision(store, tab, declarations, done) {
   const state = store.getState()
-  if (ideVisionDisabled || tab.kind === 'jar' || state.sessionId === null || state.rootPath === '') return
+  if (Date.now() < ideVisionDisabledUntil || tab.kind === 'jar' || state.sessionId === null || state.rootPath === '') return
   const key = ideVisionKey(state.rootPath, tab)
+  ideVisionPruneCache(ideVisionCounts, key)
   if (!ideVisionCounts.has(key)) ideVisionCounts.set(key, new Map())
   const filePath = ideAbs(state.rootPath, tab.path)
   for (const declaration of declarations) {
@@ -13239,7 +13147,7 @@ function ideRequestVision(store, tab, declarations, done) {
       let failed = false
       const fail = (error) => {
         failed = true
-        if (error?.code === 'lsp-unavailable') ideVisionDisabled = true
+        if (error?.code === 'lsp-unavailable') ideVisionDisabledUntil = Date.now() + IDE_VISION_RETRY_MS
         return { locations: [] }
       }
       try {
@@ -13258,8 +13166,11 @@ function ideRequestVision(store, tab, declarations, done) {
           const usages = ideVisionCount([...(references?.locations ?? []), ...contract], tab.path, line)
           const implemented = ideVisionCount(implementations?.locations, tab.path, line)
           // 缓存的是数字，不是句子：语言切换后同一份计数要能换成另一种文案。
-          ideVisionCounts.get(key).set(line, { usages, implemented })
-          done()
+          const bucket = ideVisionCounts.get(key)
+          if (bucket !== undefined) {
+            bucket.set(line, { usages, implemented })
+            done()
+          }
         }
       } finally {
         ideVisionPending.delete(id)
@@ -13308,6 +13219,7 @@ function ideRequestBlame(store, tab, done, options = {}) {
   const state = store.getState()
   if (tab.kind === 'jar' || state.rootPath === '') return
   const key = ideVisionKey(state.rootPath, tab)
+  ideVisionPruneCache(ideBlames, key)
   const id = `${key}|blame`
   const cached = ideBlames.get(key)
   if (options.force !== true && ideBlameIsFresh(cached, Date.now())) return
@@ -13549,7 +13461,19 @@ function IdeCodeView({ tab, tr, store, navigate }) {
   const pick = useCallback((path, line) => {
     setPopup(undefined)
     const opened = store.openAt(path, line)
-    store.setNotice(opened ? `→ ${ideBasename(path)}:${line}` : `${tr('jumpFailed')}: ${path}`)
+    if (opened) {
+      store.setNotice(`→ ${ideBasename(path)}:${line}`)
+      return
+    }
+    // 重载候选来自 sources jar 时（例如多个 `JSONUtil.toJsonStr`），路径是
+    // 外部 jar-sources 绝对路径，openAt 必然失败；和单结果一样走 jar 标签。
+    if (ideJarFqnOfLspSource({ path }) !== '') {
+      void openLspJarLocation({ path, line }).then((openedJar) => {
+        if (!openedJar) store.setNotice(`${tr('jumpFailed')}: ${path}`)
+      })
+      return
+    }
+    store.setNotice(`${tr('jumpFailed')}: ${path}`)
   }, [store, tr])
 
   const closePopup = useCallback(() => setPopup(undefined), [])
@@ -13650,18 +13574,15 @@ function IdeCodeView({ tab, tr, store, navigate }) {
           store.setNotice(`\u2192 ${ideBasename(locations[0].path)}:${locations[0].line} \u00b7 \u67e5\u8be2 ${queryMs ?? '?'}ms \u00b7 \u8f7d\u5165 ${loadMs ?? '?'}ms`)
           return
         }
-        // The server answered with a location outside the workspace — a
-        // dependency jar. The editor cannot open that path, but its sources are
-        // readable, so the fallbacks below still apply.
-        // 服务器已经正确解析到外部父类字段（Lombok 继承来的 reviserId），
-        // 只是它的路径在工作区外；先把这个 LSP 位置落成 jar 标签，别丢掉。
-        if (javaFallbacks && !declaresHere && await openLspJarField(locations[0], name)) return
-        // A type click (`extends BaseEntity`) must open that class, not ask for
-        // its subclasses: `goToImplementation` would answer with all 26 entities.
-        if (javaFallbacks && typePosition && await openLspJarLocation(locations[0])) return
-        // 对调用点来说，接口方法本身不是「实际执行的代码」：先问实现，
-        // 能落到工作区实现就打开；问不到再让后面的兜底决定是否提示找不到。
-        if (javaFallbacks && !declaresHere && !typePosition && await openImplementation(name, position, event)) return
+        // 路径含 `jar-sources/` 就是 dsh-lsp-java 给出的 jar 源码位置：FQN 和
+        // 行号都已经由 LSP 确定，直接开对应 jar 标签。类型、访问器和普通调用
+        // 走同一个入口，不再按访问器/typePosition 拆成多条 jar 分支；只有
+        // 普通调用点仍保留「先找实现」的规则（接口有实现时先跳到实现）。
+        if (javaFallbacks && ideJarFqnOfLspSource(locations[0]) !== '') {
+          const accessor = ideAccessorProperty(name) !== ''
+          if (!declaresHere && !typePosition && !accessor && await openImplementation(name, position, event)) return
+          if (await openLspJarLocation(locations[0])) return
+        }
       }
 
       // An annotation attribute (`@Log(name = "x")`) is a method on the annotation
@@ -14114,28 +14035,6 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     return true
   }
 
-  /** Open an external LSP answer whose destination is a jar source field. */
-  const openLspJarField = async (location, name) => {
-    const property = ideAccessorProperty(name)
-    if (property === '' || typeof location?.path !== 'string') return false
-    const fqn = ideJarFqnOfLspSource(location)
-    if (fqn === '') return false
-    const found = await ideJarSourceQuery(fqn)
-    if (found.ok !== true || found.found !== true) return false
-    const lines = found.text.split('\n')
-    const index = Math.max(0, Number(location.line) - 1)
-    if (!ideIsFieldDeclaration(lines[index] ?? '', property)) return false
-    store.openJarSource({
-      className: fqn,
-      jar: found.jar,
-      text: found.text,
-      line: index + 1,
-    })
-    const jarFile = found.jar.split('/').pop() ?? ''
-    store.setNotice(`\u2192 ${jarFile} \u203a ${fqn.split('.').pop()}.java:${index + 1} \u00b7 ${tr('propertyLabel')}`)
-    return true
-  }
-
   const openFromJar = async (name, position, typePosition = false) => {
     // Where the owner comes from, in order of certainty:
     //   1. `Type::getX` states it in the line;
@@ -14469,7 +14368,11 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const element = scrollRef.current
     if (element === null || tab.status !== 'ready') return
     if (typeof reveal === 'number' && reveal > 0 && tab.revealApplied !== reveal) {
-      element.scrollTop = Math.max(0, (reveal - 1) * IDE_LINE_HEIGHT - Math.round(element.clientHeight / 3))
+      const state = store.getState()
+      const rowHeight = element.querySelector('.iw-line')?.getBoundingClientRect().height
+        || ideCodeLineHeightPx(state.codeFontSize, state.codeLineHeight)
+        || IDE_LINE_HEIGHT
+      element.scrollTop = Math.max(0, (reveal - 1) * rowHeight - Math.round(element.clientHeight / 3))
       store.setRevealApplied(tab.path, reveal)
       store.rememberScroll(tab.path, element.scrollTop)
       return
@@ -14550,13 +14453,13 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     key: index,
     index,
     runs: markedRuns[index],
-    hits: scan.perLine[index] ?? [],
+    hits: scan.perLine[index] ?? IDE_EMPTY_HITS,
     current: findIndex,
     lang,
     hit: index === hitIndex,
     vcs: changeKinds.get(index),
     vision: annotateRows === undefined ? visionRows.get(index + 1) : undefined,
-    annotate: annotateRows === undefined ? undefined : (annotateRows.get(index + 1) ?? { label: '', band: 0 }),
+    annotate: annotateRows === undefined ? undefined : (annotateRows.get(index + 1) ?? IDE_EMPTY_ANNOTATE),
   }))
 
   const code = h('div', {
@@ -15776,12 +15679,39 @@ function ideMergeHunksOverlap(a, b) {
     return a.baseStart === b.baseStart
   }
   if (a.baseStart === a.baseEnd) {
-    return a.baseStart > b.baseStart && a.baseStart < b.baseEnd
+    return a.baseStart >= b.baseStart && a.baseStart < b.baseEnd
   }
   if (b.baseStart === b.baseEnd) {
-    return b.baseStart > a.baseStart && b.baseStart < a.baseEnd
+    return b.baseStart >= a.baseStart && b.baseStart < a.baseEnd
   }
   return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd
+}
+
+/**
+ * One side's line boundary for a base line boundary.
+ *
+ * A transitive conflict group can span several hunks with unchanged lines
+ * between them. Slicing only the hunks loses those lines; mapping both edges
+ * through the hunks and slicing the side file keeps them.
+ */
+function ideMergeSideBoundary(hunks, boundary, upper = false) {
+  let basePos = 0
+  let sidePos = 0
+  for (const hunk of hunks) {
+    if (hunk.baseEnd < boundary) {
+      basePos = hunk.baseEnd
+      sidePos = hunk.sideEnd
+      continue
+    }
+    if (hunk.baseStart > boundary) break
+    if (hunk.baseStart === boundary) {
+      if (hunk.baseStart === hunk.baseEnd) return upper ? hunk.sideEnd : hunk.sideStart
+      return hunk.sideStart
+    }
+    if (boundary === hunk.baseEnd) return hunk.sideEnd
+    if (boundary < hunk.baseEnd) return hunk.sideStart + (boundary - hunk.baseStart)
+  }
+  return sidePos + (boundary - basePos)
 }
 
 /**
@@ -15831,6 +15761,10 @@ function ideMergePlan(baseLines, oursLines, theirsLines) {
     const theirs = hunks.filter((hunk) => hunk.side === 'theirs').sort((a, b) => a.sideStart - b.sideStart)
     const baseStart = Math.min(...hunks.map((hunk) => hunk.baseStart))
     const baseEnd = Math.max(...hunks.map((hunk) => hunk.baseEnd))
+    const oursStart = ideMergeSideBoundary(oursHunks, baseStart)
+    const oursEnd = ideMergeSideBoundary(oursHunks, baseEnd, true)
+    const theirsStart = ideMergeSideBoundary(theirsHunks, baseStart)
+    const theirsEnd = ideMergeSideBoundary(theirsHunks, baseEnd, true)
     return {
       id: `g${index}`,
       conflict: ours.length > 0 && theirs.length > 0,
@@ -15838,8 +15772,8 @@ function ideMergePlan(baseLines, oursLines, theirsLines) {
       baseEnd,
       oursHunks: ours,
       theirsHunks: theirs,
-      oursLines: ours.flatMap((hunk) => oursLines.slice(hunk.sideStart, hunk.sideEnd)),
-      theirsLines: theirs.flatMap((hunk) => theirsLines.slice(hunk.sideStart, hunk.sideEnd)),
+      oursLines: oursLines.slice(oursStart, oursEnd),
+      theirsLines: theirsLines.slice(theirsStart, theirsEnd),
     }
   }).sort((a, b) => a.baseStart - b.baseStart)
   groups.forEach((group, index) => { group.id = `g${index}` })
@@ -15911,13 +15845,21 @@ function ideMergeResult(plan, decisionMap, applied) {
       const start = lines.length
       for (let row = group.baseStart; row < group.baseEnd; row += 1) lines.push(baseLines[row])
       ranges.push({ start, end: lines.length, groupId: group.id })
-      i = group.baseEnd
-      continue
+      if (group.baseEnd > group.baseStart) {
+        i = group.baseEnd
+        continue
+      }
+      // A zero-length insertion conflict has no base line to skip; the range
+      // above records it, then the loop must still consume the current line.
     }
     lines.push(baseLines[i])
     i += 1
   }
   applyAt(baseLines.length)
+  const trailing = starts.get(baseLines.length)
+  if (trailing !== undefined) {
+    ranges.push({ start: lines.length, end: lines.length, groupId: trailing.id })
+  }
   return { lines, ranges, origins }
 }
 
@@ -18875,13 +18817,12 @@ function IdeGitWindow({ store, state, tr, detached }) {
     event.preventDefault()
     const startY = event.clientY
     const startHeight = state.gitWindowHeight
+    const controller = new AbortController()
+    const stop = () => controller.abort()
     const move = (moveEvent) => store.setGitWindowHeight(startHeight - (moveEvent.clientY - startY))
-    const up = () => {
-      document.removeEventListener('mousemove', move)
-      document.removeEventListener('mouseup', up)
-    }
-    document.addEventListener('mousemove', move)
-    document.addEventListener('mouseup', up)
+    document.addEventListener('mousemove', move, { signal: controller.signal })
+    document.addEventListener('mouseup', stop, { signal: controller.signal })
+    globalThis.addEventListener('blur', stop, { signal: controller.signal })
   }
 
   /**
@@ -18899,25 +18840,32 @@ function IdeGitWindow({ store, state, tr, detached }) {
     const total = event.currentTarget.parentElement?.getBoundingClientRect().width ?? 0
     // 中间那栏至少留 320px；多算 4px 抵消两栏各自的 1px 分隔线与像素取整。
     const reserved = 324
+    const controller = new AbortController()
+    let nextWidth = side === 'left' ? startLeft : startRight
     const move = (moveEvent) => {
       const dx = moveEvent.clientX - startX
       if (side === 'left') {
         const max = Math.max(160, total - startRight - reserved)
-        store.setGitWindowLeftWidth(startLeft + dx > max ? max : startLeft + dx)
+        nextWidth = startLeft + dx > max ? max : startLeft + dx
+        store.setGitWindowLeftWidth(nextWidth, false)
       } else {
         const max = Math.max(200, total - startLeft - reserved)
         const next = startRight - dx
-        store.setGitWindowRightWidth(next > max ? max : next)
+        nextWidth = next > max ? max : next
+        store.setGitWindowRightWidth(nextWidth, false)
       }
     }
-    const up = () => {
-      document.removeEventListener('mousemove', move)
-      document.removeEventListener('mouseup', up)
+    const stop = () => {
+      if (controller.signal.aborted) return
+      controller.abort()
       document.body.style.cursor = ''
+      if (side === 'left') store.setGitWindowLeftWidth(nextWidth, true)
+      else store.setGitWindowRightWidth(nextWidth, true)
     }
     document.body.style.cursor = 'col-resize'
-    document.addEventListener('mousemove', move)
-    document.addEventListener('mouseup', up)
+    document.addEventListener('mousemove', move, { signal: controller.signal })
+    document.addEventListener('mouseup', stop, { signal: controller.signal })
+    globalThis.addEventListener('blur', stop, { signal: controller.signal })
   }
 
   /** 三栏之间的分隔条；左右各一条，样式相同。 */
@@ -19310,17 +19258,17 @@ function IdeSessionTracker({ store, useSessions, useWorkspaces }) {
   const workspaces = selectWorkspaces((snapshot) => snapshot)
   const target = ideResolveTarget(undefined, sessions, workspaces)
 
-  // `mounted` turns undefined the moment a global panel takes the main column;
-  // the remembered Session is what makes the panel survive that switch.
+  // Session and root move together: patching them separately restarted twice
+  // (loading the old root for the new Session first) when the user switched
+  // workspace. `enterProject` applies both in one patch and one restart.
   useEffect(() => {
-    if (typeof target.sessionId !== 'string') return
-    store.rememberSession(target.sessionId)
-  }, [target.sessionId, store])
-
-  useEffect(() => {
-    if (typeof target.root !== 'string' || target.root === '') return
-    store.setRoot(target.root)
-  }, [target.root, store])
+    if (typeof target.sessionId === 'string' && target.sessionId !== '') {
+      if (typeof target.root === 'string' && target.root !== '') store.enterProject(target.root, target.sessionId)
+      else store.rememberSession(target.sessionId)
+      return
+    }
+    if (typeof target.root === 'string' && target.root !== '') store.setRoot(target.root)
+  }, [target.sessionId, target.root, store])
 
   return null
 }
@@ -21033,8 +20981,8 @@ function IdeTabMenu({ store, state, tr, copy }) {
     { key: 'others', icon: IdeLayersIcon, label: tr('tabMenuCloseOthers'), run: () => store.closeOthers(path) },
     { key: 'all', icon: IdeStackIcon, label: tr('tabMenuCloseAll'), run: () => store.closeAllTabs() },
     { key: 'unmodified', icon: IdeDotIcon, label: tr('tabMenuCloseUnmodified'), run: () => store.closeUnmodified() },
-    { key: 'left', icon: IdeArrowLeftIcon, label: tr('tabMenuCloseLeft'), run: () => store.closeToLeft(path) },
-    { key: 'right', icon: IdeArrowRightIcon, label: tr('tabMenuCloseRight'), run: () => store.closeToRight(path) },
+    { key: 'left', icon: IdeMenuArrowLeftIcon, label: tr('tabMenuCloseLeft'), run: () => store.closeToLeft(path) },
+    { key: 'right', icon: IdeMenuArrowRightIcon, label: tr('tabMenuCloseRight'), run: () => store.closeToRight(path) },
     { key: 'readonly', icon: IdeLockIcon, label: tr('tabMenuCloseReadOnly'), run: () => store.closeReadOnly() },
     { key: 'sep1', separator: true },
     { key: 'context', icon: IdeAtIcon, label: tr('tabMenuAddToContext'), run: () => copy(`@${path}`) },
@@ -21327,8 +21275,8 @@ function ideDecodeSegment(segment) {
  */
 function ideRelativeWorkspacePath(absolute, root, fallback) {
   if (typeof absolute === 'string' && absolute !== '' && typeof root === 'string' && root !== '') {
-    if (absolute === root) return ''
-    if (absolute.startsWith(`${root}/`)) return absolute.slice(root.length + 1)
+    const relative = ideRelativeTo(root, absolute)
+    if (relative !== null) return relative
   }
   return typeof fallback === 'string' ? fallback : ''
 }
@@ -21341,8 +21289,10 @@ function ideParseFileAddress(address) {
   const segments = body.split('/').map(ideDecodeSegment)
   const scope = segments[0]
   if (scope === 'absolute') {
-    const path = segments.slice(1).join('/')
-    return path === '' ? undefined : { scope: 'absolute', sessionId: '', path: `/${path}` }
+    const path = idePlatform.toPosix(segments.slice(1).join('/'))
+    if (path === '') return undefined
+    const absolute = /^[A-Za-z]:\//.test(path) || path.startsWith('/') ? path : `/${path}`
+    return { scope: 'absolute', sessionId: '', path: absolute }
   }
   if (scope === 'session') {
     const sessionId = segments[1]
@@ -21420,13 +21370,18 @@ function ideLspUrl() {
  * @throws an Error whose `code` is the Host's stable failure code.
  */
 /**
- * Operations the server answered "not supported" for.
+ * Language + operation pairs the server answered "not supported" for.
  *
  * A JSON-RPC `-32601` (or a message saying so) will not change within a
  * session; asking again only produces another error banner and another wait
  * before the text fallback.
  */
 const ideLspUnsupported = new Set()
+
+/** Unsupported answers belong to one language server, not every language. */
+function ideLspUnsupportedKey(payload) {
+  return `${ideLangOf(payload?.filePath)}|${String(payload?.operation ?? '')}`
+}
 
 /** Whether one error means the server does not implement this operation. */
 function ideLspUnsupportedBy(error) {
@@ -21443,7 +21398,8 @@ async function ideLspQuery(payload, signal) {
     skipped.code = 'lsp-jar-source'
     throw skipped
   }
-  if (ideLspUnsupported.has(payload?.operation)) {
+  const unsupportedKey = ideLspUnsupportedKey(payload)
+  if (ideLspUnsupported.has(unsupportedKey)) {
     const skipped = new Error('operation not supported by the server')
     skipped.code = 'lsp-unsupported'
     throw skipped
@@ -21473,7 +21429,7 @@ async function ideLspQuery(payload, signal) {
     failure.code = parsed.error?.code ?? `http-${response.status}`
     failure.detail = parsed.error?.message ?? ''
     if (ideLspUnsupportedBy(failure) && typeof payload?.operation === 'string') {
-      ideLspUnsupported.add(payload.operation)
+      ideLspUnsupported.add(unsupportedKey)
     }
     ideLogRecord('error', 'lsp', `${payload?.operation ?? 'query'} failed`, {
       code: failure?.code,
@@ -22817,17 +22773,34 @@ function ideContractNames(lines) {
   return []
 }
 
-/** Interface simple name → the workspace files that declare it. */
+/** Workspace + interface simple name → the workspace files that declare it. */
 const ideInterfacePaths = new Map()
+const IDE_INTERFACE_CACHE_LIMIT = 200
 
 /** Resolve one interface's declaration files (a name is unique in a workspace). */
 async function ideInterfacePathsOf(root, name) {
-  let pending = ideInterfacePaths.get(name)
+  if (typeof root !== 'string' || root === '' || typeof name !== 'string' || name === '') return []
+  const key = `${root}|${name}`
+  let pending = ideInterfacePaths.get(key)
   if (pending === undefined) {
     pending = ideGrepQuery(root, `\\binterface\\s+${name}\\b`, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
-      .then((answer) => (answer.ok === true ? answer.matches : []))
-      .catch(() => [])
-    ideInterfacePaths.set(name, pending)
+      .then((answer) => {
+        if (answer.ok !== true) {
+          ideInterfacePaths.delete(key)
+          return []
+        }
+        return answer.matches
+      })
+      .catch(() => {
+        ideInterfacePaths.delete(key)
+        return []
+      })
+    ideInterfacePaths.set(key, pending)
+    while (ideInterfacePaths.size > IDE_INTERFACE_CACHE_LIMIT) {
+      const oldest = ideInterfacePaths.keys().next()
+      if (oldest.done === true) break
+      ideInterfacePaths.delete(oldest.value)
+    }
   }
   const matches = await pending
   return matches.filter((match) => typeof match?.path === 'string').map((match) => match.path)
@@ -23408,7 +23381,10 @@ async function ideGrepQuery(root, query, options = {}) {
       signal,
     })
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') throw error
+    if (error instanceof Error && error.name === 'AbortError') {
+      if (signal !== undefined) return { ok: false, error: 'aborted' }
+      throw error
+    }
     return { ok: false, error: 'network' }
   }
   const parsed = await response.json().catch(() => null)
@@ -23731,6 +23707,9 @@ const IDE_PALETTE_TEXT = 60
 /** API 视图最多读几个 controller 文件（每个文件解析一次）。 */
 const IDE_PALETTE_API_FILES = 60
 const IDE_PALETTE_API = 60
+/** Endpoint metadata is reused across keystrokes; a workspace edit changes it. */
+const IDE_PALETTE_API_INDEX_TTL_MS = 30000
+const ideApiIndexCache = new Map()
 
 /**
  * 组词刚结束多久内的回车仍算输入法的（毫秒）。
@@ -24166,6 +24145,50 @@ function ideApiMatches(endpoint, query) {
   return path.includes(needle) || name.includes(needle) || `${String(endpoint?.verb ?? '').toLowerCase()} ${path}`.includes(needle)
 }
 
+/**
+ * Build (or reuse) the API endpoint index for one workspace.
+ *
+ * The old path ran a workspace-wide grep and read up to sixty Java files again
+ * on every keystroke. The grep + reads now happen once per TTL, and queries
+ * filter the returned rows in memory. Abort signals stop an in-flight build
+ * before its result is cached.
+ */
+async function ideApiIndexFor(store, root, signal) {
+  const now = Date.now()
+  const cached = ideApiIndexCache.get(root)
+  if (cached !== undefined && now - cached.at < IDE_PALETTE_API_INDEX_TTL_MS) {
+    return { ok: true, endpoints: cached.endpoints }
+  }
+  const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', {
+    extensions: ['java'],
+    caseSensitive: true,
+    ...(signal === undefined ? {} : { signal }),
+  })
+  if (signal?.aborted === true) return { ok: false, error: 'aborted' }
+  if (found.ok !== true) return { ok: false, error: found.error }
+  const paths = []
+  const seenPaths = new Set()
+  for (const match of found.matches) {
+    if (seenPaths.has(match.path)) continue
+    seenPaths.add(match.path)
+    paths.push(match.path)
+    if (paths.length >= IDE_PALETTE_API_FILES) break
+  }
+  const endpoints = []
+  for (const filePath of paths) {
+    const lines = await store.readLines(filePath)
+    if (signal?.aborted === true) return { ok: false, error: 'aborted' }
+    if (!Array.isArray(lines)) continue
+    for (const endpoint of ideApiEndpointsOf(lines)) endpoints.push({ ...endpoint, file: filePath })
+  }
+  if (ideApiIndexCache.size >= 4 && !ideApiIndexCache.has(root)) {
+    const oldest = ideApiIndexCache.keys().next()
+    if (oldest.done !== true) ideApiIndexCache.delete(oldest.value)
+  }
+  ideApiIndexCache.set(root, { at: Date.now(), endpoints })
+  return { ok: true, endpoints }
+}
+
 /** 接口端点的匹配度：路径完全相等 > 后缀 > 前缀 > 包含 > 方法名。 */
 function ideApiRank(endpoint, query) {
   const needle = String(query ?? '').trim().toLowerCase()
@@ -24422,7 +24445,7 @@ function ideIsDeclarationLine(text) {
 }
 
 /** Rank one member match: a real modifier-bearing declaration wins, then any code line. */
-function idePickDeclaration(rows) {
+function idePickPaletteDeclaration(rows) {
   const code = rows.filter((row) => ideIsDeclarationLine(row.text))
   const declaration = code.find((row) => /\b(public|private|protected|static|final|abstract)\b/.test(row.text))
   return declaration ?? code[0]
@@ -24438,7 +24461,7 @@ function idePickDeclaration(rows) {
  *
  * @returns the 1-based line, or `undefined` when nothing matches.
  */
-async function ideMemberLine(store, root, filePath, member, params, isCancelled) {
+async function ideMemberLine(store, root, filePath, member, params, isCancelled, signal) {
   let lines = []
   try {
     lines = await store.readLines(filePath)
@@ -24464,11 +24487,15 @@ async function ideMemberLine(store, root, filePath, member, params, isCancelled)
   const escaped = member.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const patterns = [`\\b${escaped}\\s*\\(`, `\\b${escaped}\\s*[;=]`]
   for (const pattern of patterns) {
-    const found = await ideGrepQuery(root, pattern, { path: filePath, caseSensitive: true })
+    const found = await ideGrepQuery(root, pattern, {
+      path: filePath,
+      caseSensitive: true,
+      ...(signal === undefined ? {} : { signal }),
+    })
     if (isCancelled()) return undefined
     if (found.ok !== true) continue
     const rows = found.matches.filter((match) => match.path === filePath)
-    const pick = idePickDeclaration(rows)
+    const pick = idePickPaletteDeclaration(rows)
     if (pick !== undefined) return pick.line
   }
   return undefined
@@ -24525,6 +24552,8 @@ function IdePalette({ store, tr, actions, onClose }) {
       return undefined
     }
     let cancelled = false
+    const controller = new AbortController()
+    const signal = controller.signal
     setBusy(true)
     // Never keep the previous query's rows on screen: they read as results of
     // the text that is in the box right now.
@@ -24546,7 +24575,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         const seen = new Set()
         const matched = []
         for (const query of queries) {
-          const found = await store.searchFiles(query)
+          const found = await store.searchFiles(query, signal)
           if (cancelled) return
           if (found.ok !== true) continue
           for (const match of found.matches) {
@@ -24562,7 +24591,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         // fully-qualified name can resolve to an interface and its implementation.
         if (member !== '' && root !== '') {
           for (const candidate of matched) {
-            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled)
+            const line = await ideMemberLine(store, root, candidate.path, member, params, () => cancelled, signal)
             if (cancelled) return
             if (line !== undefined) {
               candidate.line = line
@@ -24582,57 +24611,40 @@ function IdePalette({ store, tr, actions, onClose }) {
           })))
       }
       if (wantsApi && root !== '') {
-        const found = await ideGrepQuery(root, '@(?:Get|Post|Put|Delete|Patch|Request)Mapping', { extensions: ['java'], caseSensitive: true })
+        const index = await ideApiIndexFor(store, root, signal)
         if (cancelled) return
-        const paths = []
-        const seenPaths = new Set()
-        if (found.ok === true) {
-          for (const match of found.matches) {
-            if (seenPaths.has(match.path)) continue
-            seenPaths.add(match.path)
-            paths.push(match.path)
-            if (paths.length >= IDE_PALETTE_API_FILES) break
-          }
+        if (index.ok === true) {
+          setApi(index.endpoints.filter((endpoint) => ideApiMatches(endpoint, needle)).slice(0, IDE_PALETTE_API))
+        } else if (index.error !== 'aborted') {
+          setSearchError(index.error)
         }
-        const collected = []
-        for (const filePath of paths) {
-          const lines = await store.readLines(filePath)
-          if (cancelled) return
-          if (!Array.isArray(lines)) continue
-          for (const endpoint of ideApiEndpointsOf(lines)) {
-            if (!ideApiMatches(endpoint, needle)) continue
-            collected.push({ ...endpoint, file: filePath })
-            if (collected.length >= IDE_PALETTE_API) break
-          }
-          if (collected.length >= IDE_PALETTE_API) break
-        }
-        setApi(collected)
       }
       if (wantsSymbols && root !== '') {
         const pattern = ideSymbolPattern(needle)
-        const found = pattern === '' ? { ok: true, matches: [] } : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true })
+        const found = pattern === ''
+          ? { ok: true, matches: [] }
+          : await ideGrepQuery(root, pattern, { extensions: IDE_CODE_EXTENSIONS, caseSensitive: true, signal })
         if (cancelled) return
         if (found.ok !== true) {
           ideLogRecord('warn', 'palette', 'symbol search failed', found.error)
           setSearchError(found.error)
         }
         let rows = found.ok === true ? found.matches : []
-        // Windows 上带扩展名过滤的查询可能一条都匹配不到（同样的正则在不带
-        // `--glob` 时能命中）。声明形状本身已经把范围收得很窄，去掉过滤再问一次。
-        if (rows.length === 0 && pattern !== '') {
-          const retry = await ideGrepQuery(root, pattern, { caseSensitive: true })
+        // 只在查询真的失败时重试；一个成功的空结果是正常答案，不能再为它
+        // 追加两次全仓搜索（输入过程中的零结果非常常见）。
+        if (found.ok !== true && pattern !== '') {
+          const retry = await ideGrepQuery(root, pattern, { caseSensitive: true, signal })
           if (cancelled) return
-          ideLogRecord('warn', 'palette', 'symbol search empty with extensions, retried without', retry.ok === true ? retry.matches.length : retry.error)
+          ideLogRecord('warn', 'palette', 'symbol search failed with extensions, retried without', retry.ok === true ? retry.matches.length : retry.error)
           if (retry.ok === true) {
             rows = retry.matches
             if (rows.length > 0) setSearchError('')
           } else {
             setSearchError(retry.error)
           }
-          // 最后一道：连不带过滤的正则都空了，就用纯文本命中再在客户端筛声明。
-          // 文本搜索是可用的（用户能看到文本结果），这条路保证符号不至于整块消失。
-          if (rows.length === 0) {
-            const plain = await ideGrepQuery(root, needle)
+          // 最后一次仍失败时才用纯文本命中兜底；成功但不匹配不是故障。
+          if (retry.ok !== true) {
+            const plain = await ideGrepQuery(root, needle, { signal })
             if (cancelled) return
             if (plain.ok === true) {
               rows = plain.matches
@@ -24664,7 +24676,7 @@ function IdePalette({ store, tr, actions, onClose }) {
         setSymbols(collected)
       }
       if (wantsText && root !== '') {
-        const found = await ideGrepQuery(root, needle)
+        const found = await ideGrepQuery(root, needle, { signal })
         if (cancelled) return
         if (found.ok !== true) {
           ideLogRecord('warn', 'palette', 'text search failed', found.error)
@@ -24677,6 +24689,7 @@ function IdePalette({ store, tr, actions, onClose }) {
     }, 150)
     return () => {
       cancelled = true
+      controller.abort()
       clearTimeout(timer)
     }
   }, [query, category, store])
@@ -24801,843 +24814,6 @@ function IdePalette({ store, tr, actions, onClose }) {
   ])
 }
 
-// ---- 72-screenshot.js ----------------------------------------------------
-/**
- * Screenshot editor: the Host captures, the panel decides and annotates.
- *
- * The Web page cannot read the screen (the shell answers `getDisplayMedia` with
- * a refusal), so the Host captures a full screen with an OS built-in tool and
- * hands it back as a data URL. Everything after that is ordinary Canvas work,
- * which is why macOS and Windows share this whole file:
- *
- * - **range**: the user drags a rectangle on the capture (move it, pull its
- *   handles), and only that rectangle is exported;
- * - **marks**: rectangle, ellipse, arrow, pen, text and mosaic, each stored as
- *   an operation instead of pixels, so undo is a `pop()` and the export redraws
- *   from the untouched base image;
- * - **budget**: the export is cropped, scaled to a 1920 long edge and encoded as
- *   JPEG with a quality ladder, so a screenshot stays well under 1 MB.
- *
- * Two exits: paste it into the conversation (only an image is added — the draft's
- * text and attachments are untouched) or copy it to the system clipboard.
- */
-
-const IDE_SHOT_ROUTE = '/dsh-ide/screenshot'
-const IDE_SHOT_PERMISSION_ROUTE = '/dsh-ide/screen-permission'
-
-/** Long edge of the export; 1920 keeps a 16:9 crop at 1080p. */
-/** The export must not exceed this when it becomes a chat attachment. */
-const IDE_SHOT_BUDGET = 1024 * 1024
-/** JPEG qualities tried in order until the budget is met. */
-const IDE_SHOT_QUALITIES = [0.8, 0.7, 0.6, 0.5, 0.4]
-/** Extra passes that only run when the JPEG still exceeds the budget. */
-const IDE_SHOT_SHRINK_STEPS = [1, 1.25, 1.5, 2]
-
-/**
- * Tools the popup card offers.
- *
- * `select` is the range tool, not a mark. Ellipse, arrow, pen and mosaic still
- * have their drawing code (`ideShotDrawOp`) but are not surfaced: the card stays
- * small, and the two that cover callouts are enough.
- */
-const IDE_SHOT_TOOLS = ['select', 'rect', 'text']
-/** Stroke colours offered; red first because a screenshot mark is usually red. */
-const IDE_SHOT_COLORS = ['#ff4d4f', '#ffd666', '#52c41a', '#4f8cff', '#ffffff']
-/** Stroke widths offered, in image pixels. */
-const IDE_SHOT_WIDTHS = [2, 4, 8]
-/** Smallest selection a drag may produce, in image pixels. */
-const IDE_SHOT_MIN_SELECTION = 24
-
-/** POST one screenshot request; never throws, returns `{ ok }` shapes. */
-async function ideShotRequest(body) {
-  let response
-  try {
-    response = await fetch(IDE_SHOT_ROUTE, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(ideSessionBody(body)),
-    })
-  } catch (error) {
-    return { ok: false, code: 'network', message: String(error?.message ?? error) }
-  }
-  const parsed = await response.json().catch(() => null)
-  if (parsed === null) return { ok: false, code: `http-${response.status}`, message: '' }
-  if (parsed.ok !== true) {
-    return {
-      ok: false,
-      code: parsed.error?.code ?? 'capture-failed',
-      message: parsed.error?.message ?? '',
-    }
-  }
-  return { ok: true, value: parsed.value }
-}
-
-/** Ask the OS to open the place where screen recording is granted. */
-async function ideOpenScreenPermission() {
-  let response
-  try {
-    response = await fetch(IDE_SHOT_PERMISSION_ROUTE, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: '{}',
-    })
-  } catch {
-    return { opened: false }
-  }
-  const parsed = await response.json().catch(() => null)
-  return parsed?.ok === true ? parsed.value : { opened: false }
-}
-
-/** The image inside a `data:image/…;base64,…` URL as a `File`. */
-function ideShotFile(dataUrl, name = 'screenshot.jpg') {
-  const comma = dataUrl.indexOf(',')
-  const head = dataUrl.slice(0, comma)
-  const type = /^data:(image\/[a-z+]+)/.exec(head)?.[1] ?? 'image/jpeg'
-  const binary = atob(dataUrl.slice(comma + 1))
-  const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index)
-  return new File([bytes], name, { type })
-}
-
-/**
- * Paste the image into the conversation composer.
- *
- * Only a paste is dispatched — no editor mutation, no `@` mention flow — so the
- * draft keeps whatever the user already typed or attached. Returns `false` when
- * no composer is on screen, which the caller degrades to "copy it and paste".
- */
-async function idePasteScreenshot(dataUrl) {
-  const findEditor = () => (typeof document === 'undefined' ? null : document.querySelector('[data-lexical-editor="true"]'))
-  const deadline = Date.now() + 2000
-  let editor = findEditor()
-  while (editor === null && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 40))
-    editor = findEditor()
-  }
-  if (editor === null) return false
-  const file = ideShotFile(dataUrl)
-  const transfer = new DataTransfer()
-  transfer.items.add(file)
-  editor.focus()
-  editor.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }))
-  return true
-}
-
-// ------------------------------------------------------------------ geometry
-// Pure helpers: the editor converts pointer positions into image pixels, keeps
-// a selection inside the capture and resizes it from one of eight handles.
-
-/** Scale that fits `width × height` into the given box, never upscaling. */
-function ideShotFitScale(width, height, boxWidth, boxHeight) {
-  if (!(width > 0) || !(height > 0) || !(boxWidth > 0) || !(boxHeight > 0)) return 1
-  return Math.min(boxWidth / width, boxHeight / height, 1)
-}
-
-/**
- * How big to draw the capture.
- *
- * The whole picture has to stay visible — cropping it would put the screen's
- * edges out of reach, and a selection there would silently lose content. So it
- * is drawn at life size (a Retina capture is 2× the CSS pixels, hence `1/ratio`)
- * and only scaled down when the window cannot hold it. On a window that is
- * nearly the screen this fills it edge to edge.
- */
-function ideShotDisplayScale(imageWidth, imageHeight, boxWidth, boxHeight, ratio) {
-  if (!(imageWidth > 0) || !(imageHeight > 0) || !(boxWidth > 0) || !(boxHeight > 0)) return 1
-  const life = 1 / (ratio > 0 ? ratio : 1)
-  return Math.min(life, boxWidth / imageWidth, boxHeight / imageHeight)
-}
-
-/** Keep a rectangle inside `bounds` without changing its size (unless it must shrink). */
-function ideShotClampSelection(rect, bounds) {
-  const width = Math.min(rect.width, bounds.width)
-  const height = Math.min(rect.height, bounds.height)
-  const x = Math.min(Math.max(rect.x, 0), Math.max(bounds.width - width, 0))
-  const y = Math.min(Math.max(rect.y, 0), Math.max(bounds.height - height, 0))
-  return { x, y, width, height }
-}
-
-/** A rectangle from two dragged corners, normalized and clamped to the image. */
-function ideShotRectFromPoints(start, end, bounds) {
-  const x = Math.min(start.x, end.x)
-  const y = Math.min(start.y, end.y)
-  const width = Math.abs(end.x - start.x)
-  const height = Math.abs(end.y - start.y)
-  return ideShotClampSelection({ x, y, width, height }, bounds)
-}
-
-/** The eight resize handles of a rectangle, as `{ id, x, y }` in image pixels. */
-function ideShotHandles(rect) {
-  const midX = rect.x + rect.width / 2
-  const midY = rect.y + rect.height / 2
-  const right = rect.x + rect.width
-  const bottom = rect.y + rect.height
-  return [
-    { id: 'nw', x: rect.x, y: rect.y },
-    { id: 'n', x: midX, y: rect.y },
-    { id: 'ne', x: right, y: rect.y },
-    { id: 'e', x: right, y: midY },
-    { id: 'se', x: right, y: bottom },
-    { id: 's', x: midX, y: bottom },
-    { id: 'sw', x: rect.x, y: bottom },
-    { id: 'w', x: rect.x, y: midY },
-  ]
-}
-
-/** Whether a point is inside `rect`, expanded by `slack` on every side. */
-function ideShotHitsRect(point, rect, slack) {
-  const pad = Number.isFinite(slack) ? slack : 0
-  return point.x >= rect.x - pad && point.x <= rect.x + rect.width + pad
-    && point.y >= rect.y - pad && point.y <= rect.y + rect.height + pad
-}
-
-/** Resize `rect` by dragging one handle to `point`, keeping it valid and in bounds. */
-function ideShotResize(rect, handle, point, bounds) {
-  let left = rect.x
-  let top = rect.y
-  let right = rect.x + rect.width
-  let bottom = rect.y + rect.height
-  if (handle.includes('w')) left = point.x
-  if (handle.includes('e')) right = point.x
-  if (handle.includes('n')) top = point.y
-  if (handle.includes('s')) bottom = point.y
-  const x = Math.min(left, right)
-  const y = Math.min(top, bottom)
-  const width = Math.max(Math.abs(right - left), IDE_SHOT_MIN_SELECTION / 4)
-  const height = Math.max(Math.abs(bottom - top), IDE_SHOT_MIN_SELECTION / 4)
-  return ideShotClampSelection({ x, y, width, height }, bounds)
-}
-
-/**
- * Pointer position in image pixels.
- *
- * The capture is centred inside the stage, so the offset of the drawn canvas
- * within the stage is half of the leftover space; `bounds` is the image size
- * (the stage element itself has no width/height of its own).
- */
-function ideShotPoint(event, canvas, scale, bounds) {
-  const box = canvas.getBoundingClientRect()
-  const x = (event.clientX - box.left) / scale
-  const y = (event.clientY - box.top) / scale
-  return {
-    x: Math.max(0, Math.min(Number.isFinite(x) ? x : 0, bounds.width)),
-    y: Math.max(0, Math.min(Number.isFinite(y) ? y : 0, bounds.height)),
-  }
-}
-
-// -------------------------------------------------------------------- drawing
-
-/** Draw one stored operation onto a context that already shows the capture. */
-function ideShotDrawOp(ctx, op, image) {
-  const color = op.color ?? '#ff4d4f'
-  // `stroke` is the pen width; `width`/`height` are the rectangle being drawn.
-  const stroke = op.stroke ?? 4
-  ctx.save()
-  ctx.strokeStyle = color
-  ctx.fillStyle = color
-  ctx.lineWidth = stroke
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  if (op.tool === 'rect') {
-    ctx.strokeRect(op.x, op.y, op.width, op.height)
-  } else if (op.tool === 'ellipse') {
-    ctx.beginPath()
-    ctx.ellipse(op.x + op.width / 2, op.y + op.height / 2, Math.abs(op.width / 2), Math.abs(op.height / 2), 0, 0, Math.PI * 2)
-    ctx.stroke()
-  } else if (op.tool === 'arrow') {
-    const x1 = op.x
-    const y1 = op.y
-    const x2 = op.x + op.width
-    const y2 = op.y + op.height
-    const angle = Math.atan2(y2 - y1, x2 - x1)
-    const head = Math.max(10, stroke * 4)
-    ctx.beginPath()
-    ctx.moveTo(x1, y1)
-    ctx.lineTo(x2, y2)
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.moveTo(x2, y2)
-    ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 7), y2 - head * Math.sin(angle - Math.PI / 7))
-    ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 7), y2 - head * Math.sin(angle + Math.PI / 7))
-    ctx.closePath()
-    ctx.fill()
-  } else if (op.tool === 'pen') {
-    const points = op.points ?? []
-    if (points.length > 1) {
-      ctx.beginPath()
-      ctx.moveTo(points[0].x, points[0].y)
-      for (const point of points.slice(1)) ctx.lineTo(point.x, point.y)
-      ctx.stroke()
-    }
-  } else if (op.tool === 'text') {
-    ctx.font = `${Math.max(12, Math.round(stroke))}px -apple-system, "Segoe UI", "PingFang SC", sans-serif`
-    ctx.textBaseline = 'top'
-    // A dark halo keeps the label readable on light and dark captures alike.
-    ctx.lineWidth = Math.max(2, stroke / 2)
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)'
-    ctx.strokeText(op.text ?? '', op.x, op.y)
-    ctx.fillStyle = color
-    ctx.fillText(op.text ?? '', op.x, op.y)
-  } else if (op.tool === 'mosaic') {
-    const x = Math.min(op.x, op.x + op.width)
-    const y = Math.min(op.y, op.y + op.height)
-    const w = Math.abs(op.width)
-    const h = Math.abs(op.height)
-    if (w > 2 && h > 2 && image !== undefined) {
-      const block = Math.max(6, Math.round(Math.min(w, h) / 12))
-      const small = document.createElement('canvas')
-      small.width = Math.max(1, Math.round(w / block))
-      small.height = Math.max(1, Math.round(h / block))
-      const smallCtx = small.getContext('2d')
-      smallCtx.imageSmoothingEnabled = true
-      smallCtx.drawImage(image, x, y, w, h, 0, 0, small.width, small.height)
-      ctx.imageSmoothingEnabled = false
-      ctx.drawImage(small, 0, 0, small.width, small.height, x, y, w, h)
-    }
-  }
-  ctx.restore()
-}
-
-/** Redraw the whole editor frame: capture, dimmed outside, marks, selection. */
-function ideShotPaint(canvas, image, ops, draft, selection, showSelection) {
-  const ctx = canvas.getContext('2d')
-  if (ctx === null || image === null) return
-  ctx.setTransform(1, 0, 0, 1, 0, 0)
-  ctx.clearRect(0, 0, canvas.width, canvas.height)
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  for (const op of ops) ideShotDrawOp(ctx, op, image)
-  if (draft !== null) ideShotDrawOp(ctx, draft, image)
-  if (selection === null) {
-    // Nothing framed yet: dim the whole capture so the hint reads as a mode.
-    ctx.save()
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    ctx.restore()
-  } else if (showSelection) {
-    const { x, y, width, height } = selection
-    ctx.save()
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
-    ctx.beginPath()
-    ctx.rect(0, 0, canvas.width, canvas.height)
-    ctx.rect(x, y, width, height)
-    ctx.fill('evenodd')
-    ctx.strokeStyle = '#4f8cff'
-    ctx.lineWidth = Math.max(1, canvas.width / 900)
-    ctx.strokeRect(x, y, width, height)
-    for (const handle of ideShotHandles(selection)) {
-      const size = Math.max(6, canvas.width / 160)
-      ctx.fillStyle = '#ffffff'
-      ctx.strokeStyle = '#4f8cff'
-      ctx.lineWidth = Math.max(1, canvas.width / 900)
-      ctx.beginPath()
-      ctx.rect(handle.x - size / 2, handle.y - size / 2, size, size)
-      ctx.fill()
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-}
-
-/**
- * Crop the selection, redraw the marks and encode within the budget.
- *
- * The ladder stops at the first size that fits, so a flat capture keeps its
- * quality while a text-heavy one steps down instead of blowing the budget.
- */
-function ideShotExport(image, ops, selection) {
-  const sourceX = Math.max(0, Math.round(selection.x))
-  const sourceY = Math.max(0, Math.round(selection.y))
-  const sourceWidth = Math.max(1, Math.round(Math.min(selection.width, image.width - sourceX)))
-  const sourceHeight = Math.max(1, Math.round(Math.min(selection.height, image.height - sourceY)))
-  const render = (scale) => {
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(sourceWidth * scale))
-    canvas.height = Math.max(1, Math.round(sourceHeight * scale))
-    const ctx = canvas.getContext('2d')
-    if (ctx === null) return null
-    ctx.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height)
-    ctx.save()
-    ctx.scale(scale, scale)
-    ctx.translate(-sourceX, -sourceY)
-    for (const op of ops) ideShotDrawOp(ctx, op, image)
-    ctx.restore()
-    return canvas
-  }
-  // The crop keeps the screen's own pixels (no forced 1920 edge). Quality is
-  // spent first; the picture is only ever shrunk if it still cannot fit the
-  // attachment budget.
-  let smallest = ''
-  for (const step of IDE_SHOT_SHRINK_STEPS) {
-    const canvas = render(Math.min(1, 1 / step))
-    if (canvas === null) return ''
-    for (const quality of IDE_SHOT_QUALITIES) {
-      const url = canvas.toDataURL('image/jpeg', quality)
-      if (url.length * 0.75 <= IDE_SHOT_BUDGET) return url
-      if (smallest === '' || url.length < smallest.length) smallest = url
-    }
-  }
-  return smallest
-}
-
-// ------------------------------------------------------------------ component
-
-/** One toolbar button. */
-function IdeShotToolButton({ active, label, title, onClick }) {
-  return h('button', {
-    type: 'button',
-    className: `iw-shot-tool${active ? ' on' : ''}`,
-    title,
-    onClick,
-  }, label)
-}
-
-/**
- * The editor overlay.
- *
- * Rendered through `shell.overlay`, so it covers the window regardless of which
- * column is showing and is never clipped by the panel's overflow.
- */
-function IdeScreenshotEditor({ store, tr, onInsert, onCopy, onOpenSettings, onClose }) {
-  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
-  const shot = state.screenshot ?? null
-  const editing = shot?.phase === 'editing'
-  const [image, setImage] = useState(null)
-  const [tool, setTool] = useState('select')
-  const [color, setColor] = useState(IDE_SHOT_COLORS[0])
-  const [width, setWidth] = useState(IDE_SHOT_WIDTHS[1])
-  const [ops, setOps] = useState([])
-  const [selection, setSelection] = useState(null)
-  /** True while the frame is being dragged: the card only shows once released. */
-  const [dragging, setDragging] = useState(false)
-  const [draft, setDraft] = useState(null)
-  const [textAt, setTextAt] = useState(null)
-  const [textValue, setTextValue] = useState('')
-  const [scale, setScale] = useState(1)
-  /**
-   * On-screen size of a text mark. The operation stores the same size in image
-   * pixels (divided by the zoom), so what you type is exactly what gets drawn.
-   */
-  const textFont = Math.max(12, Math.round(width * 2.4 * scale))
-  const [stageRect, setStageRect] = useState(null)
-  /** Where image pixel (0,0) goes, in viewport coordinates. */
-  const [origin, setOrigin] = useState({ left: 0, top: 0 })
-  const canvasRef = useRef(null)
-  const frameRef = useRef(null)
-  const dragRef = useRef(null)
-
-  // Load the capture into an <img>: the canvas needs natural pixels, and the
-  // selection is expressed in those pixels.
-  useEffect(() => {
-    if (!editing) {
-      setImage(null)
-      return
-    }
-    setOps([])
-    setDraft(null)
-    setTool('select')
-    setTextAt(null)
-    setSelection(null)
-    const element = new Image()
-    element.onload = () => setImage(element)
-    element.src = shot.dataUrl
-  }, [editing, shot?.dataUrl])
-
-  /**
-   * Put the frozen picture exactly where the screen was.
-   *
-   * The capture is the whole screen in device pixels, and the overlay only
-   * covers this window — so it is drawn 1:1 (`1 / devicePixelRatio`) and moved
-   * up/left by the window's own screen offset. Without that offset the picture
-   * is centred inside the window: its menu bar and title bar land *inside* the
-   * window too, and you see everything doubled.
-   */
-  useEffect(() => {
-    if (image === null) return
-    setScale(1 / (globalThis.devicePixelRatio || 1))
-    setOrigin({
-      left: -(globalThis.screenX ?? globalThis.screenLeft ?? 0),
-      top: -(globalThis.screenY ?? globalThis.screenTop ?? 0),
-    })
-  }, [image])
-
-  // Repaint whenever anything visible changed.
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (canvas === null || image === null) return
-    canvas.width = image.naturalWidth
-    canvas.height = image.naturalHeight
-    ideShotPaint(canvas, image, ops, draft, selection, selection !== null)
-  }, [image, ops, draft, selection, tool])
-
-  // Undo from anywhere: the overlay never holds focus, so the key is read at
-  // the window instead of relying on a focused element.
-  useEffect(() => {
-    if (!editing) return undefined
-    const onKey = (event) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return
-      event.preventDefault()
-      setOps((list) => list.slice(0, -1))
-    }
-    globalThis.addEventListener?.('keydown', onKey, true)
-    return () => globalThis.removeEventListener?.('keydown', onKey, true)
-  }, [editing])
-
-  // Where the canvas sits on screen: the popup card is anchored to the frame.
-  const layoutKey = selection === null ? '' : `${selection.x},${selection.y},${selection.width},${selection.height}`
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (canvas === null || image === null) {
-      setStageRect(null)
-      return
-    }
-    const rect = canvas.getBoundingClientRect()
-    setStageRect({ left: rect.left, top: rect.top, width: rect.width, height: rect.height })
-  }, [image, scale, layoutKey])
-
-  const bounds = image === null
-    ? { width: 1, height: 1 }
-    : { width: image.naturalWidth, height: image.naturalHeight }
-
-  /** Whether a point may carry a mark (a mark needs a framed area). */
-  const canMark = selection !== null && ideShotHitsRect
-
-  const beginSelection = (point) => {
-    dragRef.current = { mode: 'create', origin: point }
-    setDragging(true)
-    setSelection({ x: point.x, y: point.y, width: 0, height: 0 })
-  }
-
-  /**
-   * Pointer down: dragging on empty space always draws a new frame — that is
-   * the first thing the user does after the shortcut. Inside an existing frame
-   * the active tool decides (range adjust, rectangle, or text).
-   */
-  const onPointerDown = (event) => {
-    // Pressing the box itself has to place the caret, not cancel it: the event
-    // bubbles from the <input> up to this stage handler.
-    if (event.target?.closest?.('.iw-shot-text')) return
-    if (textAt !== null) {
-      setTextAt(null)
-      setTextValue('')
-      return
-    }
-    if (image === null) return
-    const frame = frameRef.current
-    if (frame === null) return
-    const point = ideShotPoint(event, canvasRef.current ?? frame, scale, bounds)
-    try {
-      frame.setPointerCapture?.(event.pointerId)
-    } catch {
-      /* a synthetic or already-captured pointer: dragging still works */
-    }
-    const inside = selection !== null && selection.width > 0 && ideShotHitsRect(point, selection, 0)
-    if (!inside) {
-      beginSelection(point)
-      return
-    }
-    if (tool === 'text') {
-      setTextAt(point)
-      setTextValue('')
-      return
-    }
-    if (tool === 'rect') {
-      setDraft({ tool, color, stroke: width, x: point.x, y: point.y, width: 0, height: 0, points: [point] })
-      return
-    }
-    // Range tool: handles first, then the body.
-    const handle = ideShotHandles(selection).find((entry) => (
-      Math.abs(entry.x - point.x) <= 12 / scale && Math.abs(entry.y - point.y) <= 12 / scale
-    ))
-    if (handle !== undefined) {
-      dragRef.current = { mode: 'resize', handle: handle.id }
-      return
-    }
-    dragRef.current = { mode: 'move', origin: point, start: selection }
-  }
-
-  const onPointerMove = (event) => {
-    const drag = dragRef.current
-    const frame = frameRef.current
-    if (frame === null) return
-    const point = ideShotPoint(event, canvasRef.current ?? frame, scale, bounds)
-    if (drag !== null) {
-      if (drag.mode === 'move') {
-        const dx = point.x - drag.origin.x
-        const dy = point.y - drag.origin.y
-        setSelection(ideShotClampSelection({
-          x: drag.start.x + dx,
-          y: drag.start.y + dy,
-          width: drag.start.width,
-          height: drag.start.height,
-        }, bounds))
-        return
-      }
-      if (drag.mode === 'resize') {
-        setSelection(ideShotResize(selection, drag.handle, point, bounds))
-        return
-      }
-      setSelection(ideShotRectFromPoints(drag.origin, point, bounds))
-      return
-    }
-    if (draft !== null) {
-      const next = { ...draft }
-      if (draft.tool === 'pen') next.points = [...draft.points, point]
-      else {
-        next.width = point.x - draft.x
-        next.height = point.y - draft.y
-      }
-      setDraft(next)
-    }
-  }
-
-  const onPointerUp = () => {
-    const drag = dragRef.current
-    dragRef.current = null
-    setDragging(false)
-    if (draft !== null) {
-      const op = draft.tool === 'pen'
-        ? { ...draft }
-        : {
-          ...draft,
-          x: Math.min(draft.x, draft.x + draft.width),
-          y: Math.min(draft.y, draft.y + draft.height),
-          width: Math.abs(draft.width),
-          height: Math.abs(draft.height),
-        }
-      setDraft(null)
-      if (op.tool === 'pen' ? (op.points?.length ?? 0) > 1 : (op.width > 2 || op.height > 2)) {
-        setOps((list) => [...list, op])
-      }
-      return
-    }
-    if (drag?.mode === 'create' && selection !== null) {
-      // A click (or a stray twitch) is not a frame: drop it and stay unframed.
-      if (selection.width < IDE_SHOT_MIN_SELECTION || selection.height < IDE_SHOT_MIN_SELECTION) {
-        setSelection(null)
-      }
-    }
-  }
-
-  const commitText = () => {
-    if (textAt === null || textValue.trim() === '') {
-      setTextAt(null)
-      return
-    }
-    // `stroke` doubles as the font size for text marks, in image pixels; the
-    // preview is that number times the zoom, so the two agree.
-    setOps((list) => [...list, { tool: 'text', x: textAt.x, y: textAt.y, text: textValue.trim(), color, stroke: Math.max(12, Math.round(textFont / scale)) }])
-    setTextAt(null)
-    setTextValue('')
-  }
-
-  const undo = () => setOps((list) => list.slice(0, -1))
-  const exportImage = () => (selection === null || image === null ? '' : ideShotExport(image, ops, selection))
-
-  /**
-   * Esc leaves the whole operation — before the first press, and also in the
-   * middle of dragging a frame (the pointer capture is dropped so the "up"
-   * that follows cannot revive it). A text box open eats the first Esc.
-   *
-   * The listener is on `window` in the capture phase: the overlay never takes
-   * focus, and the shell handles Esc for its own panels.
-   */
-  useEffect(() => {
-    if (!editing) return undefined
-    /**
-     * Esc leaves the editor — except while a text box is open: then the box
-     * owns the key and closes itself (its own `onKeyDown`), so one press never
-     * does two things. Nothing here stops propagation for that case.
-     */
-    const onKey = (event) => {
-      if (event.key !== 'Escape' || event.defaultPrevented === true) return
-      if (textAt !== null) return
-      event.preventDefault()
-      event.stopPropagation()
-      dragRef.current = null
-      setDragging(false)
-      setDraft(null)
-      onClose()
-    }
-    globalThis.addEventListener?.('keydown', onKey, true)
-    return () => globalThis.removeEventListener?.('keydown', onKey, true)
-  }, [editing, textAt, onClose])
-
-  if (shot === null) return null
-
-  // The editor renders through `shell.overlay`, i.e. outside the panel: the
-  // workspace stylesheet is only mounted by the panel components, so without
-  // this the card falls back to browser-default buttons (white) and fonts.
-  const styled = (node) => h(React.Fragment, null, [h(IdeStyles, { key: 'style' }), node])
-  const palette = ideIsThemeId(state.theme) ? { 'data-dsh-theme': state.theme } : {}
-
-  // Typography follows the user's own settings; the variables are set here
-  // because `.iw-root` (which normally sets them) is not an ancestor.
-  const skin = {
-    fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif',
-    fontSize: `${Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5}px`,
-    '--iw-code-font-size': `${Number.isFinite(state.codeFontSize) ? state.codeFontSize : 12.5}px`,
-    '--iw-tree-font-size': `${Number.isFinite(state.treeFontSize) ? state.treeFontSize : 14.5}px`,
-  }
-
-  if (shot.phase === 'error') {
-    const needsPermission = shot.code === 'no-screen-permission'
-    const isMac = ideHostIsMacos()
-    const actions = []
-    if (needsPermission && isMac) {
-      actions.push(h('button', { key: 'settings', type: 'button', className: 'iw-shot-primary', onClick: onOpenSettings }, tr('shotOpenSettings')))
-    }
-    actions.push(h('button', { key: 'close', type: 'button', className: 'iw-shot-button', onClick: onClose }, tr('setupClose')))
-    return styled(h('div', { className: 'iw-shot-veil', style: skin, ...palette }, [
-      h('div', { key: 'card', className: 'iw-shot' }, [
-        h('div', { key: 'title', className: 'iw-shot-title' }, needsPermission ? tr('shotNoPermissionTitle') : tr('shotFailed')),
-        h('div', { key: 'guide', className: 'iw-shot-guide' }, needsPermission
-          ? (isMac ? tr('shotNoPermissionMac') : tr('shotNoPermissionWindows'))
-          : (shot.message === '' ? tr('shotFailed') : tr('shotFailedWith', { failed: tr('shotFailed'), detail: shot.message }))),
-        h('div', { key: 'actions', className: 'iw-shot-actions' }, actions),
-      ]),
-    ]))
-  }
-
-  if (image === null) {
-    return styled(h('div', { className: 'iw-shot-veil', style: skin, ...palette }, [
-      h('div', { key: 'card', className: 'iw-shot' }, [h('div', { key: 'title', className: 'iw-shot-title' }, tr('shotBusy'))]),
-    ]))
-  }
-
-  // The popup card: below the frame, or above it when the bottom is crowded.
-  const card = (() => {
-    if (selection === null || dragging || stageRect === null) return null
-    const cardWidth = 392
-    const frameLeft = stageRect.left + selection.x * scale
-    const frameTop = stageRect.top + selection.y * scale
-    const frameWidth = selection.width * scale
-    const frameHeight = selection.height * scale
-    const left = Math.max(8, Math.min(globalThis.innerWidth - cardWidth - 8, frameLeft + frameWidth / 2 - cardWidth / 2))
-    const below = frameTop + frameHeight + 10
-    const top = below + 44 <= globalThis.innerHeight ? below : Math.max(8, frameTop - 44)
-    const pick = (id) => {
-      setTool(tool === id ? 'select' : id)
-      setTextAt(null)
-    }
-    return h('div', {
-      className: 'iw-shot-card',
-      style: { left: `${left}px`, top: `${top}px`, width: `${cardWidth}px` },
-      onPointerDown: (event) => event.stopPropagation(),
-    }, [
-      h('button', {
-        key: 'rect',
-        type: 'button',
-        className: `iw-btn${tool === 'rect' ? ' on' : ''}`,
-        title: tr('shotTool_rect'),
-        onClick: () => pick('rect'),
-      }, tr('shotTool_rect')),
-      h('button', {
-        key: 'text',
-        type: 'button',
-        className: `iw-btn${tool === 'text' ? ' on' : ''}`,
-        title: tr('shotTool_text'),
-        onClick: () => pick('text'),
-      }, tr('shotTool_text')),
-      h('button', {
-        key: 'undo',
-        type: 'button',
-        className: 'iw-btn',
-        disabled: ops.length === 0,
-        onClick: undo,
-      }, tr('shotUndo')),
-      h('span', { key: 'grow', className: 'iw-shot-grow' }),
-      h('button', {
-        key: 'copy',
-        type: 'button',
-        className: 'iw-btn',
-        onClick: () => { const url = exportImage(); if (url !== '') onCopy(url) },
-      }, tr('shotCopy')),
-      h('button', {
-        key: 'insert',
-        type: 'button',
-        className: 'iw-btn primary',
-        onClick: () => { const url = exportImage(); if (url !== '') onInsert(url) },
-      }, tr('shotJump')),
-    ])
-  })()
-
-  return styled(h('div', {
-    className: 'iw-shot-veil iw-shot-veil--editor',
-    style: skin,
-    ...palette,
-    tabIndex: -1,
-    onKeyDown: (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
-        event.preventDefault()
-        undo()
-      }
-    },
-  }, [
-    h('div', {
-      key: 'stage',
-      ref: frameRef,
-      className: 'iw-shot-stage',
-      onPointerDown: onPointerDown,
-      onPointerMove: onPointerMove,
-      onPointerUp: onPointerUp,
-      onPointerCancel: onPointerUp,
-    }, [
-      h('div', {
-        key: 'frame',
-        className: 'iw-shot-frame',
-        style: {
-          position: 'absolute',
-          left: `${origin.left}px`,
-          top: `${origin.top}px`,
-          width: `${Math.round(image.naturalWidth * scale)}px`,
-          height: `${Math.round(image.naturalHeight * scale)}px`,
-        },
-      }, [
-        h('canvas', {
-          key: 'canvas',
-          ref: canvasRef,
-          className: 'iw-shot-canvas',
-        }),
-        textAt === null ? null : h('input', {
-          key: 'text',
-          className: 'iw-shot-text',
-          autoFocus: true,
-          // The stage cancels an open box on pointerdown; a click in the box
-          // itself must not bubble up to it.
-          onPointerDown: (event) => event.stopPropagation(),
-          value: textValue,
-          placeholder: tr('shotTextPlaceholder'),
-          style: {
-            left: `${Math.round(textAt.x * scale)}px`,
-            top: `${Math.round(textAt.y * scale) - textFont}px`,
-            color,
-            fontSize: `${textFont}px`,
-            width: `${Math.max(96, Math.round((textValue.length + 1) * textFont * 0.62))}px`,
-          },
-          onChange: (event) => setTextValue(event.target.value),
-          onKeyDown: (event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault()
-              event.stopPropagation()
-              commitText()
-              return
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              event.stopPropagation()
-              setTextAt(null)
-              setTextValue('')
-              return
-            }
-            event.stopPropagation()
-          },
-        }),
-      ]),
-    ]),
-    card,
-  ]))
-}
-
 // ---- 73-data-bridge.js ---------------------------------------------------
 /**
  * "Open in the data window" — the code workspace is the caller side of the
@@ -25718,6 +24894,9 @@ let ideDataWindowEnvResolve = null
 
 function ideDataWindowPickEnv(store, rows) {
   return new Promise((resolve) => {
+    // A second picker supersedes the first: release the old caller with null
+    // instead of leaving its promise pending forever.
+    if (ideDataWindowEnvResolve !== null) ideDataWindowEnvResolve(null)
     ideDataWindowEnvResolve = resolve
     store.setEnvPicker({ rows })
   })
@@ -28319,7 +27498,7 @@ function IdeFloatMermaid({ code, tr }) {
 /**
  * 一张 markdown 图：加载不出来就换成一行提示。
  *
- * 助手有时会写 `![说明](/tmp/xxx.jpg)` 指向已经不存在的文件（临时截图被清理了），
+ * 助手有时会写 `![说明](/tmp/xxx.jpg)` 指向已经不存在的文件（临时文件被清理了），
  * 浏览器只会给一枚裂图标 + alt 文字，看着像卡片坏了。这里显式说明「图片无法加载」
  * 并带上文件名，悬停给完整路径。
  */
@@ -28987,6 +28166,22 @@ function IdeFloatPlainTerminal({ webTerminals, sessionId, tr }) {
   ])
 }
 
+/** The running row has its own one-second clock, so the whole card stays still. */
+function IdeFloatRunningClock({ turnStart, tr }) {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const timer = globalThis.setInterval(() => setTick((tick) => tick + 1), 1000)
+    return () => globalThis.clearInterval(timer)
+  }, [])
+  return h('div', { className: 'iw-float-thinking' }, [
+    h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
+    h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', {
+      running: tr('floatRunning'),
+      elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr),
+    })),
+  ])
+}
+
 function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openSession, startSession, useWorkspaces, openInWorkspace, goToChat, composeText, commandList, workspaceList, skillList, modeList, modeLabel, webTerminals, theme, locale, openPanel }) {
   /**
    * 点悬浮卡里的引用链接：先按工作区文件开，开不了再按绝对路径开（外部文件）。
@@ -29089,6 +28284,26 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   const [viewing, setViewing] = useState(null)
   const picturesRef = useRef({})
   picturesRef.current = pictures
+  const pictureRequestsRef = useRef(new Set())
+  // Object URLs own browser-side blobs: revoke them when the Session binding
+  // changes or the card unmounts, and drop per-session pictures with it.
+  useEffect(() => {
+    setPictures({})
+    return () => {
+      if (typeof URL?.revokeObjectURL === 'function') {
+        for (const url of Object.values(picturesRef.current)) {
+          if (typeof url === 'string' && url.startsWith('blob:')) {
+            try {
+              URL.revokeObjectURL(url)
+            } catch (error) {
+              void error
+            }
+          }
+        }
+      }
+      picturesRef.current = {}
+    }
+  }, [binding])
   const [projectedPreset, setProjectedPreset] = useState('')
   const cardRef = useRef(null)
   const titleBtnRef = useRef(null)
@@ -29123,7 +28338,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
         const id = image?.attachmentId
         if (typeof id !== 'string' || id === '') continue
         if (picturesRef.current[id] !== undefined) continue
+        if (pictureRequestsRef.current.has(id)) continue
         if (wanted.some((entry) => entry.attachmentId === id)) continue
+        pictureRequestsRef.current.add(id)
         wanted.push(image)
       }
     }
@@ -29131,6 +28348,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     let alive = true
     for (const image of wanted) {
       binding.session.readAttachment(image).then((result) => {
+        pictureRequestsRef.current.delete(image.attachmentId)
         if (alive !== true) return
         if (result?.ok !== true) {
           ideLogRecord('warn', 'float', 'attachment failed', {
@@ -29154,9 +28372,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           url = `data:${mediaType};base64,${btoa(binary)}`
         }
         setPictures((current) => (current[image.attachmentId] !== undefined ? current : { ...current, [image.attachmentId]: url }))
-      }).catch(() => {})
+      }).catch(() => { pictureRequestsRef.current.delete(image.attachmentId) })
     }
-    return () => { alive = false }
+    return () => {
+      alive = false
+      for (const image of wanted) pictureRequestsRef.current.delete(image.attachmentId)
+    }
   }, [binding, entries])
 
   // Coming back into view (conversation → code workspace) shows the newest line
@@ -29899,16 +29120,6 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
   }, [menu])
 
   const running = binding !== null && binding.session.getSnapshot()?.running === true
-  // The elapsed clock only runs while the Session is working; a fresh turn
-  // starts it again, so `用时` always means this turn.
-  const [, setClockTick] = useState(0)
-  useEffect(() => {
-    if (running !== true) return undefined
-    // Bumping a counter is what re-renders once a second; setting the same
-    // timestamp again would be a no-op React bails out of.
-    const timer = globalThis.setInterval(() => setClockTick((tick) => tick + 1), 1000)
-    return () => globalThis.clearInterval(timer)
-  }, [running])
   // The timer counts this turn, so it starts at the prompt — not at the moment
   // the card happened to notice the Session became busy.
   const turnStart = (() => {
@@ -29979,7 +29190,9 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
       for (const item of row.attachments ?? []) {
         if (item.kind !== 'image' || item.ref === undefined || item.id === '') continue
         if (picturesRef.current[item.id] !== undefined) continue
+        if (pictureRequestsRef.current.has(item.id)) continue
         if (wanted.some((ref) => ref.attachmentId === item.id)) continue
+        pictureRequestsRef.current.add(item.id)
         wanted.push(item.ref)
       }
     }
@@ -29987,6 +29200,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
     let alive = true
     for (const ref of wanted) {
       binding.session.readAttachment(ref).then((result) => {
+        pictureRequestsRef.current.delete(ref.attachmentId)
         if (alive !== true || result?.ok !== true) return
         const data = result.value?.data
         if (data === undefined) return
@@ -30001,9 +29215,12 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
           url = `data:${mediaType};base64,${btoa(binary)}`
         }
         setPictures((current) => (current[ref.attachmentId] !== undefined ? current : { ...current, [ref.attachmentId]: url }))
-      }).catch(() => {})
+      }).catch(() => { pictureRequestsRef.current.delete(ref.attachmentId) })
     }
-    return () => { alive = false }
+    return () => {
+      alive = false
+      for (const ref of wanted) pictureRequestsRef.current.delete(ref.attachmentId)
+    }
   }, [binding, queueImageKey])
 
   if (!open) return null
@@ -30760,12 +29977,7 @@ function IdeFloatingAsk({ t, store, sessions, modelDirectories, translate, openS
             ? h('span', { key: 't', className: 'iw-float-step-text' }, tr('floatLiveAnalyze'))
             : h('span', { key: 't', className: 'iw-float-step-text', title: liveTail }, `${live.kind === 'reasoning' ? tr('floatLiveThinking') : tr('floatLiveWriting')} · ${liveTail}`),
       ]),
-    running
-      ? h('div', { key: 'think', className: 'iw-float-thinking' }, [
-        h('span', { key: 'i', className: 'iw-float-thinking-icon' }, h(IdeSparkleIcon, { size: 15 })),
-        h('span', { key: 't', className: 'iw-float-thinking-text' }, tr('floatRunningElapsed', { running: tr('floatRunning'), elapsed: ideFloatElapsed(turnStart === 0 ? 0 : Date.now() - turnStart, tr) })),
-      ])
-      : null,
+    running ? h(IdeFloatRunningClock, { key: 'think', turnStart, tr }) : null,
     viewing === null ? null : h('div', { key: 'viewer', className: 'iw-float-viewer' }, [
       h('img', {
         key: 'img',
@@ -31069,6 +30281,9 @@ function ideSidebarCollapsed() {
   }
 }
 
+/** Timers of the new-session polling; cleared when the plugin is disposed. */
+const ideSessionPollTimers = new Set()
+
 /** MutationObserver 的观察项：只看内联 style 的变化。 */
 const IDE_STYLE_WATCH = { attributes: true, attributeFilter: ['style'] }
 
@@ -31355,6 +30570,11 @@ function apply(ctx) {
   }
   const translate = ideMakeTranslator(ctx, bound)
   store.setTranslator(translate)
+  // jarBudget 是唯一值：启动时把本地偏好推给 dsh-lsp-java，兼容之前直接改过
+  // sourceJarBudget 的 profile（值相同则宿主不会写配置，也不会重启语言服务）。
+  void ideLspBudgetQuery('set', store.getState().jarBudget).then((result) => {
+    if (result.ok !== true) ideLogRecord('route', 'ui', `jarBudget → sourceJarBudget: ${String(result.error ?? 'failed')}`)
+  })
   // 会话模式的标签：内置预设（standard/ptc/minimal/cordis）没有 name，文案在 DSH
   // 自己的 `settings.agentPreset` 命名空间里。借它的文案，和表头显示的一致。
   let presetText
@@ -31534,70 +30754,6 @@ function apply(ctx) {
     }
     return chipped === true ? 'chip' : 'plain'
   }
-
-  /**
-   * Screenshot flow.
-   *
-   * 1. capture in the Host (OS built-in tool, no permission on Windows, Screen
-   *    Recording on macOS);
-   * 2. show the preview with the two choices;
-   * 3. "截图并跳转会话" returns to the conversation and *pastes* the image, so the
-   *    draft's text and attachments are untouched; "只截图" puts it on the system
-   *    clipboard and keeps the file.
-   */
-  /**
-   * Capture first, render after.
-   *
-   * Anything drawn before the Host grabs the screen ends up *inside* the
-   * screenshot — an overlay that says "capturing…" would be printed onto the
-   * picture. So the panel stays untouched until the image arrives, and a short
-   * guard keeps a double press from firing two captures.
-   */
-  let screenshotBusy = false
-  /**
-   * Same flow on the desktop window and in a browser tab: the Host (which runs
-   * on the machine that owns the screen) grabs the picture, the editor frames
-   * it. Nothing here depends on the shell's own screen-capture permission.
-   */
-  async function startScreenshot() {
-    if (screenshotBusy) return
-    screenshotBusy = true
-    try {
-      const result = await ideShotRequest({})
-      if (!result.ok) {
-        store.setScreenshot({ phase: 'error', code: result.code, message: result.message })
-        return
-      }
-      // The editor owns the capture from here: frame, marks, export.
-      store.setScreenshot({ phase: 'editing', ...result.value })
-    } finally {
-      screenshotBusy = false
-    }
-  }
-
-  /** The editor's "insert" exit: back to the chat, paste only that image. */
-  async function screenshotInsert(dataUrl) {
-    store.setScreenshot(null)
-    backToChat()
-    if (typeof dataUrl !== 'string' || dataUrl === '') return
-    const pasted = await idePasteScreenshot(dataUrl)
-    store.setNotice(pasted ? translate('shotAttached') : translate('shotNoEditor'))
-  }
-
-  /** The editor's "copy" exit: the annotated result goes to the clipboard. */
-  async function screenshotCopy(dataUrl) {
-    if (typeof dataUrl !== 'string' || dataUrl === '') return
-    const copied = await ideShotRequest({ copyDataUrl: dataUrl })
-    store.setScreenshot(null)
-    store.setNotice(copied.ok ? translate('shotCopied') : translate('shotFailed'))
-  }
-
-  async function screenshotOpenSettings() {
-    const result = await ideOpenScreenPermission()
-    if (result.opened !== true) store.setNotice(translate('shotOpenFailed'))
-  }
-
-  const screenshotClose = () => store.setScreenshot(null)
 
   /**
    * Back to the conversation with the reference appended to the draft.
@@ -31797,9 +30953,6 @@ function apply(ctx) {
     { id: 'jump', labelKey: 'paletteActionJump', run: () => store.setJumpEnabled(!store.getState().jumpEnabled) },
     { id: 'closeTabs', labelKey: 'paletteActionCloseTabs', run: () => store.closeAllTabs() },
     { id: 'back', labelKey: 'paletteActionBack', shortcut: 'back', run: () => backToChat() },
-    // Kept in the list on every runtime: in a browser the entry explains why the
-    // feature needs the desktop app instead of silently doing nothing.
-    { id: 'screenshot', labelKey: 'paletteActionScreenshot', shortcut: 'screenshot', run: () => { void startScreenshot() } },
     { id: 'diagnostics', labelKey: 'paletteActionDiagnostics', run: () => { void exportDiagnostics() } },
   ]
 
@@ -32400,16 +31553,25 @@ function apply(ctx) {
   // the two pointer gestures, so nothing here depends on DSH's own catalog.
   // Page-level failures have no other trace: record them before they vanish.
   if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener('error', (event) => {
-      ideLogRecord('error', 'window', event?.message ?? 'uncaught error', event?.filename ?? '')
-    })
-    globalThis.addEventListener('unhandledrejection', (event) => {
-      const reason = event?.reason
-      ideLogRecord('error', 'window', 'unhandled rejection', reason?.message ?? String(reason ?? ''))
-    })
+    ctx.effect(() => {
+      const onError = (event) => {
+        ideLogRecord('error', 'window', event?.message ?? 'uncaught error', event?.filename ?? '')
+      }
+      const onRejection = (event) => {
+        const reason = event?.reason
+        ideLogRecord('error', 'window', 'unhandled rejection', reason?.message ?? String(reason ?? ''))
+      }
+      globalThis.addEventListener('error', onError)
+      globalThis.addEventListener('unhandledrejection', onRejection)
+      return () => {
+        globalThis.removeEventListener('error', onError)
+        globalThis.removeEventListener('unhandledrejection', onRejection)
+      }
+    }, 'dsh-ide-window: page error listeners')
   }
   if (typeof globalThis.addEventListener === 'function') {
-    globalThis.addEventListener('keydown', (event) => {
+    ctx.effect(() => {
+      const onKeydown = (event) => {
       const recording = store.getState().gestureRecording
       if (typeof recording === 'string' && recording !== '') {
         event.preventDefault()
@@ -32472,13 +31634,19 @@ function apply(ctx) {
         else if (command.action === 'float-toggle') toggleFloat()
         else if (command.action === 'float-terminal') openFloatTerminal()
         else if (command.action === 'back') selectPanel(null)
-        else if (command.action === 'screenshot') void startScreenshot()
         else if (command.action === 'copy-reference') void copyReferenceShortcut()
         else if (command.action === 'open-table') openTableShortcut()
         return
       }
-    }, true)
+      }
+      globalThis.addEventListener('keydown', onKeydown, true)
+      return () => globalThis.removeEventListener('keydown', onKeydown, true)
+    }, 'dsh-ide-window: shortcut keydown listener')
   }
+  ctx.effect(() => () => {
+    for (const timer of ideSessionPollTimers) clearTimeout(timer)
+    ideSessionPollTimers.clear()
+  }, 'dsh-ide-window: new-session polling timers')
 
   /**
    * Shift+Space：叫出/收起悬浮助手卡。卡片被设置关掉时说一声，而不是假装切了。
@@ -32590,8 +31758,6 @@ function apply(ctx) {
     inject: () => ({ store }),
   }, IdeSessionTracker)), 'dsh-ide-window: session tracker')
 
-  // The screenshot editor lives at shell level: it must cover the window (not
-  // the centre panel) and must not be clipped by the panel's overflow.
   /**
    * The floating quick-ask card.
    *
@@ -32762,6 +31928,13 @@ function apply(ctx) {
         // by the tracker adopting a new id, or by the blank this workspace owns.
         let tries = 0
         let reopened = 0
+        const later = (fn, delay) => {
+          const timer = globalThis.setTimeout(() => {
+            ideSessionPollTimers.delete(timer)
+            fn()
+          }, delay)
+          ideSessionPollTimers.add(timer)
+        }
         const watch = () => {
           tries += 1
           const current = store.getState().sessionId
@@ -32788,9 +31961,9 @@ function apply(ctx) {
             reopened += 1
             selectPanel(IDE_PANEL_ID)
           }
-          if (tries < 40) globalThis.setTimeout(watch, 200)
+          if (tries < 40) later(watch, 200)
         }
-        globalThis.setTimeout(watch, 150)
+        later(watch, 150)
       },
     }),
   }, IdeFloatingAsk)), 'dsh-ide-window: floating assistant')
@@ -32806,22 +31979,6 @@ function apply(ctx) {
     locale: IDE_NS,
     inject: () => ({ store, translate }),
   }, IdeGitWindowOverlay)), 'dsh-ide-window: docked Git window bar')
-
-  ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay',
-    id: `${IDE_NS}:screenshot`,
-    order: 41,
-    registrant: IDE_NS,
-    locale: IDE_NS,
-    inject: () => ({
-      store,
-      tr: translate,
-      onInsert: screenshotInsert,
-      onCopy: screenshotCopy,
-      onOpenSettings: screenshotOpenSettings,
-      onClose: screenshotClose,
-    }),
-  }, IdeScreenshotEditor)), 'dsh-ide-window: screenshot editor')
 
   // 原生 title 的显示延迟太长；快捷键等悬停文字由这个常驻浮层立即显示。
   ctx.effect(() => ctx.slots.inject('shell.overlay', () => ctx.slots.register({

@@ -48,17 +48,17 @@ function IdeSessionTracker({ store, useSessions, useWorkspaces }) {
   const workspaces = selectWorkspaces((snapshot) => snapshot)
   const target = ideResolveTarget(undefined, sessions, workspaces)
 
-  // `mounted` turns undefined the moment a global panel takes the main column;
-  // the remembered Session is what makes the panel survive that switch.
+  // Session and root move together: patching them separately restarted twice
+  // (loading the old root for the new Session first) when the user switched
+  // workspace. `enterProject` applies both in one patch and one restart.
   useEffect(() => {
-    if (typeof target.sessionId !== 'string') return
-    store.rememberSession(target.sessionId)
-  }, [target.sessionId, store])
-
-  useEffect(() => {
-    if (typeof target.root !== 'string' || target.root === '') return
-    store.setRoot(target.root)
-  }, [target.root, store])
+    if (typeof target.sessionId === 'string' && target.sessionId !== '') {
+      if (typeof target.root === 'string' && target.root !== '') store.enterProject(target.root, target.sessionId)
+      else store.rememberSession(target.sessionId)
+      return
+    }
+    if (typeof target.root === 'string' && target.root !== '') store.setRoot(target.root)
+  }, [target.sessionId, target.root, store])
 
   return null
 }

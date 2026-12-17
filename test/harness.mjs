@@ -40,6 +40,7 @@ function stubReact() {
   return {
     Fragment: Symbol('Fragment'),
     Component,
+    memo: (component) => component,
     createElement: (type, props, ...children) => ({
       $$el: true,
       type,
@@ -1538,6 +1539,13 @@ check(jarTab !== undefined, 'the tab is marked as jar-backed', JSON.stringify(ja
 check(jarTab?.status === 'ready' && jarTab.lines === 3, 'a jar tab is already loaded, never re-read', `${jarTab?.status}/${jarTab?.lines}`)
 check(jarTab?.dir === 'thing-sources.jar', 'the tab keeps the jar it came from', String(jarTab?.dir))
 check(jarTab?.reveal === 3, 'the field line travels with the tab', String(jarTab?.reveal))
+jarStore.rememberSession('session-2')
+await tick()
+const switchedJar = jarStore.getState().tabs.find((entry) => entry.path === jarTab.path)
+check(switchedJar?.status === 'ready' && switchedJar?.lines === 3,
+  'a Session change keeps the jar tab loaded instead of reading a fake workspace path', `${switchedJar?.status}/${switchedJar?.lines}`)
+jarStore.rememberSession('session-1')
+await tick()
 for (const entry of jarStore.getState().tabs.slice()) {
   if (entry.kind !== 'jar') jarStore.closeTab(entry.path)
 }
@@ -1612,11 +1620,20 @@ check(fileType.canOpen('dsh-resource://file/session/session-1/assets/logo.png') 
 
 // DSH's 「已编辑」 rows carry an absolute path; the panel addresses files relatively.
 {
-  const relative = new Function(`${sourceFunction('ideRelativeWorkspacePath', '60-jump.js')}\nreturn ideRelativeWorkspacePath`)()
+  const platformOf = new Function(`${sourceFunction('idePlatformOf', '06-platform.js')}\nreturn idePlatformOf`)()
+  const windowsClient = platformOf('windows')
+  const relative = new Function('idePlatform', `${sourceFunction('ideRelativeTo', '10-core.js')}\n${sourceFunction('ideRelativeWorkspacePath', '60-jump.js')}\nreturn ideRelativeWorkspacePath`)(windowsClient)
   check(relative('/w/app/A.java', '/w/app', 'A.java') === 'A.java', 'a path under the root turns relative', relative('/w/app/A.java', '/w/app', 'A.java'))
   check(relative('/elsewhere/B.java', '/w/app', 'B.java') === 'B.java', 'a path outside keeps the card text', relative('/elsewhere/B.java', '/w/app', 'B.java'))
   check(relative('', '/w/app', '') === '', 'no path yields nothing', relative('', '/w/app', ''))
   check(relative('/w/app', '/w/app', 'x') === '', 'the root itself is not a file', relative('/w/app', '/w/app', 'x'))
+  check(relative('C:\\work\\app\\A.java', 'C:\\work\\app', '') === 'A.java', 'a Windows absolute path resolves against the root', relative('C:\\work\\app\\A.java', 'C:\\work\\app', ''))
+  check(relative('c:/work/app/A.java', 'C:/work/app', '') === 'A.java', 'the Windows drive case does not matter', relative('c:/work/app/A.java', 'C:/work/app', ''))
+  const parseAddress = new Function('idePlatform', `${sourceFunction('ideDecodeSegment', '60-jump.js')}\n${sourceFunction('ideParseFileAddress', '60-jump.js')}\nreturn ideParseFileAddress`)(windowsClient)
+  check(parseAddress('dsh-resource://file/absolute/C:/work/app/A.java')?.path === 'C:/work/app/A.java',
+    'a Windows absolute file address keeps its drive path', JSON.stringify(parseAddress('dsh-resource://file/absolute/C:/work/app/A.java')))
+  check(parseAddress('dsh-resource://file/absolute/Users/a/A.java')?.path === '/Users/a/A.java',
+    'a POSIX absolute file address still gains its leading slash', JSON.stringify(parseAddress('dsh-resource://file/absolute/Users/a/A.java')))
 }
 
 // ---- jump to a file and a line -------------------------------------------
@@ -1815,12 +1832,14 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'store', 'tab', 'tr', 'navigate', 'setPopup', 'openFromJar', 'popupAt', 'ideBasename',
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
-      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarField', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration', 'ideLspSetupHint',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
       ${sourceFunction('ideLangOf', '10-core.js')}
       ${sourceFunction('ideJavaFallbacksApply', '65-lsp.js')}
+      ${grabSource('ideJarFqnOfLspSource', '30-code.js')}
+      ${sourceFunction('ideAccessorProperty', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
@@ -1857,7 +1876,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       options.lsp ?? (async () => ({ locations: [] })),
       options.implementations ?? (async () => []),
       fieldDeclaration,
-      async () => false,
       options.openLspJarLocation ?? (async () => false),
       typeDeclaration,
       (root, path) => `${root}/${path}`,
@@ -2165,12 +2183,14 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       'store', 'tab', 'tr', 'navigate', 'setPopup', 'openFromJar', 'popupAt', 'ideBasename',
       'ideAnnotationTypeAt', 'openAnnotationAttribute', 'lines',
       'ideIsMethodDeclaration', 'ideReceiverToken', 'ideDeclaredType', 'ideGrepQuery',
-      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarField', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
+      'ideLspQuery', 'ideTextualImplementations', 'ideIsFieldDeclaration', 'openLspJarLocation', 'ideIsTypeDeclaration', 'ideAbs', 'ideReceiverChain', 'ideLspLicenseMissing',
       'ideParenIndex', 'ideArityAt', 'idePickDeclaration',
       `${sourceFunction('ideRegexEscape', '65-lsp.js')}
       ${sourceFunction('ideDeclarationPattern', '65-lsp.js')}
       ${sourceFunction('ideLangOf', '10-core.js')}
       ${sourceFunction('ideJavaFallbacksApply', '65-lsp.js')}
+      ${grabSource('ideJarFqnOfLspSource', '30-code.js')}
+      ${sourceFunction('ideAccessorProperty', '65-lsp.js')}
       ${grabSource('ideMapperLooksLikeMapper', '30-code.js')}
       ${grabSource('ideMapperStatementPattern', '30-code.js')}
       ${grabSource('ideTypePositionAt', '30-code.js')}
@@ -2213,7 +2233,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
       async () => ({ locations: [] }),
       async () => [],
       fieldDeclaration,
-      async () => false,
       async () => false,
       typeDeclaration,
       (root, path) => `${root}/${path}`,
@@ -2258,6 +2277,26 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     })
     await fieldType.api.jump('BlueWhaleAdminProductClient', { line: 0, character: fieldTypeLine.indexOf('BlueWhaleAdminProductClient') }, { clientX: 10, clientY: 10 })
     check(mapped.length === 1, 'a dependency field type opens its LSP jar-source location', JSON.stringify(mapped))
+  }
+
+  // 普通调用点：LSP 返回外部 jar-sources 位置，但 goToImplementation 没有结果时，
+  // 要直接用 LSP 的声明位置打开（Feign 接口的 save 不能落到「未找到定义」）。
+  {
+    const mapped = []
+    const line = '  void f() { styleFeign.save(req, header); }'
+    const feignCall = build({
+      definition: async () => ({ locations: [
+        { path: '/tmp/index/jar-sources/x/com/example/StyleFeign.java', line: 86 },
+      ], ms: 2 }),
+    }, false, {
+      lines: ['class B {', line, '}'],
+      lsp: async () => ({ locations: [] }),
+      openLspJarLocation: async (location) => { mapped.push(location); return true },
+    })
+    await feignCall.api.jump('save', { line: 1, character: line.indexOf('save') }, { clientX: 10, clientY: 10 })
+    check(mapped.length === 1, 'an external call-site definition falls back to its LSP jar-source location', JSON.stringify(mapped))
+    check(!feignCall.notices.some((text) => typeof text === 'string' && text.includes('noDefinition')),
+      'a valid external declaration is not reported as missing', JSON.stringify(feignCall.notices))
   }
 
   // 访问器兜底已删除：LSP 没有答案时，IDE 不再自己猜字段。
@@ -2420,10 +2459,10 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 // ---- the single shortcut registry ------------------------------------------
 {
   const registry = new Function(`${grabSource('IDE_SHORTCUTS', '05-shortcut-registry.js')}\nreturn IDE_SHORTCUTS`)()
-  check(Array.isArray(registry) && registry.length === 13, 'the registry holds every code-workspace shortcut', String(registry?.length))
+  check(Array.isArray(registry) && registry.length === 12, 'the registry holds every code-workspace shortcut', String(registry?.length))
   const kinds = registry.map((entry) => entry.kind)
-  check(kinds.filter((kind) => kind === 'key').length === 9,
-    'nine keyboard commands (toggle, back, float, Git window, terminal, ⌘F, screenshot, copy reference, open table)', kinds.join(','))
+  check(kinds.filter((kind) => kind === 'key').length === 8,
+    'eight keyboard commands (toggle, back, float, Git window, terminal, ⌘F, copy reference, open table)', kinds.join(','))
   const gitWindow = registry.find((entry) => entry.action === 'git-window')
   check(gitWindow?.kind === 'key' && gitWindow?.defaults?.desktop?.code === 'Digit1'
     && gitWindow?.defaults?.desktop?.modifiers?.join(',') === 'alt',
@@ -2465,9 +2504,6 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
   check(kinds.filter((kind) => kind === 'gesture').length === 3, 'three are pointer gestures', kinds.join(','))
   check(kinds.filter((kind) => kind === 'sequence').length === 1, 'one is a double-press sequence (double Shift)', kinds.join(','))
   check(kinds.every((kind) => kind !== 'fixed'), 'every shortcut is editable', kinds.join(','))
-  const screenshot = registry.find((entry) => entry.action === 'screenshot')
-  check(screenshot?.kind === 'key' && screenshot?.defaults?.desktop?.code === 'KeyS', 'the screenshot shortcut is bindable', JSON.stringify(screenshot?.defaults))
-
   const ids = registry.map((entry) => entry.id)
   check(new Set(ids).size === ids.length, 'registry ids are unique', ids.join(','))
 
