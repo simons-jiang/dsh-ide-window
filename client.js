@@ -11641,6 +11641,11 @@ const ideJavaKindsPending = new Set()
 const IDE_JAVA_KINDS_TTL_MS = 30000
 const IDE_JAVA_KINDS_LIMIT = 2000
 
+/** 文件树和标签页共用的 Java 类型读音：缓存存的是 `{ kind, at }`。 */
+function ideJavaKindOf(root, path) {
+  return ideJavaKinds.get(`${root}|${path}`)?.kind ?? ''
+}
+
 /**
  * Ask the Host for the Java kinds of `paths` that are not cached yet.
  *
@@ -11725,7 +11730,7 @@ function IdeTreeRow({ entry, depth, node, state, store, tr }) {
   const isDir = entry.type === 'directory'
   const open = isDir && state.expanded.includes(entry.path)
   const active = !isDir && state.activePath === entry.path
-  const javaKind = isDir ? '' : ideJavaKinds.get(`${state.rootPath}|${entry.path}`)?.kind ?? ''
+  const javaKind = isDir ? '' : ideJavaKindOf(state.rootPath, entry.path)
   const vcs = isDir ? '' : ideVcsClass(state.vcs?.[entry.path])
   const depthPx = 8 + depth * IDE_INDENT
   return h('div', {
@@ -12628,7 +12633,7 @@ function IdeTabStrip({ store, state, tr, onBackToChat }) {
   const tabs = state.tabs.map((tab) => h(IdeFileTab, {
     key: tab.path,
     tab,
-    kind: ideJavaKinds.get(`${state.rootPath}|${tab.path}`) ?? '',
+    kind: ideJavaKindOf(state.rootPath, tab.path),
     active: tab.path === state.activePath,
     store,
     tr,

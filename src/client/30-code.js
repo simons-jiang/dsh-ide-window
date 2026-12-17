@@ -105,7 +105,7 @@ function IdeTabStrip({ store, state, tr, onBackToChat }) {
   const tabs = state.tabs.map((tab) => h(IdeFileTab, {
     key: tab.path,
     tab,
-    kind: ideJavaKinds.get(`${state.rootPath}|${tab.path}`) ?? '',
+    kind: ideJavaKindOf(state.rootPath, tab.path),
     active: tab.path === state.activePath,
     store,
     tr,

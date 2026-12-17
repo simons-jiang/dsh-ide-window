@@ -1314,6 +1314,52 @@ function sourceFunction(name, file = undefined) {
   check(icons.ideFileLetter('archive.tar.gz') === 'G', 'the last extension wins', icons.ideFileLetter('archive.tar.gz'))
 }
 
+// ---- tab icons use the same Java kind as the tree --------------------------
+{
+  const kindOf = new Function('ideJavaKinds', `${sourceFunction('ideJavaKindOf', '20-tree.js')}\nreturn ideJavaKindOf`)(
+    new Map([
+      ['/ws|src/OrderClearingController.java', { kind: 'class', at: 1 }],
+      ['/ws|src/AdminUserSubjectService.java', { kind: 'interface', at: 1 }],
+    ]),
+  )
+  check(kindOf('/ws', 'src/OrderClearingController.java') === 'class', 'the cached Java kind is read from the object entry', kindOf('/ws', 'src/OrderClearingController.java'))
+  check(kindOf('/ws', 'src/Unknown.java') === '', 'an uncached Java file has no kind yet', kindOf('/ws', 'src/Unknown.java'))
+
+  const h = (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat(4) })
+  const IdeFileTab = (props) => ({ kind: props.kind })
+  const IdeChatTab = () => null
+  const stripOf = new Function(
+    'h', 'useState', 'useEffect', 'ideRequestJavaKinds', 'ideShortcutTip', 'ideJavaKindOf', 'IdeFileTab', 'IdeChatTab',
+    `${sourceFunction('IdeTabStrip', '30-code.js')}\nreturn IdeTabStrip`,
+  )(
+    h,
+    (initial) => [initial, () => {}],
+    () => {},
+    () => {},
+    (label) => label,
+    kindOf,
+    IdeFileTab,
+    IdeChatTab,
+  )
+  const strip = stripOf({
+    store: {},
+    state: {
+      rootPath: '/ws',
+      activePath: 'src/OrderClearingController.java',
+      tabs: [
+        { name: 'OrderClearingController.java', path: 'src/OrderClearingController.java' },
+        { name: 'AdminUserSubjectService.java', path: 'src/AdminUserSubjectService.java' },
+      ],
+    },
+    tr: (key) => key,
+    onBackToChat: () => {},
+  })
+  const tabNodes = strip.children.filter((node) => node.type === IdeFileTab)
+  check(tabNodes.length === 2, 'the tab strip renders one file tab per open file', String(tabNodes.length))
+  check(tabNodes[0]?.props.kind === 'class', 'a class tab passes the declaration kind to its icon', String(tabNodes[0]?.props.kind))
+  check(tabNodes[1]?.props.kind === 'interface', 'an interface tab passes the declaration kind to its icon', String(tabNodes[1]?.props.kind))
+}
+
 // ---- tree tools: ancestor directories ---------------------------------------
 {
   const fn = new Function(`${sourceFunction('ideAncestorDirs', '10-core.js')}\nreturn ideAncestorDirs`)()
