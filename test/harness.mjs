@@ -4053,6 +4053,14 @@ function floatTranscriptSource() {
     'const ideTextualCallers = async () => []',
     sourceFunction('ideLangOf', '10-core.js'),
     sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideAccessorProperty', '65-lsp.js'),
+    sourceFunction('ideIsFieldDeclaration', '65-lsp.js'),
+    sourceFunction('ideChainCodeLines', '66-callchain.js'),
+    sourceFunction('ideChainBodyRange', '66-callchain.js'),
+    sourceFunction('ideChainPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideChainJavaAccessorBody', '66-callchain.js'),
+    sourceFunction('ideChainJavaPropertyAccessor', '66-callchain.js'),
     sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
     sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
     sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
@@ -4335,12 +4343,18 @@ function floatTranscriptSource() {
     sourceFunction('ideChainCallSites', '66-callchain.js'),
     sourceFunction('ideJsDeclarations', '66-callchain.js'),
     sourceFunction('ideChainJsCallSites', '66-callchain.js'),
+    sourceFunction('ideKotlinDeclarations', '66-callchain.js'),
+    sourceFunction('ideChainKotlinCallSites', '66-callchain.js'),
+    sourceFunction('ideChainKotlinTrailingLambdaCandidates', '66-callchain.js'),
+    sourceFunction('ideKotlinHasExpressionBody', '66-callchain.js'),
     sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
     sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
     sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainKotlinAdapter', '66-callchain.js'),
     sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     sourceFunction('ideChainBodyRange', '66-callchain.js'),
-    'return { ideChainCallSites, ideChainCodeLines, ideChainBodyRange, ideChainLanguageAdapterOf }',
+    sourceFunction('ideChainMethodReferenceCandidates', '66-callchain.js'),
+    'return { ideChainCallSites, ideChainCodeLines, ideChainBodyRange, ideChainLanguageAdapterOf, ideKotlinDeclarations }',
   ].join('\n'))()
   const bodyLines = [
     'public class Service {',
@@ -4381,6 +4395,19 @@ function floatTranscriptSource() {
     'a brace in a string or comment does not end the body early', JSON.stringify(siteApi.ideChainBodyRange(braceLines, 0)))
   check(siteApi.ideChainBodyRange(['interface I {', '    void run();', '}'], 1) === undefined,
     'an abstract method without braces has no body range')
+  const tsSignatureLines = [
+    'interface Greeter {',
+    '  greet(name: string): void',
+    '}',
+    '',
+    'class GreeterImpl implements Greeter {',
+    '  greet(name: string): void {',
+    '    helperOne(name)',
+    '  }',
+    '}',
+  ]
+  check(siteApi.ideChainBodyRange(tsSignatureLines, 1) === undefined,
+    'a TS interface signature without a semicolon does not borrow the next class body')
   const jsBodyLines = [
     'function ideRequestBlame(store, tab, done, options = {}) {',
     '  ideVisionPruneCache(ideBlames, key)',
@@ -4401,8 +4428,80 @@ function floatTranscriptSource() {
   check(siteApi.ideChainLanguageAdapterOf('src/30-code.js').name === 'js'
     && siteApi.ideChainLanguageAdapterOf('src/30-code.ts').name === 'js'
     && siteApi.ideChainLanguageAdapterOf('src/A.java').name === 'java'
-    && siteApi.ideChainLanguageAdapterOf('src/A.kt').name === 'generic',
+    && siteApi.ideChainLanguageAdapterOf('src/A.kt').name === 'kotlin'
+    && siteApi.ideChainLanguageAdapterOf('src/A.go').name === 'generic',
     'a specific language adapter wins; an unadapted language falls back to the generic adapter')
+  const referenceLines = [
+    'class A {',
+    '  void run() {',
+    '    items.stream().map(service::createApsOrder).findFirst()',
+    '    service.createApsOrder(value)',
+    '    this::finish',
+    '    Other::new',
+    '  }',
+    '}',
+  ]
+  const referenceSites = siteApi.ideChainLanguageAdapterOf('src/A.java').callSites(referenceLines, 0, referenceLines.length - 1)
+  const methodReferenceHit = referenceSites.find((site) => site.name === 'createApsOrder' && site.position.line === 2)
+  check(methodReferenceHit?.position.character === referenceLines[2].indexOf('createApsOrder'),
+    'a Java method reference is a callee candidate at the referenced method name')
+  check(referenceSites.filter((site) => site.name === 'createApsOrder').length === 2
+    && referenceSites.some((site) => site.name === 'finish' && site.position.line === 4)
+    && !referenceSites.some((site) => site.name === 'new'),
+    'method references join ordinary calls without duplicating calls or treating ::new as a method')
+  const kotlinDeclLines = [
+    'package demo',
+    'interface Greeter {',
+    '    fun greet(name: String): String',
+    '}',
+    'class DefaultGreeter(private val prefix: String) : Greeter {',
+    '    override fun greet(name: String): String = "$prefix, $name"',
+    '    suspend fun <T> transform(value: T): T = value',
+    '    fun List<String>.joined(separator: String = ","): String = joinToString(separator)',
+    '    private fun helper(value: Int): String = value.toString()',
+    '}',
+    'fun topHelper(): String = "top"',
+  ]
+  const kotlinDecls = siteApi.ideKotlinDeclarations(kotlinDeclLines, 0, kotlinDeclLines.length)
+  check(kotlinDecls.map((entry) => entry.name).join(',') === 'greet,greet,transform,joined,helper,topHelper',
+    'Kotlin declarations cover interface methods, overrides, generics, extensions and top-level functions',
+    JSON.stringify(kotlinDecls))
+  check(kotlinDecls.find((entry) => entry.name === 'joined')?.column === kotlinDeclLines[7].indexOf('joined'),
+    'a Kotlin declaration column points at the function name, not its extension receiver')
+  const kotlinCallLines = [
+    'class Demo {',
+    '    fun runAll(items: List<Int>) {',
+    '        items.forEach { value -> useValue(value) }',
+    '        runWith { useValue(7) }',
+    '        val callback = ::useValue',
+    '        items.map(::toLabel).list.forEach { log(it) }',
+    '        val klass = Demo::class',
+    '    }',
+    '}',
+  ]
+  const kotlinSites = siteApi.ideChainLanguageAdapterOf('src/Demo.kt').callSites(kotlinCallLines, 1, 7)
+  const kotlinSiteNames = kotlinSites.map((site) => site.name)
+  check(['runWith', 'forEach', 'useValue', 'toLabel', 'map', 'log'].every((name) => kotlinSiteNames.includes(name)),
+    'Kotlin calls include trailing-lambda calls, calls inside lambdas and callable references',
+    JSON.stringify(kotlinSiteNames))
+  check(!kotlinSiteNames.includes('runAll') && !kotlinSiteNames.includes('class'),
+    'Kotlin declarations and ::class are not call candidates', JSON.stringify(kotlinSiteNames))
+  const runWithSite = kotlinSites.find((site) => site.name === 'runWith')
+  check(runWithSite?.position.line === 3
+    && runWithSite?.position.character === kotlinCallLines[3].indexOf('runWith'),
+    'a trailing-lambda call keeps the name position', JSON.stringify(runWithSite))
+  const kotlinAdapter = siteApi.ideChainLanguageAdapterOf('src/Demo.kt')
+  const kotlinBodyLines = [
+    'fun greet(name: String): String = prefix + name',
+    'fun withDefault(name: String, prefix: String = "Hi"): String = prefix + name',
+    'fun block(name: String): String { return name }',
+    'fun abstractGreet(name: String): String',
+  ]
+  check(kotlinAdapter.hasExpressionBody(kotlinBodyLines, 0) === true
+    && kotlinAdapter.hasExpressionBody(kotlinBodyLines, 1) === true
+    && kotlinAdapter.hasExpressionBody(kotlinBodyLines, 2) === false
+    && kotlinAdapter.hasExpressionBody(kotlinBodyLines, 3) === false,
+    'Kotlin expression bodies are distinguished from block bodies and interface signatures')
   const jsDecls = new Function([
     sourceFunction('ideLangOf', '10-core.js'),
     sourceFunction('ideDeclarations', '30-code.js'),
@@ -4451,6 +4550,7 @@ function floatTranscriptSource() {
     "const IDE_ENCLOSING_KINDS = new Set(['method', 'constructor', 'initializer', 'field', 'function', 'constant'])",
     'const ideSymbolsOf = async () => outline',
     'const ideLspQuery = async (payload) => lsp(payload)',
+    'const ideLspDefinitionBatch = async (store, tabPath, positions) => Promise.all(positions.map(async (position) => { try { const answer = await ideLspQuery({ operation: "goToDefinition", path: tabPath, position }); return { locations: answer?.locations ?? [] }; } catch (error) { return { failed: true }; } }))',
     'const ideLspPayload = (store, operation, path, position) => ({ operation, path, position })',
     constLine('IDE_CHAIN_MAP_CALLEES'),
     constLine('IDE_CHAIN_MAP_CALLS'),
@@ -4460,8 +4560,14 @@ function floatTranscriptSource() {
     sourceFunction('ideRegexEscape', '65-lsp.js'),
     sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
     sourceFunction('ideEnclosingSymbolOf', '65-lsp.js'),
+    sourceFunction('ideAccessorProperty', '65-lsp.js'),
+    sourceFunction('ideIsFieldDeclaration', '65-lsp.js'),
+    sourceFunction('ideParenIndex', '65-lsp.js'),
+    sourceFunction('ideArityAt', '65-lsp.js'),
     sourceFunction('ideChainCodeLines', '66-callchain.js'),
     sourceFunction('ideChainPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideChainJavaAccessorBody', '66-callchain.js'),
+    sourceFunction('ideChainJavaPropertyAccessor', '66-callchain.js'),
     sourceFunction('ideChainCallCandidates', '66-callchain.js'),
     sourceFunction('ideChainCallSites', '66-callchain.js'),
     sourceFunction('ideJsDeclarations', '66-callchain.js'),
@@ -4471,6 +4577,8 @@ function floatTranscriptSource() {
     sourceFunction('ideChainJsAdapter', '66-callchain.js'),
     sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     sourceFunction('ideChainBodyRange', '66-callchain.js'),
+    sourceFunction('ideChainMethodReferenceCandidates', '66-callchain.js'),
+    `async ${sourceFunction('ideChainImplementationCalleesOf', '66-callchain.js')}`,
     `async ${sourceFunction('ideChainCalleesOf', '66-callchain.js')}`,
     'return ideChainCalleesOf',
   ].join('\n'))
@@ -4504,13 +4612,46 @@ function floatTranscriptSource() {
     && callees.callees[1].callSite?.line === 9,
     'a callee keeps its declaration location and the call-site line inside the current method',
     JSON.stringify(callees.callees))
+  check(callees.callees[0].position?.line === 39 && callees.callees[0].position?.character === 8,
+    'a callee also keeps its declaration position for expanding its own body',
+    JSON.stringify(callees.callees[0].position))
   check(callees.missed === 1, 'a call with no definition is counted as unresolved', String(callees.missed))
+  check(callees.missedCalls?.length === 1 && callees.missedCalls[0].name === 'nobody'
+    && callees.missedCalls[0].path === target && callees.missedCalls[0].line === 11,
+    'an unresolved call keeps its name and call-site line for the details list',
+    JSON.stringify(callees.missedCalls))
   check(asked.length === 5 && asked.every((payload) => payload.operation === 'goToDefinition'),
     'every call expression gets its own definition query', String(asked.length))
   check(asked[0]?.position?.character === bodyLines[7].indexOf('requireBill'),
     'the query points at the method name, not the call paren', JSON.stringify(asked[0]))
   const fallback = await calleeApi(answer, { ok: false })(store, root)
   check(fallback.callees.length === 2, 'without a symbols outline the brace range still finds callees', JSON.stringify(fallback.callees))
+  let inFlight = 0
+  let peak = 0
+  const concurrent = await calleeApi(async () => {
+    inFlight += 1
+    peak = Math.max(peak, inFlight)
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    inFlight -= 1
+    return { locations: [] }
+  }, outline)(store, root)
+  check(peak > 1 && peak <= 8 && concurrent.missed === 5,
+    'callee definitions are queried in bounded parallel batches while missed counts stay intact',
+    JSON.stringify({ peak, missed: concurrent.missed }))
+  const lazyReads = []
+  const lazyResult = await calleeApi((payload) => (payload.position.line === 7
+    ? { locations: [{ path: 'src/Other.java', line: 30, character: 8 }] }
+    : { locations: [] }), outline)({
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async (path) => {
+      lazyReads.push(path)
+      return path === target ? bodyLines : []
+    },
+  }, root)
+  check(lazyResult.callees.length === 1
+    && lazyReads.filter((path) => path === 'src/Other.java').length === 0,
+    'a resolved call whose name cannot be an accessor does not read the target file',
+    JSON.stringify(lazyReads))
 
   const jsLines = [
     'function ideRequestBlame(store, tab, done, options = {}) {',
@@ -4556,25 +4697,165 @@ function floatTranscriptSource() {
   check(wide.callees.length === 18 && wide.truncated === false,
     'a method with 18 callees lists all of them — the old 12-node display cap is gone', String(wide.callees.length))
 
+  const interfaceLines = [
+    'public interface OrderService {',
+    '    void manufacturingOrderCreate(String msg);',
+    '}',
+  ]
+  const implementationLines = [
+    'public class OrderServiceImpl implements OrderService {',
+    '    @Override',
+    '    public void manufacturingOrderCreate(String msg) {',
+    '        helperOne(msg);',
+    '        helperTwo(msg);',
+    '    }',
+    '    private void helperOne(String msg) {}',
+    '    private void helperTwo(String msg) {}',
+    '}',
+  ]
+  const interfaceAsked = []
+  const interfaceStore = {
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async (path) => path === 'src/OrderServiceImpl.java' ? implementationLines : interfaceLines,
+  }
+  const interfaceAnswer = (payload) => {
+    interfaceAsked.push(payload)
+    if (payload.operation === 'goToImplementation') {
+      return { locations: [{ path: 'src/OrderServiceImpl.java', line: 3, character: 16 }] }
+    }
+    if (payload.position.line === 3) return { locations: [{ path: 'src/OrderServiceImpl.java', line: 7, character: 16 }] }
+    if (payload.position.line === 4) return { locations: [{ path: 'src/OrderServiceImpl.java', line: 8, character: 16 }] }
+    return { locations: [] }
+  }
+  const interfaceResult = await calleeApi(interfaceAnswer, { ok: false })(interfaceStore, {
+    name: 'manufacturingOrderCreate',
+    path: 'src/OrderService.java',
+    line: 2,
+    position: { line: 1, character: 9 },
+  })
+  check(interfaceResult.callees.map((entry) => entry.name).join(',') === 'helperOne,helperTwo',
+    'expanding a bodyless interface method scans its implementation instead of reporting none',
+    JSON.stringify(interfaceResult.callees))
+  check(interfaceAsked.filter((payload) => payload.operation === 'goToImplementation').length === 1
+    && interfaceAsked.find((payload) => payload.operation === 'goToImplementation')?.position?.character === 9,
+    'the implementation query points at the interface method name')
+  check(interfaceResult.callees.every((entry) => entry.callSite?.path === 'src/OrderServiceImpl.java')
+    && interfaceResult.callees[0]?.callSite?.line === 4,
+    'callees found through an implementation keep their call-site lines in the implementation')
+
+  const tsInterfaceLines = [
+    'interface Greeter {',
+    '  greet(name: string): void',
+    '}',
+  ]
+  const tsImplementationLines = [
+    'class GreeterImpl implements Greeter {',
+    '  greet(name: string): void {',
+    '    this.helperOne(name)',
+    '  }',
+    '  private helperOne(name: string): void {}',
+    '}',
+  ]
+  const tsInterfaceAnswer = (payload) => {
+    if (payload.operation === 'goToImplementation') {
+      return { locations: [{ path: 'src/greeter-impl.ts', line: 2, character: 2 }] }
+    }
+    if (payload.position.line === 2) return { locations: [{ path: 'src/greeter-impl.ts', line: 5, character: 10 }] }
+    return { locations: [] }
+  }
+  const tsInterfaceResult = await calleeApi(tsInterfaceAnswer, { ok: false })({
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async (path) => path === 'src/greeter-impl.ts' ? tsImplementationLines : tsInterfaceLines,
+  }, {
+    name: 'greet',
+    path: 'src/greeter.ts',
+    line: 2,
+    position: { line: 1, character: 2 },
+  })
+  check(tsInterfaceResult.callees.map((entry) => entry.name).join(',') === 'helperOne',
+    'the same implementation fallback works for a TS interface without a semicolon',
+    JSON.stringify(tsInterfaceResult.callees))
+
+  const accessorDtoLines = [
+    'public class Dto {',
+    '    private String name;',
+    '    public String getName() {',
+    '        return name;',
+    '    }',
+    '    public void setName(String name) {',
+    '        this.name = name;',
+    '    }',
+    '    public Object get() {',
+    '        return name;',
+    '    }',
+    '    public void compute() {',
+    '    }',
+    '    public String getSizeByOrderId() {',
+    '        return orderRepository.countByOrderId();',
+    '    }',
+    '    public String getDetailByManufacturingOrderId() {',
+    '        return orderRepository.detailByOrderId();',
+    '    }',
+    '    public void setFlag(boolean flag) {',
+    '        if (flag) {',
+    '            this.enabled = true;',
+    '        }',
+    '    }',
+    '}',
+  ]
   const accessorOf = new Function([
     sourceFunction('ideLangOf', '10-core.js'),
     sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideChainCodeLines', '66-callchain.js'),
+    sourceFunction('ideChainBodyRange', '66-callchain.js'),
     sourceFunction('ideChainPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideChainJavaAccessorBody', '66-callchain.js'),
+    sourceFunction('ideChainJavaPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideAccessorProperty', '65-lsp.js'),
+    sourceFunction('ideIsFieldDeclaration', '65-lsp.js'),
     sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
     sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
     sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainKotlinAdapter', '66-callchain.js'),
     sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     'return ideChainPropertyAccessor',
   ].join('\n'))()
-  check(accessorOf('getStyleNumber', 'src/Dto.java') === true && accessorOf('setStyleNumber', 'src/Dto.java') === true,
-    'Java getters and setters are recognised as property accessors')
-  check(accessorOf('getStyleNumber', 'src/Dto.ts') === false && accessorOf('getStyleNumber', 'src/Dto.kt') === false,
-    'non-Java languages are never filtered')
-  check(accessorOf('get', 'src/Dto.java') === false && accessorOf('getaway', 'src/Dto.java') === false
-    && accessorOf('getstyleNumber', 'src/Dto.java') === false,
-    'only the getXxx / setXxx accessor shape is filtered')
-  check(accessorOf('getStyleNumber', '#jar#com.x.Dto') === true,
-    'a jar-hosted Java source follows the same rule')
+  const accessorDecl = (lines, name) => ({
+    name,
+    index: lines.findIndex((line) => new RegExp(`\\b${name}\\s*\\(`).test(line)),
+  })
+  const dtoDecl = (name) => accessorDecl(accessorDtoLines, name)
+  check(accessorOf(accessorDtoLines, dtoDecl('getName'), 'src/Dto.java') === true
+    && accessorOf(accessorDtoLines, dtoDecl('setName'), 'src/Dto.java') === true,
+    'a Java method whose body is only a field return or assignment is a property accessor')
+  check(accessorOf(accessorDtoLines, dtoDecl('getSizeByOrderId'), 'src/Dto.java') === false
+    && accessorOf(accessorDtoLines, dtoDecl('getDetailByManufacturingOrderId'), 'src/Dto.java') === false,
+    'a no-arg getXxx whose body performs a query is not a property accessor')
+  check(accessorOf(accessorDtoLines, dtoDecl('setFlag'), 'src/Dto.java') === false,
+    'a setter-shaped method with a real conditional body is not filtered')
+  check(accessorOf(accessorDtoLines, dtoDecl('getName'), 'src/Dto.ts') === false
+    && accessorOf(accessorDtoLines, dtoDecl('getName'), 'src/Dto.kt') === false
+    && accessorOf(accessorDtoLines, dtoDecl('getName'), '#jar#com.x.Dto') === true,
+    'the accessor body rule applies only to Java / jar sources')
+  const accessorInterfaceLines = [
+    'public interface OrderQuery {',
+    '    String getName();',
+    '}',
+  ]
+  check(accessorOf(accessorInterfaceLines, { name: 'getName', index: 1 }, 'src/OrderQuery.java') === false,
+    'a bodyless interface getter is not filtered as a property accessor')
+  const lombokLines = [
+    'public class LombokOrder {',
+    '    private String amount;',
+    '    private boolean active;',
+    '}',
+  ]
+  check(accessorOf(lombokLines, { name: 'getAmount', index: 1 }, 'src/LombokOrder.java') === true
+    && accessorOf(lombokLines, { name: 'setAmount', index: 1 }, 'src/LombokOrder.java') === true
+    && accessorOf(lombokLines, { name: 'isActive', index: 2 }, 'src/LombokOrder.java') === true
+    && accessorOf(lombokLines, { name: 'getMissing', index: 1 }, 'src/LombokOrder.java') === false,
+    'a Lombok accessor call resolves to its matching field and is filtered')
 
   const accessorLines = [
     'public class AccessorDemo {',
@@ -4583,22 +4864,31 @@ function floatTranscriptSource() {
     '        dto.setName("x");',
     '        dto.get();',
     '        dto.compute();',
+    '        dto.getSizeByOrderId();',
+    '        dto.getDetailByManufacturingOrderId();',
     '    }',
     '}',
   ]
+  const accessorCallNames = ['getName', 'setName', 'get', 'compute', 'getSizeByOrderId', 'getDetailByManufacturingOrderId']
   const accessorAsked = []
   const accessorResult = await calleeApi((payload) => {
     accessorAsked.push(payload.position.line)
-    return { locations: [{ path: 'src/Dto.java', line: 10 + payload.position.line, character: 8 }] }
+    const targetName = accessorCallNames[payload.position.line - 2]
+    const targetLine = accessorDecl(accessorDtoLines, targetName).index + 1
+    return { locations: [{ path: 'src/Dto.java', line: targetLine, character: 8 }] }
   }, { ok: false })(
-    { getState: () => ({ rootPath: '/ws' }), readLines: async () => accessorLines },
+    {
+      getState: () => ({ rootPath: '/ws' }),
+      readLines: async (path) => path === 'src/Dto.java' ? accessorDtoLines : accessorLines,
+    },
     { name: 'run', path: 'src/AccessorDemo.java', line: 2, position: { line: 1, character: 16 } },
   )
-  check(accessorResult.callees.map((entry) => entry.name).join(',') === 'get,compute',
-    'a Java chain drops getter / setter nodes but keeps ordinary get/compute methods',
+  check(accessorResult.callees.map((entry) => entry.name).join(',')
+    === 'get,compute,getSizeByOrderId,getDetailByManufacturingOrderId',
+    'a Java chain drops simple field accessors but keeps no-arg get-by-order query methods',
     JSON.stringify(accessorResult.callees.map((entry) => entry.name)))
-  check(accessorAsked.join(',') === '4,5',
-    'filtered accessors never reach the language service (they are not counted as missed)',
+  check(accessorAsked.join(',') === '2,3,4,5,6,7',
+    'every candidate is resolved before the implementation decides whether it is an accessor',
     JSON.stringify(accessorAsked))
 
   const centerOf = new Function(`${sourceFunction('ideChainCenterOf', '66-callchain.js')}\nreturn ideChainCenterOf`)()
@@ -4636,9 +4926,9 @@ function floatTranscriptSource() {
   )
   const c1 = { name: 'c1', path: 'C1.java', line: 10, position: { line: 9, character: 4 } }
   const callerKids = await childrenOf({}, c1, 'callers')
-  check(callerKids.length === 1 && callerKids[0].name === 'up' && callerKids[0].position?.line === 4
-    && callerKids[0].callSite?.line === 28,
-    'asking for a node\'s callers returns only its own callers, with accessors filtered',
+  check(callerKids.length === 2 && callerKids[0].name === 'up' && callerKids[0].position?.line === 4
+    && callerKids[0].callSite?.line === 28 && callerKids[1].name === 'getX',
+    'asking for a node\'s callers passes through the filtered children produced by ideCallChain',
     JSON.stringify(callerKids))
   check(callerQueries.length === 1 && callerQueries[0].node.name === 'c1'
     && callerQueries[0].options?.levels === 1,
@@ -4651,7 +4941,13 @@ function floatTranscriptSource() {
       calleeQueries.push(node)
       return {
         callees: [
-          { name: 'down', path: 'D2.java', line: 7, callSite: { path: 'D1.java', line: 31 } },
+          {
+            name: 'down',
+            path: 'D2.java',
+            line: 7,
+            position: { line: 6, character: 3 },
+            callSite: { path: 'D1.java', line: 31 },
+          },
         ],
       }
     },
@@ -4660,6 +4956,7 @@ function floatTranscriptSource() {
   const d1 = { name: 'd1', path: 'D1.java', line: 20 }
   const calleeKids = await calleeChildrenOf({}, d1, 'callees')
   check(calleeKids.length === 1 && calleeKids[0].name === 'down' && calleeKids[0].callSite?.line === 31
+    && calleeKids[0].position?.line === 6
     && calleeQueries.length === 1 && calleeQueries[0].name === 'd1',
     'asking for a node\'s callees queries that node and returns its children', JSON.stringify(calleeKids))
   const emptyChildrenOf = childrenOfApi(
@@ -4719,8 +5016,8 @@ function floatTranscriptSource() {
   const calleesAt = wireSource.indexOf('ideChainCalleesOf(store, center)')
   check(centerAt >= 0 && callersAt > centerAt && calleesAt > centerAt,
     'both sides are queried from the declaration the click resolved to')
-  check(wireSource.includes('.filter((node) => !ideChainPropertyAccessor(node.name, node.path))'),
-    'callers that are Java property accessors are filtered from the left side too')
+  check(!wireSource.includes('ideChainPropertyAccessor('),
+    'the left side no longer re-filters callers after ideCallChain has already classified accessors')
   check(wireSource.includes('ideLspDefinition(store, tab.path, position, name, undefined, { implementationFallback: declaresHere })'),
     'the click is resolved through goToDefinition before the chain is built')
   check(wireSource.includes('const expandChainNode = async (side, path) =>')
@@ -4750,6 +5047,23 @@ function floatTranscriptSource() {
     && chainSource.includes("onExpand(side === 'left' ? 'callers' : 'callees', path)")
     && chainSource.includes("side === 'left' ? [arrow, card] : [card, arrow]"),
     'every node row owns its own expander on the outer edge of the card')
+  check(chainSource.includes("className: 'iw-cmap-spinner'")
+    && chainSource.includes("'aria-busy': busy ? 'true' : 'false'")
+    && chainSource.includes("busy ? ' loading' : ''")
+    && cssSource.includes('.iw-cmap-arrow.loading:disabled')
+    && cssSource.includes('.iw-cmap-spinner')
+    && cssSource.includes('animation: iw-cmap-spin 0.75s linear infinite')
+    && cssSource.includes('@keyframes iw-cmap-spin')
+    && cssSource.includes('@media (prefers-reduced-motion: reduce)'),
+    'a loading expander disables itself and shows a spinning icon instead of the arrow glyph')
+  check(chainSource.includes("className: 'iw-cmap-missed'")
+    && chainSource.includes("className: 'iw-cmap-missed-list'")
+    && chainSource.includes("className: 'iw-cmap-missed-item'")
+    && chainSource.includes('onClick: () => onPick(call.path, call.line)')
+    && wireSource.includes('calleesMissedCalls:')
+    && cssSource.includes('.iw-cmap-missed summary')
+    && cssSource.includes('.iw-cmap-missed-list'),
+    'the unresolved count opens a list of call names and call-site lines')
   check(chainSource.includes("const { path: targetPath, line: targetLine } = ideChainCallTarget(node)")
     && chainSource.includes("className: 'iw-cmap-line'")
     && chainSource.includes('onClick: () => onPick(targetPath, targetLine)'),
@@ -4759,9 +5073,23 @@ function floatTranscriptSource() {
     && chainSource.includes('adapter.isDeclarationLine(lines, line, name)')
     && chainSource.includes('const declaration = adapter.enclosing(lines, line + 1)'),
     'caller attribution resolves one language adapter and asks its declaration methods')
-  check(chainSource.includes('ideChainLanguageAdapterOf(root.path).callSites(lines, range.from, range.to)')
-    && chainSource.includes('ideChainLanguageAdapterOf(path).ignorePropertyAccessor(name)'),
-    'callee candidate filtering and the getter filter also go through the adapter')
+  check(chainSource.includes('const adapter = ideChainLanguageAdapterOf(root.path)')
+    && chainSource.includes('const calls = adapter.callSites(lines, range.from, range.to)')
+    && chainSource.includes('ideChainLanguageAdapterOf(path).isPropertyAccessor(lines, declaration)'),
+    'callee candidate filtering and the accessor classifier also go through the adapter')
+  check(chainSource.includes("if (ideChainPropertyAccessor(lines, declaration, path)) return 'accessor'")
+    && chainSource.includes("caller === 'declaration' || caller === 'accessor'")
+    && chainSource.includes('function ideChainJavaAccessorBody')
+    && chainSource.includes('function ideChainJavaPropertyAccessor'),
+    'caller and callee accessors are both filtered by the method-body classifier')
+  const lspSource = readFileSync(new URL('../src/client/65-lsp.js', import.meta.url), 'utf8')
+  const hostBatchSource = readFileSync(new URL('../index.js', import.meta.url), 'utf8')
+  check(chainSource.includes('ideLspDefinitionBatch(store, root.path, calls.slice(0, callsLimit)')
+    && chainSource.includes('preloaded === null ? 8 : callsLimit')
+    && lspSource.includes('async function ideLspDefinitionBatch')
+    && hostBatchSource.includes('async function queryDefinitionBatch')
+    && hostBatchSource.includes('service.definition({ textDocument: { uri }, position })'),
+    'Java callees use one Host batch definition request so dsh-lsp-java shares one index refresh')
   check(chainSource.includes('function ideChainCurvePath')
     && chainSource.includes("className: 'iw-cmap-edges'")
     && chainSource.includes('strokeWidth: 1.5'),

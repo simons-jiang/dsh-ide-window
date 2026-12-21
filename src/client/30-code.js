@@ -1929,11 +1929,10 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         failed: String(error?.code ?? error?.message ?? 'lsp-failed'),
       })),
       canScanBody
-        ? ideChainCalleesOf(store, center).catch(() => ({ callees: [], missed: 0, truncated: false }))
-        : Promise.resolve({ callees: [], missed: 0, truncated: false }),
+        ? ideChainCalleesOf(store, center).catch(() => ({ callees: [], missed: 0, missedCalls: [], truncated: false }))
+        : Promise.resolve({ callees: [], missed: 0, missedCalls: [], truncated: false }),
     ])
     const callers = (Array.isArray(tree.children) ? tree.children : [])
-      .filter((node) => !ideChainPropertyAccessor(node.name, node.path))
       .map(ideChainLeafNode)
     const callees = (Array.isArray(callee.callees) ? callee.callees : []).map(ideChainLeafNode)
     setPopup((current) => (current?.kind === 'chainmap' && current.seq === seq
@@ -1948,6 +1947,7 @@ function idePickDeclaration(candidates, arityOf, callArity) {
         callersTruncated: tree.truncated === true,
         calleesTruncated: callee.truncated === true,
         calleesMissed: Number(callee.missed) || 0,
+        calleesMissedCalls: Array.isArray(callee.missedCalls) ? callee.missedCalls : [],
         state: 'ready',
         ms: Math.round(ideNow() - started),
       }

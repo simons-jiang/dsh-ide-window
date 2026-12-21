@@ -1054,6 +1054,23 @@ html.iw-select-code .iw-code .iw-vision {
   outline-offset: 1px;
 }
 .iw-cmap-arrow:disabled { opacity: 0.55; cursor: default; }
+.iw-cmap-arrow.loading:disabled { opacity: 1; cursor: progress; }
+.iw-cmap-spinner {
+  display: block;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: iw-cmap-spin 0.75s linear infinite;
+}
+@keyframes iw-cmap-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iw-cmap-spinner { animation: none; }
+}
 .iw-cmap-node {
   position: relative;
   box-sizing: border-box;
@@ -1146,6 +1163,66 @@ html.iw-select-code .iw-code .iw-vision {
   color: var(--dsw-alias-label-tertiary, #6f7783);
   font-size: 11px;
   text-align: center;
+}
+.iw-cmap-missed {
+  display: block;
+  margin-top: 2px;
+}
+.iw-cmap-missed summary {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  list-style-position: inside;
+}
+.iw-cmap-missed summary:hover {
+  background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.05));
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cmap-missed summary:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: 1px;
+}
+.iw-cmap-missed-list {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  max-height: 180px;
+  margin-top: 4px;
+  padding: 4px;
+  overflow: auto;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.14));
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2, rgba(255, 255, 255, 0.05));
+  text-align: left;
+}
+.iw-cmap-missed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #98a0ad);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.iw-cmap-missed-item:hover {
+  background: var(--dsw-alias-bg-layer-3, rgba(255, 255, 255, 0.09));
+  color: var(--dsw-alias-label-primary, #e6e8ec);
+}
+.iw-cmap-missed-item:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #5b9dff);
+  outline-offset: -1px;
+}
+.iw-cmap-missed-line {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary, #6f7783);
+  font-variant-numeric: tabular-nums;
 }
 .iw-cmap-loading { padding: 18px 8px; text-align: center; }
 

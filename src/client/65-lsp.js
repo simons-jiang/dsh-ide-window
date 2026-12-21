@@ -110,6 +110,59 @@ function ideLspPayload(store, operation, tabPath, position) {
 }
 
 /**
+ * Resolve many definitions from one file in a single Host request.
+ *
+ * DSH's stdio LSP provider serializes one query per workspace, so sending N
+ * separate requests only queues them and pays the language server's full index
+ * check N times. The Host route can run the Java definition service's
+ * concurrent definitions in-process and share one index refresh instead.
+ *
+ * @returns one `{ locations }` or `{ failed: true }` per input position.
+ */
+async function ideLspDefinitionBatch(store, tabPath, positions) {
+  const state = store.getState()
+  const payload = {
+    operation: 'goToDefinition',
+    filePath: ideAbs(state.rootPath, tabPath),
+    workspaceRoot: state.rootPath,
+    positions,
+  }
+  let response
+  try {
+    response = await fetch(ideLspUrl(), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ideSessionBody(payload)),
+    })
+  } catch (error) {
+    const failure = new Error('network')
+    failure.code = 'network'
+    throw failure
+  }
+  const parsed = await response.json().catch(() => null)
+  if (parsed === null) {
+    const failure = new Error(`HTTP ${response.status}`)
+    failure.code = `http-${response.status}`
+    throw failure
+  }
+  if (parsed.ok !== true) {
+    const failure = new Error(parsed.error?.code ?? `http-${response.status}`)
+    failure.code = parsed.error?.code ?? `http-${response.status}`
+    failure.detail = parsed.error?.message ?? ''
+    throw failure
+  }
+  const results = parsed.value?.results
+  if (!Array.isArray(results) || results.length !== positions.length) {
+    const failure = new Error('invalid batch response')
+    failure.code = 'lsp-batch-invalid'
+    throw failure
+  }
+  return results.map((result) => (result?.error !== undefined
+    ? { failed: true }
+    : { locations: Array.isArray(result?.locations) ? result.locations : [] }))
+}
+
+/**
  * 文本兜底是否适用于这个文件。
  *
  * 访问器推断（`active` → `getActive`/`setActive`/`isActive`）、`implements` 扫描、

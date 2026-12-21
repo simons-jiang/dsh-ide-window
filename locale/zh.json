@@ -247,6 +247,7 @@
   "chainMapLoadCallers": "继续加载调用方",
   "chainMapLoadCallees": "继续加载被调用方",
   "chainMapMissed": "当前方法有 {count} 处调用未能解析",
+  "chainMapMissedHint": "点击查看未能解析的调用",
   "chainMapTruncated": "调用太多，已达到显示上限",
   "chainMapUnresolved": "未能解析到方法定义，未列出它调用的方法",
   "treeMenuLabel": "文件菜单",

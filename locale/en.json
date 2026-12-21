@@ -247,6 +247,7 @@
   "chainMapLoadCallers": "Load more callers",
   "chainMapLoadCallees": "Load more callees",
   "chainMapMissed": "{count} calls in this method could not be resolved",
+  "chainMapMissedHint": "Click to view unresolved calls",
   "chainMapTruncated": "Too many calls — display limit reached",
   "chainMapUnresolved": "No method definition found; its callees are not listed",
   "treeMenuLabel": "File menu",

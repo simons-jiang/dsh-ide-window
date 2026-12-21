@@ -3071,6 +3071,9 @@ async function query(ctx, payload) {
     assertWorkspacePath(workspaceRoot, relativeFile)
     queryPath = `${workspaceRoot.replace(/[\\/]+$/, '')}/${relativeFile}`
   }
+  if (Array.isArray(payload?.positions)) {
+    return queryDefinitionBatch(ctx, payload, workspaceRoot, queryPath)
+  }
   const line = Number(payload?.position?.line)
   const character = Number(payload?.position?.character)
   const position = {
@@ -3105,6 +3108,126 @@ async function query(ctx, payload) {
     character: location.range.start.character,
   })).filter((location) => typeof location.path === 'string' && location.path !== '')
   return { kind: 'locations', locations }
+}
+
+/** How many goToDefinition positions one call-chain request may carry. */
+const MAX_BATCH_DEFINITIONS = 400
+/** Per-workspace in-process dsh-lsp-java services; keep only recently used ones. */
+const javaDefinitionServices = new Map()
+const JAVA_DEFINITION_SERVICES = 2
+
+/**
+ * A plugin-owned dsh-lsp-java service for one workspace.
+ *
+ * `ctx.lsp` 的 stdio provider 对同一个工作区的查询是严格串行的。调用链一次要问
+ * 上百个 goToDefinition，串行时 dsh-lsp-java 每次都会重新刷新 1000+ 个 Java 文件
+ * 的索引，光这一项就要 2 秒左右。这里复用 dsh-lsp-java 自己的 service，并发调用
+ * definition；它内部的 refreshFromDisk 会把并发请求合并到同一轮刷新，实测 136 个
+ * 位置从 2 秒多降到几十毫秒。普通单次导航仍然走 ctx.lsp，这里只服务批量定义。
+ */
+function javaDefinitionService(rootPath) {
+  const cached = javaDefinitionServices.get(rootPath)
+  if (cached !== undefined) {
+    javaDefinitionServices.delete(rootPath)
+    javaDefinitionServices.set(rootPath, cached)
+    return cached
+  }
+  const pending = (async () => {
+    const dir = await packageDirectoryOf('dsh-lsp-java')
+    if (dir === '') return null
+    const serviceFile = join(dir, 'src', 'service.mjs')
+    const configFile = join(dir, 'src', 'config.mjs')
+    if (!existsSync(serviceFile) || !existsSync(configFile)) return null
+    const [serviceModule, configModule] = await Promise.all([
+      import(pathToFileURL(serviceFile).href),
+      import(pathToFileURL(configFile).href),
+    ])
+    if (typeof serviceModule.createService !== 'function'
+      || typeof configModule.normalizeOptions !== 'function'
+      || typeof configModule.indexDirFor !== 'function') return null
+    const rootUri = pathToFileURL(rootPath).href
+    const config = configModule.normalizeOptions(undefined)
+    const indexDir = configModule.indexDirFor(config, rootPath, rootUri)
+    const service = serviceModule.createService({
+      rootPath,
+      rootUri,
+      indexDir,
+      config,
+      documents: { get: () => undefined },
+    })
+    await service.warmUp()
+    return service
+  })().catch((error) => {
+    logEvent('warn', 'lsp-batch', 'cannot load the in-process Java definition service', {
+      message: error instanceof Error ? error.message : String(error),
+    })
+    return null
+  })
+  javaDefinitionServices.set(rootPath, pending)
+  while (javaDefinitionServices.size > JAVA_DEFINITION_SERVICES) {
+    const oldest = javaDefinitionServices.keys().next()
+    if (oldest.done === true) break
+    const evicted = javaDefinitionServices.get(oldest.value)
+    javaDefinitionServices.delete(oldest.value)
+    void evicted?.then((service) => service?.dispose?.()).catch(() => {})
+  }
+  return pending
+}
+
+/** Normalize raw LSP Locations the same way the single-query route does. */
+function definitionLocations(workspaceRoot, raw) {
+  return (Array.isArray(raw) ? raw : []).map((location) => {
+    const absolute = uriToPath(location?.uri)
+    const start = location?.range?.start
+    if (absolute === undefined || start === undefined) return null
+    return {
+      path: platform.toPosix(relativize(workspaceRoot, absolute)),
+      uri: location.uri,
+      line: start.line + 1,
+      character: start.character,
+    }
+  }).filter((location) => location !== null && typeof location.path === 'string' && location.path !== '')
+}
+
+/** Batch `goToDefinition` for one file using the language server's shared index. */
+async function queryDefinitionBatch(ctx, payload, workspaceRoot, queryPath) {
+  if (payload?.operation !== 'goToDefinition') {
+    throw new RouteError(400, 'invalid-operation', 'only goToDefinition supports positions batching')
+  }
+  if (symbolPackageOf(queryPath) !== 'dsh-lsp-java') {
+    throw new RouteError(400, 'unsupported-batch-language', 'definition batching currently supports Java only')
+  }
+  if (payload.positions.length === 0 || payload.positions.length > MAX_BATCH_DEFINITIONS) {
+    throw new RouteError(400, 'invalid-arguments', `positions must contain 1-${MAX_BATCH_DEFINITIONS} entries`)
+  }
+  const positions = payload.positions.map((position) => {
+    const line = Number(position?.line)
+    const character = Number(position?.character)
+    return {
+      line: Number.isFinite(line) && line >= 0 ? Math.floor(line) : 0,
+      character: Number.isFinite(character) && character >= 0 ? Math.floor(character) : 0,
+    }
+  })
+  const rootPath = platform.toNative(workspaceRoot)
+  const service = await javaDefinitionService(rootPath)
+  if (service === null) {
+    throw new RouteError(503, 'lsp-batch-unavailable', 'the dsh-lsp-java service for batched definitions is unavailable')
+  }
+  const uri = pathToFileURL(platform.toNative(queryPath)).href
+  const results = await Promise.all(positions.map(async (position) => {
+    try {
+      const raw = await service.definition({ textDocument: { uri }, position })
+      return { kind: 'locations', locations: definitionLocations(workspaceRoot, raw) }
+    } catch (error) {
+      return {
+        error: {
+          code: typeof error?.code === 'string' ? error.code : 'lsp-failed',
+          message: error?.message ?? String(error),
+        },
+      }
+    }
+  }))
+  return { kind: 'locationsBatch', results }
 }
 
 /** Largest number of Java files one kind request may cover. */

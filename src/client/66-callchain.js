@@ -55,6 +55,54 @@ function ideJsDeclarations(lines, from, to) {
 }
 
 /**
+ * Kotlin 函数声明扫描。
+ *
+ * 通用 `ideDeclarations` 只认 Java 的「返回类型 名字(」形状，认不出
+ * `fun ...`（尤其是扩展函数和表达式函数），引用位置就无法归属到调用方。
+ * 这里认以 `fun` 开头的函数声明，名字取参数列表前的最后一个标识符。
+ */
+function ideKotlinDeclarations(lines, from, to) {
+  const list = Array.isArray(lines) ? lines : []
+  const start = Math.max(0, Number(from) || 0)
+  const last = Math.min(Number.isFinite(to) ? Number(to) : list.length, list.length)
+  if (last <= start) return []
+  const code = ideChainCodeLines(list, start, last - 1)
+  const prefix = /^\s*(?:(?:public|private|protected|internal|override|open|final|abstract|operator|infix|suspend|inline|tailrec|external|expect|actual|const|lateinit|vararg|noinline|crossinline)\s+|@[A-Za-z_$][\w$.]*(?:\([^)]*\))?\s*)*fun\b/
+  const found = []
+  for (let offset = 0; offset < code.length; offset += 1) {
+    const text = code[offset]
+    const match = prefix.exec(text)
+    if (match === null) continue
+    const after = text.slice(match[0].length)
+    if (/^\s*interface\b/.test(after)) continue
+    const parenAt = after.indexOf('(')
+    if (parenAt <= 0) continue
+    let cursor = parenAt - 1
+    while (cursor >= 0 && /\s/.test(after[cursor])) cursor -= 1
+    if (after[cursor] === '>') {
+      let depth = 0
+      for (; cursor >= 0; cursor -= 1) {
+        if (after[cursor] === '>') depth += 1
+        else if (after[cursor] === '<') {
+          depth -= 1
+          if (depth === 0) {
+            cursor -= 1
+            break
+          }
+        }
+      }
+      while (cursor >= 0 && /\s/.test(after[cursor])) cursor -= 1
+    }
+    const end = cursor + 1
+    while (cursor >= 0 && /[A-Za-z0-9_$]/.test(after[cursor])) cursor -= 1
+    const name = after.slice(cursor + 1, end)
+    if (!/^[A-Za-z_$][\w$]*$/.test(name) || IDE_CHAIN_CALL_WORDS.has(name)) continue
+    found.push({ index: start + offset, name, column: match[0].length + cursor + 1 })
+  }
+  return found
+}
+
+/**
  * Language adapters for the call chain.
  *
  * The shared walk (LSP lookup, recursion guard, tree building) never branches
@@ -80,7 +128,7 @@ function ideChainGenericAdapter() {
     callSites(lines, from, to) {
       return ideChainCallSites(lines, from, to)
     },
-    ignorePropertyAccessor() {
+    isPropertyAccessor() {
       return false
     },
   }
@@ -89,7 +137,10 @@ function ideChainGenericAdapter() {
 function ideChainJavaAdapter() {
   const adapter = ideChainGenericAdapter()
   adapter.name = 'java'
-  adapter.ignorePropertyAccessor = (name) => /^(?:get|set)[A-Z][\w$]*$/.test(String(name ?? ''))
+  adapter.isPropertyAccessor = (lines, declaration) => ideChainJavaPropertyAccessor(lines, declaration)
+  adapter.callSites = (lines, from, to) => ideChainCallSites(lines, from, to)
+    .concat(ideChainMethodReferenceCandidates(lines, from, to))
+    .sort((a, b) => a.position.line - b.position.line || a.position.character - b.position.character)
   return adapter
 }
 
@@ -110,8 +161,34 @@ function ideChainJsAdapter() {
     callSites(lines, from, to) {
       return ideChainJsCallSites(lines, from, to)
     },
-    ignorePropertyAccessor() {
+    isPropertyAccessor() {
       return false
+    },
+  }
+}
+
+function ideChainKotlinAdapter() {
+  return {
+    name: 'kotlin',
+    declarations(lines, from, to) {
+      return ideKotlinDeclarations(lines, from, to)
+    },
+    enclosing(lines, line) {
+      const declarations = ideKotlinDeclarations(lines, 0, Math.max(0, line - 1))
+      return declarations.length === 0 ? undefined : declarations[declarations.length - 1]
+    },
+    isDeclarationLine(lines, line, name = '') {
+      const declarations = ideKotlinDeclarations(lines, line - 1, line)
+      return name === '' ? declarations.length > 0 : declarations.some((entry) => entry.name === name)
+    },
+    callSites(lines, from, to) {
+      return ideChainKotlinCallSites(lines, from, to)
+    },
+    isPropertyAccessor() {
+      return false
+    },
+    hasExpressionBody(lines, line) {
+      return ideKotlinHasExpressionBody(lines, line)
     },
   }
 }
@@ -120,6 +197,7 @@ function ideChainJsAdapter() {
 function ideChainLanguageAdapterOf(path) {
   const lang = ideLangOf(path)
   if (lang === 'js' || lang === 'ts') return ideChainJsAdapter()
+  if (lang === 'kotlin') return ideChainKotlinAdapter()
   if (ideJavaFallbacksApply(path)) return ideChainJavaAdapter()
   return ideChainGenericAdapter()
 }
@@ -371,6 +449,7 @@ async function ideCallChain(store, root, options = {}) {
     // 这里要让上层那行也算进「所属方法」，不能再只找严格在它上面的声明。
     const declaration = adapter.enclosing(lines, line + 1)
     if (declaration === undefined) return undefined
+    if (ideChainPropertyAccessor(lines, declaration, path)) return 'accessor'
     return {
       name: declaration.name,
       line: declaration.index + 1,
@@ -423,7 +502,7 @@ async function ideCallChain(store, root, options = {}) {
         // The declaration of the method we are walking is not a call to it.
         if (location.path === node.path && location.line === node.line) continue
         const caller = await callerAt(location.path, location.line, node.name)
-        if (caller === 'declaration') continue
+        if (caller === 'declaration' || caller === 'accessor') continue
         // A call site outside any method (a field initialiser, a static block):
         // the line itself is the node, so the chain never loses that caller.
         const target = caller ?? {
@@ -703,14 +782,39 @@ const IDE_CHAIN_CALL_WORDS = new Set([
 ])
 
 /**
- * Java 属性的 getter / setter，调用链里不画。
+ * Java 属性访问器按方法体判断，不再按 get / set 名字猜。
  *
- * 只对 Java 源码生效（jar 源码按 Java 算），其它语言里同名的普通方法不受影响。
- * 按约定看方法名：`getXxx` / `setXxx`（get/set 后必须是大写字母）。Lombok
- * 生成的访问器没有源码，按名字认也正好覆盖到。
+ * getXxx 哪怕没有参数也可能是 SQL 查询，不能只看名字或实参个数；只有
+ * 方法体就是一条返回字段的 return，或一次字段赋值的简单访问器才从调用链
+ * 隐藏。没有方法体的接口 / 抽象方法不算属性访问器。
  */
-function ideChainPropertyAccessor(name, path) {
-  return ideChainLanguageAdapterOf(path).ignorePropertyAccessor(name)
+function ideChainJavaAccessorBody(lines, lineIndex) {
+  const range = ideChainBodyRange(lines, lineIndex)
+  if (range === undefined) return ''
+  const code = ideChainCodeLines(lines, range.from, range.to).join('\n')
+  const open = code.indexOf('{')
+  const close = code.lastIndexOf('}')
+  if (open < 0 || close <= open) return ''
+  return code.slice(open + 1, close).trim()
+}
+
+function ideChainJavaPropertyAccessor(lines, declaration) {
+  const name = String(declaration?.name ?? '')
+  const property = ideAccessorProperty(name)
+  if (property === '') return false
+  const body = ideChainJavaAccessorBody(lines, declaration.index)
+  if (body === '') {
+    // Lombok 合成的方法没有源码，Java LSP 会把调用直接解析到字段上。
+    // 这种字段访问器也要隐藏；真正的 getXxx 查询仍解析到方法声明，不受影响。
+    return ideIsFieldDeclaration(String(lines[declaration.index] ?? ''), property)
+  }
+  const compact = body.replace(/\s+/g, ' ').trim()
+  if (!name.startsWith('set')) return /^return (?:this\.)?[A-Za-z_$][\w$]*\s*;$/.test(compact)
+  return /^(?:this\.)?[A-Za-z_$][\w$]*\s*=\s*[A-Za-z_$][\w$]*\s*;$/.test(compact)
+}
+
+function ideChainPropertyAccessor(lines, declaration, path) {
+  return ideChainLanguageAdapterOf(path).isPropertyAccessor(lines, declaration) === true
 }
 
 /**
@@ -834,6 +938,99 @@ function ideChainJsCallSites(lines, from, to) {
 }
 
 /**
+ * Java/Kotlin 方法引用（obj::method、Type::method）也是调用候选。
+ *
+ * 普通调用候选要求方法名后面紧跟 `(`，所以 `.map(service::createApsOrder)`
+ * 这种写法会被漏掉。方法引用后面没有括号，只放进 Java / Kotlin 适配器，
+ * 避免把其他语言的 `::`（限定名、函数指针等）也当成方法调用。
+ */
+function ideChainMethodReferenceCandidates(lines, from, to) {
+  const list = Array.isArray(lines) ? lines : []
+  const base = Math.max(0, Number(from) || 0)
+  const code = ideChainCodeLines(list, from, to)
+  const calls = []
+  for (let offset = 0; offset < code.length; offset += 1) {
+    const text = code[offset]
+    for (const match of text.matchAll(/::\s*([A-Za-z_$][\w$]*)/g)) {
+      const name = match[1]
+      if (name === 'new' || IDE_CHAIN_CALL_WORDS.has(name)) continue
+      const character = match.index + match[0].lastIndexOf(name)
+      // `Type::method(...)` 已经由普通调用正则收过，别重复计一次。
+      if (/^\s*\(/.test(text.slice(character + name.length))) continue
+      calls.push({ name, position: { line: base + offset, character } })
+    }
+  }
+  return calls
+}
+
+/** Kotlin 适配：普通调用、可调用引用与尾随 lambda 都要算。 */
+function ideChainKotlinCallSites(lines, from, to) {
+  const declarations = ideKotlinDeclarations(lines, from, to + 1)
+  const declared = new Set(declarations.map((entry) => `${entry.index}:${entry.name}`))
+  return ideChainCallCandidates(lines, from, to)
+    .filter((call) => !declared.has(`${call.position.line}:${call.name}`))
+    .concat(
+      ideChainMethodReferenceCandidates(lines, from, to),
+      ideChainKotlinTrailingLambdaCandidates(lines, from, to),
+    )
+    .sort((a, b) => a.position.line - b.position.line || a.position.character - b.position.character)
+}
+
+/**
+ * Kotlin 的尾随 lambda 调用 `runWith { useValue(it) }` 没有括号，
+ * 普通的「名字(」候选扫不到它。只在 Kotlin 适配器里按「名字 后直接跟
+ * 左花括号」补候选，并排除 class/interface/object 等声明行和关键字。
+ */
+function ideChainKotlinTrailingLambdaCandidates(lines, from, to) {
+  const list = Array.isArray(lines) ? lines : []
+  const base = Math.max(0, Number(from) || 0)
+  const code = ideChainCodeLines(list, from, to)
+  const brace = String.fromCharCode(123)
+  const pattern = new RegExp(`\\b([A-Za-z_$][\\w$]*)\\s*(?:<[^<>]*>\\s*)?${brace}`, 'g')
+  const calls = []
+  for (let offset = 0; offset < code.length; offset += 1) {
+    const text = code[offset]
+    for (const match of text.matchAll(pattern)) {
+      const name = match[1]
+      if (IDE_CHAIN_CALL_WORDS.has(name)) continue
+      if (name === 'object' || name === 'init' || name === 'constructor') continue
+      const before = text.slice(0, match.index)
+      if (/\b(?:class|interface|object|enum|annotation)\b/.test(before)) continue
+      calls.push({ name, position: { line: base + offset, character: match.index } })
+    }
+  }
+  return calls
+}
+
+/**
+ * Kotlin 表达式函数没有大括号，但 `= ...` 右边仍然是方法体。
+ * 只看最外层（括号参数里的默认值不算）的 `=`；先遇到块级的括号或分号
+ * 说明它是接口签名，不是表达式函数。
+ */
+function ideKotlinHasExpressionBody(lines, lineIndex) {
+  const list = Array.isArray(lines) ? lines : []
+  const start = Math.max(0, Number(lineIndex) || 0)
+  const code = ideChainCodeLines(list, start, list.length - 1)
+  let paren = 0
+  let bracket = 0
+  for (let row = 0; row < code.length && row < 32; row += 1) {
+    const text = code[row] ?? ''
+    for (let at = 0; at < text.length; at += 1) {
+      const char = text[at]
+      if (char === '(') paren += 1
+      else if (char === ')') paren = Math.max(0, paren - 1)
+      else if (char === '[') bracket += 1
+      else if (char === ']') bracket = Math.max(0, bracket - 1)
+      else if (paren === 0 && bracket === 0) {
+        if (char === '{' || char === '}' || char === ';') return false
+        if (char === '=') return text[at + 1] !== '=' && text[at - 1] !== '='
+      }
+    }
+  }
+  return false
+}
+
+/**
  * The brace-delimited body of the method starting at `lineIndex`.
  *
  * Fallback for a language without a symbols parser: the host outline is the
@@ -861,6 +1058,10 @@ function ideChainBodyRange(lines, lineIndex) {
         openAt = at
         openRow = row
         break
+      } else if (char === '}' && paren === 0 && bracket === 0) {
+        // 还没找到方法体的 `{` 就先遇到闭合花括号，说明这一行只是接口 /
+        // 抽象方法签名：不要继续往后扫到下一个类或方法的 `{` 上。
+        return undefined
       } else if (char === ';' && paren === 0 && bracket === 0) {
         return undefined
       }
@@ -883,6 +1084,65 @@ function ideChainBodyRange(lines, lineIndex) {
 }
 
 /**
+ * 接口或抽象方法没有方法体时，沿实现继续查它的被调用方。
+ *
+ * 调用点经 goToDefinition 往往停在接口声明；只扫声明那一行会把「无」当成
+ * 正确答案。先问语言服务的实现，Java 再用文本实现扫描兜底，再把各实现里
+ * 真正调用的方法合并到当前节点下面。
+ */
+async function ideChainImplementationCalleesOf(store, root, lines, positionLine) {
+  let targets = []
+  const lineText = String(lines[positionLine] ?? '')
+  const character = Number.isFinite(root?.position?.character)
+    ? root.position.character
+    : Math.max(0, lineText.indexOf(String(root?.name ?? '')))
+  try {
+    const answer = await ideLspQuery(ideLspPayload(store, 'goToImplementation', root.path, { line: positionLine, character }))
+    targets = Array.isArray(answer?.locations) ? answer.locations : []
+  } catch (error) {
+    targets = []
+  }
+  if (targets.length === 0 && ideJavaFallbacksApply(root.path)) {
+    const textual = await ideTextualImplementations(store, root.path, lines, root.name, IDE_CHAIN_MAP_CALLEES + 1)
+      .catch(() => [])
+    targets = Array.isArray(textual) ? textual.map((row) => ({ path: row.path, line: row.line })) : []
+  }
+  const rootKey = `${root.path}:${Number(root.line) || positionLine + 1}`
+  const seenTargets = new Set()
+  const seenCallees = new Set()
+  const merged = { callees: [], missed: 0, missedCalls: [], truncated: false }
+  for (const target of targets) {
+    if (typeof target?.path !== 'string' || target.path === '' || typeof target?.line !== 'number') continue
+    const key = `${target.path}:${target.line}`
+    if (key === rootKey || seenTargets.has(key)) continue
+    seenTargets.add(key)
+    const found = await ideChainCalleesOf(store, {
+      name: root.name,
+      path: target.path,
+      line: target.line,
+      position: typeof target.character === 'number'
+        ? { line: target.line - 1, character: target.character }
+        : undefined,
+    }, { implementationFallback: false }).catch(() => ({ callees: [], missed: 0, missedCalls: [], truncated: false }))
+    merged.missed += Number(found.missed) || 0
+    if (Array.isArray(found.missedCalls)) merged.missedCalls.push(...found.missedCalls)
+    if (found.truncated === true) merged.truncated = true
+    for (const child of Array.isArray(found.callees) ? found.callees : []) {
+      if (merged.callees.length >= IDE_CHAIN_MAP_CALLEES) {
+        merged.truncated = true
+        break
+      }
+      const childKey = `${child.path}:${child.line}`
+      if (seenCallees.has(childKey)) continue
+      seenCallees.add(childKey)
+      merged.callees.push(child)
+    }
+    if (merged.truncated === true) break
+  }
+  return seenTargets.size === 0 ? undefined : merged
+}
+
+/**
  * What the selected method calls, resolved through goToDefinition.
  *
  * A regex alone cannot tell an overload apart, nor know whether `service.sync()`
@@ -890,19 +1150,21 @@ function ideChainBodyRange(lines, lineIndex) {
  * candidates; the language service decides what each one is. Calls with no
  * definition are counted as missed instead of guessed.
  *
- * @returns `{ callees, missed, truncated }`
+ * @returns `{ callees, missed, missedCalls, truncated }`
  */
-async function ideChainCalleesOf(store, root) {
-  const result = { callees: [], missed: 0, truncated: false }
+async function ideChainCalleesOf(store, root, options = {}) {
+  const result = { callees: [], missed: 0, missedCalls: [], truncated: false }
   const state = store.getState()
   const workspaceRoot = state.rootPath
   if (workspaceRoot === '' || typeof root?.path !== 'string' || root.path === '') return result
-  const lines = await store.readLines(root.path).catch(() => [])
+  const [lines, outline] = await Promise.all([
+    store.readLines(root.path).catch(() => []),
+    ideSymbolsOf(workspaceRoot, root.path).catch(() => ({ ok: false })),
+  ])
   if (!Array.isArray(lines) || lines.length === 0) return result
   const positionLine = typeof root.position?.line === 'number' ? root.position.line : (Number(root.line) || 1) - 1
 
   let range
-  const outline = await ideSymbolsOf(workspaceRoot, root.path).catch(() => ({ ok: false }))
   if (outline?.ok === true) {
     const symbol = ideEnclosingSymbolOf(outline.symbols, positionLine)
     if (symbol !== undefined
@@ -911,46 +1173,134 @@ async function ideChainCalleesOf(store, root) {
       range = { from: symbol.startLine, to: symbol.endLine }
     }
   }
-  if (range === undefined) range = ideChainBodyRange(lines, positionLine)
+  const adapter = ideChainLanguageAdapterOf(root.path)
+  const bodyRange = ideChainBodyRange(lines, positionLine)
+  if (range === undefined) range = bodyRange
+  const expressionBody = bodyRange === undefined
+    && typeof adapter.hasExpressionBody === 'function'
+    && adapter.hasExpressionBody(lines, positionLine) === true
+  if (bodyRange === undefined && !expressionBody && options.implementationFallback !== false) {
+    const viaImplementation = await ideChainImplementationCalleesOf(store, root, lines, positionLine)
+    if (viaImplementation !== undefined) return viaImplementation
+  }
   if (range === undefined) return result
 
-  const calls = ideChainLanguageAdapterOf(root.path).callSites(lines, range.from, range.to)
-    .filter((call) => !ideChainPropertyAccessor(call.name, root.path))
+  const calls = adapter.callSites(lines, range.from, range.to)
   const rootKey = `${root.path}:${Number(root.line) || positionLine + 1}`
+  const targetFiles = new Map()
+  const linesOfTarget = (path) => {
+    if (path === root.path) return Promise.resolve(lines)
+    let pending = targetFiles.get(path)
+    if (pending === undefined) {
+      pending = Promise.resolve(store.readLines(path))
+        .then((entries) => (Array.isArray(entries) ? entries : []))
+        .catch(() => [])
+      targetFiles.set(path, pending)
+    }
+    return pending
+  }
   const seen = new Set()
   let failures = 0
-  for (let index = 0; index < calls.length; index += 1) {
-    if (index >= IDE_CHAIN_MAP_CALLS) {
-      result.truncated = true
-      break
+  const callsLimit = Math.min(calls.length, IDE_CHAIN_MAP_CALLS)
+  if (calls.length > callsLimit) result.truncated = true
+  // Java 的定义解析走宿主侧的一次批量请求：dsh-lsp-java 的多个 definition 并发
+  // 调用会共享同一轮工作区索引刷新。普通 LSP 通道对同一 workspace 串行，逐个
+  // 发请求只会把 136 次索引刷新排成一列（onMessage 实测约 2 秒）。
+  let preloaded = null
+  if (callsLimit > 0 && ideJavaFallbacksApply(root.path) && !String(root.path).startsWith('#jar#')) {
+    try {
+      preloaded = await ideLspDefinitionBatch(store, root.path, calls.slice(0, callsLimit).map((call) => call.position))
+    } catch (error) {
+      preloaded = null
     }
-    const call = calls[index]
+  }
+  const batchSize = preloaded === null ? 8 : callsLimit
+  for (let startIndex = 0; startIndex < callsLimit; startIndex += batchSize) {
     if (result.callees.length >= IDE_CHAIN_MAP_CALLEES) {
       result.truncated = true
       break
     }
-    let answer
-    try {
-      answer = await ideLspQuery(ideLspPayload(store, 'goToDefinition', root.path, call.position))
-    } catch (error) {
-      failures += 1
-      continue
-    }
-    const locations = Array.isArray(answer?.locations) ? answer.locations : []
-    const target = locations.find((entry) => typeof entry?.path === 'string' && entry.path !== '' && typeof entry?.line === 'number')
-    if (target === undefined) {
-      result.missed += 1
-      continue
-    }
-    const key = `${target.path}:${target.line}`
-    if (key === rootKey || seen.has(key)) continue
-    seen.add(key)
-    result.callees.push({
-      name: call.name,
-      path: target.path,
-      line: target.line,
-      callSite: { path: root.path, line: call.position.line + 1, character: call.position.character },
+    const batch = calls.slice(startIndex, Math.min(startIndex + batchSize, callsLimit))
+    const answers = preloaded === null
+      ? await Promise.all(batch.map(async (call) => {
+        try {
+          return { call, answer: await ideLspQuery(ideLspPayload(store, 'goToDefinition', root.path, call.position)) }
+        } catch (error) {
+          return { call, failed: true }
+        }
+      }))
+      : batch.map((call, offset) => {
+        const result = preloaded[startIndex + offset]
+        return result?.failed === true
+          ? { call, failed: true }
+          : { call, answer: { locations: result?.locations ?? [] } }
+      })
+    const resolved = answers.map((entry) => {
+      if (entry.failed === true) return entry
+      const locations = Array.isArray(entry.answer?.locations) ? entry.answer.locations : []
+      const target = locations.find((where) => typeof where?.path === 'string' && where.path !== '' && typeof where?.line === 'number')
+      return { ...entry, target }
     })
+    // 只有 get / set / is 形态才可能要读目标文件判断访问器；其余已解析调用
+    // 不必为此多读一次文件。命中时要读的几份并行发起。
+    await Promise.all(resolved.map((entry) => {
+      const target = entry.target
+      if (target === undefined) return undefined
+      if (!ideJavaFallbacksApply(target.path)) return undefined
+      if (ideAccessorProperty(entry.call.name) === '') return undefined
+      return linesOfTarget(target.path)
+    }))
+    let stoppedAtCap = false
+    for (let handled = 0; handled < resolved.length; handled += 1) {
+      if (result.callees.length >= IDE_CHAIN_MAP_CALLEES) {
+        stoppedAtCap = true
+        break
+      }
+      const entry = resolved[handled]
+      const call = entry.call
+      if (entry.failed === true) {
+        failures += 1
+        result.missedCalls.push({
+          name: call.name,
+          path: root.path,
+          line: call.position.line + 1,
+          character: call.position.character,
+        })
+        continue
+      }
+      const target = entry.target
+      if (target === undefined) {
+        result.missed += 1
+        result.missedCalls.push({
+          name: call.name,
+          path: root.path,
+          line: call.position.line + 1,
+          character: call.position.character,
+        })
+        continue
+      }
+      const key = `${target.path}:${target.line}`
+      if (key === rootKey || seen.has(key)) continue
+      seen.add(key)
+      if (ideJavaFallbacksApply(target.path) && ideAccessorProperty(call.name) !== '') {
+        const targetLines = await linesOfTarget(target.path)
+        if (ideChainPropertyAccessor(targetLines, { name: call.name, index: target.line - 1 }, target.path)) continue
+      }
+      result.callees.push({
+        name: call.name,
+        path: target.path,
+        line: target.line,
+        position: {
+          line: target.line - 1,
+          character: Number.isFinite(target.character) ? target.character : 0,
+        },
+        callSite: { path: root.path, line: call.position.line + 1, character: call.position.character },
+      })
+    }
+    if (stoppedAtCap) {
+      result.truncated = true
+      break
+    }
   }
   // Query failures shouldn't be disguised as calls the service answered with nothing.
   if (failures > 0) result.missed += failures
@@ -972,7 +1322,6 @@ async function ideChainChildrenOf(store, node, side) {
       position: node.position ?? { line: Math.max(0, (Number(node.line) || 1) - 1), character: 0 },
     }, { levels: 1 })
     return (Array.isArray(tree.children) ? tree.children : [])
-      .filter((child) => !ideChainPropertyAccessor(child.name, child.path))
       .map((child) => ({
         name: child.name,
         path: child.path,
@@ -987,6 +1336,7 @@ async function ideChainChildrenOf(store, node, side) {
     name: child.name,
     path: child.path,
     line: child.line,
+    position: child.position,
     callSite: child.callSite,
   }))
 }
@@ -1157,14 +1507,17 @@ function IdeChainMapNode({ node, side, path, tr, onPick, onExpand }) {
   const arrow = node.recursive === true || loaded ? null : h('button', {
     key: 'expand',
     type: 'button',
-    className: `iw-cmap-arrow ${side}`,
+    className: `iw-cmap-arrow ${side}${busy ? ' loading' : ''}`,
     disabled: busy,
+    'aria-busy': busy ? 'true' : 'false',
     title: label,
     'aria-label': label,
     onClick: () => {
       if (typeof onExpand === 'function') onExpand(side === 'left' ? 'callers' : 'callees', path)
     },
-  }, busy ? '\u2026' : side === 'left' ? '<' : '>')
+  }, busy
+    ? h('span', { key: 'spinner', className: 'iw-cmap-spinner', 'aria-hidden': 'true' })
+    : side === 'left' ? '<' : '>')
   const card = h(IdeChainMapCard, { key: 'card', node, tr, onPick })
   const parts = [
     h('div', { key: 'row', className: `iw-cmap-row ${side}` }, side === 'left' ? [arrow, card] : [card, arrow]),
@@ -1321,13 +1674,40 @@ function IdeChainMapPopup({ popup, tr, onPick, onClose, onExpand }) {
 
   const loading = popup.state === 'loading'
   const notes = []
+  let missedDetails = null
   if (!loading) {
     if (popup.rootUnresolved === true) notes.push(tr('chainMapUnresolved'))
     if (popup.callersTextual === true) notes.push(tr('chainTextual'))
     if (popup.callersTruncated === true) notes.push(tr('chainTruncated'))
     if (popup.calleesTruncated === true) notes.push(tr('chainMapTruncated'))
-    if (Number(popup.calleesMissed) > 0) notes.push(tr('chainMapMissed', { count: Number(popup.calleesMissed) }))
+    if (Number(popup.calleesMissed) > 0) {
+      const missedCalls = Array.isArray(popup.calleesMissedCalls) ? popup.calleesMissedCalls : []
+      if (missedCalls.length === 0) {
+        notes.push(tr('chainMapMissed', { count: Number(popup.calleesMissed) }))
+      } else {
+        missedDetails = h('details', { key: 'missed', className: 'iw-cmap-missed' }, [
+          h('summary', { key: 'summary', title: tr('chainMapMissedHint') }, tr('chainMapMissed', { count: Number(popup.calleesMissed) })),
+          h('div', { key: 'list', className: 'iw-cmap-missed-list' }, missedCalls.map((call, index) => h('button', {
+            key: `${call.path}:${call.line}:${call.character ?? 0}:${index}`,
+            type: 'button',
+            className: 'iw-cmap-missed-item',
+            title: `${call.path}:${call.line}`,
+            onClick: () => onPick(call.path, call.line),
+          }, [
+            h('span', { key: 'name', className: 'iw-cmap-missed-name' }, String(call.name ?? '')),
+            h('span', { key: 'line', className: 'iw-cmap-missed-line' }, String(call.line ?? '')),
+          ]))),
+        ])
+      }
+    }
   }
+
+  const notesNode = notes.length === 0 && missedDetails === null
+    ? null
+    : h('div', { key: 'notes', className: 'iw-cmap-notes' }, [
+      notes.length === 0 ? null : h('span', { key: 'text' }, notes.join(' · ')),
+      missedDetails,
+    ])
 
   const side = (which, nodes) => {
     if (nodes.length === 0) {
@@ -1385,9 +1765,7 @@ function IdeChainMapPopup({ popup, tr, onPick, onClose, onExpand }) {
         })),
       ]),
     ]),
-    notes.length === 0
-      ? null
-      : h('div', { key: 'notes', className: 'iw-cmap-notes' }, notes.join(' · ')),
+    notesNode,
   ])
 
   const status = loading
