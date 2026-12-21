@@ -1150,6 +1150,10 @@ function sourceFunction(name, file = undefined) {
     sourceFunction('ideParameterTypesOf', '70-palette.js'),
     `async ${sourceFunction('ideSymbolReferenceOf', '70-palette.js')}`,
     sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
     'return { ideParameterPartsOf, ideParameterTypesOf, ideSymbolReferenceOf }',
   ].join('\n'))()
@@ -2159,7 +2163,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
 
   // 调用链手势：方法才询问调用方；字段只给 Lombok 提示；jar 源码说明无索引。
   {
-    const chainOf = new Function('store', 'tr', 'tab', 'lines', 'showUsages', 'ideJavaFallbacksApply', [
+    const chainOf = new Function('store', 'tr', 'tab', 'lines', 'showUsages', 'showChainMap', 'ideJavaFallbacksApply', [
       sourceFunction('ideRegexEscape', '65-lsp.js'),
       grabSource('ideTypePositionAt', '30-code.js'),
       grabSource('ideLombokFieldInfo', '30-code.js'),
@@ -2168,20 +2172,22 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     ].join('\n'))
     const make = (path, lines) => {
       const calls = []
+      const maps = []
       const notices = []
       const store = { setNotice: (text) => notices.push(text) }
       const tr = (key, params) => (params === undefined ? key : `${key}:${JSON.stringify(params)}`)
       const tab = { path }
       return {
-        chain: chainOf(store, tr, tab, lines, (name, position, event, options) => calls.push(options), (path) => String(path).endsWith('.java')),
+        chain: chainOf(store, tr, tab, lines, (name, position, event, options) => calls.push(options), (name, position) => maps.push({ name, position }), (path) => String(path).endsWith('.java')),
         calls,
+        maps,
         notices,
       }
     }
     const method = make('/ws/A.java', ['void run() {', '}'])
     method.chain('run', { line: 0, character: 5 }, {})
-    check(method.calls.length === 1 && method.calls[0]?.chainOnly === true,
-      'a method chain asks only for callers', JSON.stringify(method.calls))
+    check(method.maps.length === 1 && method.maps[0]?.name === 'run' && method.calls.length === 0,
+      'a method chain opens the centred mind map, not the usage tree', JSON.stringify(method.maps))
     const field = make('/ws/A.java', ['@Data', 'public class A {', '    private Long creatorId;', '}'])
     field.chain('creatorId', { line: 2, character: 18 }, {})
     check(field.calls.length === 1 && field.calls[0]?.fieldChain === true,
@@ -3958,6 +3964,10 @@ function floatTranscriptSource() {
 
   const chainSrc = [
     sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
     sourceFunction('ideChainDeclaresAt', '66-callchain.js'),
     sourceFunction('ideChainCount', '66-callchain.js'),
@@ -4041,7 +4051,11 @@ function floatTranscriptSource() {
     'const ideJavaFallbacksApply = () => true',
     'const ideContractReferences = async () => []',
     'const ideTextualCallers = async () => []',
+    sourceFunction('ideLangOf', '10-core.js'),
     sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
     sourceFunction('ideContractNames', '66-callchain.js'),
     sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
     sourceFunction('ideChainDeclaresAt', '66-callchain.js'),
@@ -4054,9 +4068,9 @@ function floatTranscriptSource() {
     const index = lines.findIndex((line) => new RegExp(`\\b(?:void|int|String|boolean)\\s+${name}\\s*\\(`).test(line))
     return { name, path, line: index + 1, position: { line: index, character: lines[index].indexOf(`${name}(`) } }
   }
-  const walk = async (lines, path, name, calls) => {
+  const walk = async (lines, path, name, calls, options = {}) => {
     const store = { getState: () => ({ rootPath: '/ws' }), readLines: async (file) => (file === path ? lines : []) }
-    return chainWalk((file, line) => calls[`${file}:${line}`] ?? [])(store, declOf(lines, path, name))
+    return chainWalk((file, line) => calls[`${file}:${line}`] ?? [])(store, declOf(lines, path, name), options)
   }
   const nodeNames = (node) => [node.name, ...node.children.flatMap(nodeNames)]
 
@@ -4086,6 +4100,12 @@ function floatTranscriptSource() {
   })
   check(nodeNames(deepTree).join(',') === 'e,d,c,b,a', 'the walk climbs past three levels to the real entry', JSON.stringify(nodeNames(deepTree)))
   check(deepTree.truncated === false, 'a chain that ran out of callers is not truncated', String(deepTree.truncated))
+  const shallowTree = await walk(deepLines, 'Svc.java', 'e', {
+    'Svc.java:14': [{ path: 'Svc.java', line: 12 }],
+    'Svc.java:11': [{ path: 'Svc.java', line: 9 }],
+    'Svc.java:8': [{ path: 'Svc.java', line: 6 }],
+  }, { levels: 1 })
+  check(nodeNames(shallowTree).join(',') === 'e,d', 'levels: 1 stops after the direct callers', JSON.stringify(nodeNames(shallowTree)))
 
   const loopLines = ['public class R {', '    public void loop() {', '        loop();', '    }', '}']
   const loopTree = await walk(loopLines, 'R.java', 'loop', { 'R.java:2': [{ path: 'R.java', line: 3 }] })
@@ -4293,6 +4313,479 @@ function floatTranscriptSource() {
 }
 
 
+
+// ---- call-chain mind map: callers left, selected method middle, callees right
+{
+  const chainFragment = readFileSync(new URL('../src/client/66-callchain.js', import.meta.url), 'utf8')
+  const wordsAt = chainFragment.indexOf('const IDE_CHAIN_CALL_WORDS = new Set([')
+  const wordsSource = chainFragment.slice(wordsAt, chainFragment.indexOf('])', wordsAt) + 2)
+  const constLine = (name) => {
+    const start = chainFragment.indexOf(`const ${name} = `)
+    return chainFragment.slice(start, chainFragment.indexOf('\n', start))
+  }
+  const siteApi = new Function([
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    wordsSource,
+    sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideChainCodeLines', '66-callchain.js'),
+    sourceFunction('ideChainCallCandidates', '66-callchain.js'),
+    sourceFunction('ideChainCallSites', '66-callchain.js'),
+    sourceFunction('ideJsDeclarations', '66-callchain.js'),
+    sourceFunction('ideChainJsCallSites', '66-callchain.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
+    sourceFunction('ideChainBodyRange', '66-callchain.js'),
+    'return { ideChainCallSites, ideChainCodeLines, ideChainBodyRange, ideChainLanguageAdapterOf }',
+  ].join('\n'))()
+  const bodyLines = [
+    'public class Service {',
+    '    public Result confirmByPlatform(Request req) {',
+    '        String hint = "fakeCall(1) // still a string";',
+    '        // ghost();',
+    '        /* ghost2();',
+    '           ghost3(); */',
+    '        if (req == null) { return null; }',
+    '        requireBill(req);',
+    '        confirm(req);',
+    '        this.confirmByPlatform(req);',
+    '        nobody(req);',
+    '        requireBill(req);',
+    '    }',
+    '    private void requireBill(Request req) {}',
+    '    private void confirm(Request req) {}',
+    '}',
+  ]
+  const sites = siteApi.ideChainCallSites(bodyLines, 1, 12)
+  check(sites.map((site) => site.name).join(',') === 'requireBill,confirm,confirmByPlatform,nobody,requireBill',
+    'the body scan finds calls but not keywords, declarations, comments or strings',
+    JSON.stringify(sites.map((site) => site.name)))
+  check(sites[0].position.line === 7 && sites[0].position.character === bodyLines[7].indexOf('requireBill'),
+    'a call site keeps its 0-based line and name column', JSON.stringify(sites[0]))
+  check(siteApi.ideChainCodeLines(bodyLines, 1, 15).every((line, offset) => line.length === bodyLines[offset + 1].length),
+    'blanking comments and strings preserves every offset')
+  const body = siteApi.ideChainBodyRange(bodyLines, 1)
+  check(body?.from === 1 && body?.to === 12, 'the brace scan stops at the method body', JSON.stringify(body))
+  const braceLines = [
+    'void f() {',
+    '    String s = "}";',
+    '    // }',
+    '    if (x) { y(); }',
+    '}',
+  ]
+  check(siteApi.ideChainBodyRange(braceLines, 0)?.to === 4,
+    'a brace in a string or comment does not end the body early', JSON.stringify(siteApi.ideChainBodyRange(braceLines, 0)))
+  check(siteApi.ideChainBodyRange(['interface I {', '    void run();', '}'], 1) === undefined,
+    'an abstract method without braces has no body range')
+  const jsBodyLines = [
+    'function ideRequestBlame(store, tab, done, options = {}) {',
+    '  ideVisionPruneCache(ideBlames, key)',
+    '  const id = `${key}|blame`',
+    '  void ideBlameQuery(state.rootPath, tab.path)',
+    '}',
+  ]
+  check(siteApi.ideChainBodyRange(jsBodyLines, 0)?.to === 4,
+    'a JS default parameter object does not cut the body off at the declaration line',
+    JSON.stringify(siteApi.ideChainBodyRange(jsBodyLines, 0)))
+  const jsAdapter = siteApi.ideChainLanguageAdapterOf('src/30-code.js')
+  const jsSites = jsAdapter.callSites(jsBodyLines, 0, 4)
+  check(jsSites.map((site) => site.name).join(',') === 'ideVisionPruneCache,ideBlameQuery',
+    'JS `void foo()` stays a call, not a declaration (the old Java-shaped regex dropped it)',
+    JSON.stringify(jsSites))
+  check(jsAdapter.callSites(jsBodyLines, 0, 4)[1]?.position?.line === 3,
+    'the JS call position points at the void expression line')
+  check(siteApi.ideChainLanguageAdapterOf('src/30-code.js').name === 'js'
+    && siteApi.ideChainLanguageAdapterOf('src/30-code.ts').name === 'js'
+    && siteApi.ideChainLanguageAdapterOf('src/A.java').name === 'java'
+    && siteApi.ideChainLanguageAdapterOf('src/A.kt').name === 'generic',
+    'a specific language adapter wins; an unadapted language falls back to the generic adapter')
+  const jsDecls = new Function([
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideDeclarations', '30-code.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideChainCodeLines', '66-callchain.js'),
+    wordsSource,
+    sourceFunction('ideJsDeclarations', '66-callchain.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
+    sourceFunction('ideEnclosingDeclaration', '66-callchain.js'),
+    sourceFunction('ideChainDeclaresAt', '66-callchain.js'),
+    'return { ideJsDeclarations, ideEnclosingDeclaration, ideChainDeclaresAt, ideChainLanguageAdapterOf }',
+  ].join('\n'))()
+  const jsFuncLines = [
+    'function ideRequestBlame(store, tab, done, options = {}) {',
+    '  const state = store.state',
+    '  void ideBlameQuery(state.rootPath, tab.path)',
+    '}',
+    '',
+    'const prune = (a) => {',
+    '  helper()',
+    '}',
+  ]
+  check(jsDecls.ideJsDeclarations(jsFuncLines, 0, jsFuncLines.length).map((entry) => entry.name).join(',') === 'ideRequestBlame,prune',
+    'function declarations and const arrow functions are recognised as JS declarations',
+    JSON.stringify(jsDecls.ideJsDeclarations(jsFuncLines, 0, jsFuncLines.length)))
+  check(jsDecls.ideEnclosingDeclaration(jsFuncLines, 3, 'src/30-code.js')?.name === 'ideRequestBlame'
+    && jsDecls.ideEnclosingDeclaration(jsFuncLines, 7, 'src/30-code.js')?.name === 'prune',
+    'a JS call line is attributed to the enclosing JS function, not to a fallback file node')
+  check(jsDecls.ideChainDeclaresAt(jsFuncLines, 1, 'src/30-code.js') === true
+    && jsDecls.ideChainDeclaresAt(jsFuncLines, 3, 'src/30-code.js') === false,
+    'a JS function declaration is filtered as a declaration while `void foo()` stays a caller')
+  const inlineArrowLines = [
+    'function outer() {',
+    '  const onFocus = () => ideRequestBlame(store, tab, bump, { force: true })',
+    '}',
+  ]
+  check(jsDecls.ideChainDeclaresAt(inlineArrowLines, 2, 'src/30-code.js', 'ideRequestBlame') === false
+    && jsDecls.ideChainDeclaresAt(inlineArrowLines, 2, 'src/30-code.js', 'onFocus') === true,
+    'a one-line arrow declaration is not treated as a declaration of the function it calls')
+  check(jsDecls.ideChainLanguageAdapterOf('src/30-code.js').enclosing(inlineArrowLines, 3)?.name === 'onFocus',
+    'an inline arrow call belongs to the arrow function declared on the same line')
+
+  const calleeApi = new Function('lsp', 'outline', [
+    "const IDE_ENCLOSING_KINDS = new Set(['method', 'constructor', 'initializer', 'field', 'function', 'constant'])",
+    'const ideSymbolsOf = async () => outline',
+    'const ideLspQuery = async (payload) => lsp(payload)',
+    'const ideLspPayload = (store, operation, path, position) => ({ operation, path, position })',
+    constLine('IDE_CHAIN_MAP_CALLEES'),
+    constLine('IDE_CHAIN_MAP_CALLS'),
+    wordsSource,
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideRegexEscape', '65-lsp.js'),
+    sourceFunction('ideTextualIsDeclaration', '65-lsp.js'),
+    sourceFunction('ideEnclosingSymbolOf', '65-lsp.js'),
+    sourceFunction('ideChainCodeLines', '66-callchain.js'),
+    sourceFunction('ideChainPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideChainCallCandidates', '66-callchain.js'),
+    sourceFunction('ideChainCallSites', '66-callchain.js'),
+    sourceFunction('ideJsDeclarations', '66-callchain.js'),
+    sourceFunction('ideChainJsCallSites', '66-callchain.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
+    sourceFunction('ideChainBodyRange', '66-callchain.js'),
+    `async ${sourceFunction('ideChainCalleesOf', '66-callchain.js')}`,
+    'return ideChainCalleesOf',
+  ].join('\n'))
+  const asked = []
+  const target = 'src/ReconBillServiceImpl.java'
+  const root = { name: 'confirmByPlatform', path: target, line: 2, position: { line: 1, character: 21 } }
+  const store = {
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async (path) => (path === target ? bodyLines : []),
+  }
+  const answer = (payload) => {
+    asked.push(payload)
+    if (payload.position.line === 7 || payload.position.line === 11) return { locations: [{ path: target, line: 40, character: 8 }] }
+    if (payload.position.line === 8) return { locations: [{ path: target, line: 50, character: 8 }] }
+    if (payload.position.line === 9) return { locations: [{ path: target, line: 2, character: 21 }] }
+    return { locations: [] }
+  }
+  const outline = {
+    ok: true,
+    symbols: [{ name: 'confirmByPlatform', kind: 'method', startLine: 1, endLine: 12, selectionLine: 1 }],
+  }
+  const callees = await calleeApi(answer, outline)(store, root)
+  check(callees.callees.map((entry) => entry.name).join(',') === 'requireBill,confirm',
+    'callees resolve through goToDefinition: duplicates and self-calls are dropped',
+    JSON.stringify(callees.callees))
+  check(callees.callees[0].path === target && callees.callees[0].line === 40
+    && callees.callees[1].line === 50
+    && callees.callees[0].callSite?.path === target
+    && callees.callees[0].callSite?.line === 8
+    && callees.callees[0].callSite?.character === bodyLines[7].indexOf('requireBill')
+    && callees.callees[1].callSite?.line === 9,
+    'a callee keeps its declaration location and the call-site line inside the current method',
+    JSON.stringify(callees.callees))
+  check(callees.missed === 1, 'a call with no definition is counted as unresolved', String(callees.missed))
+  check(asked.length === 5 && asked.every((payload) => payload.operation === 'goToDefinition'),
+    'every call expression gets its own definition query', String(asked.length))
+  check(asked[0]?.position?.character === bodyLines[7].indexOf('requireBill'),
+    'the query points at the method name, not the call paren', JSON.stringify(asked[0]))
+  const fallback = await calleeApi(answer, { ok: false })(store, root)
+  check(fallback.callees.length === 2, 'without a symbols outline the brace range still finds callees', JSON.stringify(fallback.callees))
+
+  const jsLines = [
+    'function ideRequestBlame(store, tab, done, options = {}) {',
+    '  const state = store.getState()',
+    '  ideVisionPruneCache(ideBlames, key)',
+    '  const id = `${key}|blame`',
+    '  void ideBlameQuery(state.rootPath, tab.path)',
+    '}',
+  ]
+  const jsRoot = { name: 'ideRequestBlame', path: 'src/30-code.js', line: 1, position: { line: 0, character: 6 } }
+  const jsAnswer = (payload) => {
+    if (payload.position.line === 2) return { locations: [{ path: 'src/vision.js', line: 50, character: 8 }] }
+    if (payload.position.line === 4) return { locations: [{ path: 'src/blame.js', line: 70, character: 8 }] }
+    return { locations: [] }
+  }
+  const jsCallees = await calleeApi(jsAnswer, { ok: false })(
+    { getState: () => ({ rootPath: '/ws' }), readLines: async () => jsLines },
+    jsRoot,
+  )
+  check(jsCallees.callees.map((entry) => entry.name).join(',') === 'ideVisionPruneCache,ideBlameQuery',
+    'a JS function with a default object parameter still finds both calls in its body',
+    JSON.stringify(jsCallees.callees))
+  check(jsCallees.callees[0]?.callSite?.line === 3 && jsCallees.callees[1]?.callSite?.line === 5,
+    'JS callees carry the call-site lines inside the function body', JSON.stringify(jsCallees.callees))
+
+  const wideLines = ['public class Wide {', '    public void root() {']
+  for (let index = 0; index < 18; index += 1) wideLines.push(`        m${index}();`)
+  wideLines.push('    }', '}')
+  const wideRoot = { name: 'root', path: 'src/Wide.java', line: 2, position: { line: 1, character: 16 } }
+  const wideStore = {
+    getState: () => ({ rootPath: '/ws' }),
+    readLines: async () => wideLines,
+  }
+  const wideAnswer = (payload) => {
+    const index = payload.position.line - 2
+    if (index < 0 || index >= 18) return { locations: [] }
+    return { locations: [{ path: 'src/Wide.java', line: 100 + index, character: 8 }] }
+  }
+  const wide = await calleeApi(wideAnswer, {
+    ok: true,
+    symbols: [{ name: 'root', kind: 'method', startLine: 1, endLine: 20, selectionLine: 1 }],
+  })(wideStore, wideRoot)
+  check(wide.callees.length === 18 && wide.truncated === false,
+    'a method with 18 callees lists all of them — the old 12-node display cap is gone', String(wide.callees.length))
+
+  const accessorOf = new Function([
+    sourceFunction('ideLangOf', '10-core.js'),
+    sourceFunction('ideJavaFallbacksApply', '65-lsp.js'),
+    sourceFunction('ideChainPropertyAccessor', '66-callchain.js'),
+    sourceFunction('ideChainGenericAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJavaAdapter', '66-callchain.js'),
+    sourceFunction('ideChainJsAdapter', '66-callchain.js'),
+    sourceFunction('ideChainLanguageAdapterOf', '66-callchain.js'),
+    'return ideChainPropertyAccessor',
+  ].join('\n'))()
+  check(accessorOf('getStyleNumber', 'src/Dto.java') === true && accessorOf('setStyleNumber', 'src/Dto.java') === true,
+    'Java getters and setters are recognised as property accessors')
+  check(accessorOf('getStyleNumber', 'src/Dto.ts') === false && accessorOf('getStyleNumber', 'src/Dto.kt') === false,
+    'non-Java languages are never filtered')
+  check(accessorOf('get', 'src/Dto.java') === false && accessorOf('getaway', 'src/Dto.java') === false
+    && accessorOf('getstyleNumber', 'src/Dto.java') === false,
+    'only the getXxx / setXxx accessor shape is filtered')
+  check(accessorOf('getStyleNumber', '#jar#com.x.Dto') === true,
+    'a jar-hosted Java source follows the same rule')
+
+  const accessorLines = [
+    'public class AccessorDemo {',
+    '    public void run(Dto dto) {',
+    '        dto.getName();',
+    '        dto.setName("x");',
+    '        dto.get();',
+    '        dto.compute();',
+    '    }',
+    '}',
+  ]
+  const accessorAsked = []
+  const accessorResult = await calleeApi((payload) => {
+    accessorAsked.push(payload.position.line)
+    return { locations: [{ path: 'src/Dto.java', line: 10 + payload.position.line, character: 8 }] }
+  }, { ok: false })(
+    { getState: () => ({ rootPath: '/ws' }), readLines: async () => accessorLines },
+    { name: 'run', path: 'src/AccessorDemo.java', line: 2, position: { line: 1, character: 16 } },
+  )
+  check(accessorResult.callees.map((entry) => entry.name).join(',') === 'get,compute',
+    'a Java chain drops getter / setter nodes but keeps ordinary get/compute methods',
+    JSON.stringify(accessorResult.callees.map((entry) => entry.name)))
+  check(accessorAsked.join(',') === '4,5',
+    'filtered accessors never reach the language service (they are not counted as missed)',
+    JSON.stringify(accessorAsked))
+
+  const centerOf = new Function(`${sourceFunction('ideChainCenterOf', '66-callchain.js')}\nreturn ideChainCenterOf`)()
+  const clicked = { name: 'confirmByPlatform', path: 'src/ReconBillWebApiTest.java', line: 20, position: { line: 19, character: 15 } }
+  const atCall = centerOf(clicked, 'confirmByPlatform', [{ path: 'src/ReconBillServiceImpl.java', line: 5, character: 8 }], false)
+  check(atCall.root.path === 'src/ReconBillServiceImpl.java' && atCall.root.line === 5
+    && atCall.root.position.line === 4 && atCall.root.position.character === 8
+    && atCall.canScanBody === true && atCall.unresolved === false,
+    'clicking a call site centres the map on the declaration it resolves to, not the enclosing test method',
+    JSON.stringify(atCall))
+  const atDeclaration = centerOf(clicked, 'confirmByPlatform', [], true)
+  check(atDeclaration.root === clicked && atDeclaration.canScanBody === true && atDeclaration.unresolved === false,
+    'a declaration click still centres on itself without a definition hit', JSON.stringify(atDeclaration))
+  const noDefinition = centerOf(clicked, 'confirmByPlatform', [], false)
+  check(noDefinition.canScanBody === false && noDefinition.unresolved === true,
+    'without a definition the enclosing method body is not mistaken for callees', JSON.stringify(noDefinition))
+
+  const childrenOfApi = new Function('ideCallChain', 'ideChainCalleesOf', 'ideChainPropertyAccessor', [
+    `async ${sourceFunction('ideChainChildrenOf', '66-callchain.js')}`,
+    'return ideChainChildrenOf',
+  ].join('\n'))
+  const callerQueries = []
+  const childrenOf = childrenOfApi(
+    async (store, node, options) => {
+      callerQueries.push({ node, options })
+      return {
+        children: [
+          { name: 'up', path: 'U.java', line: 5, position: { line: 4, character: 2 }, callSite: { path: 'C1.java', line: 28 } },
+          { name: 'getX', path: 'C1.java', line: 30, position: { line: 29, character: 2 } },
+        ],
+      }
+    },
+    async () => ({ callees: [] }),
+    (name) => name === 'getX',
+  )
+  const c1 = { name: 'c1', path: 'C1.java', line: 10, position: { line: 9, character: 4 } }
+  const callerKids = await childrenOf({}, c1, 'callers')
+  check(callerKids.length === 1 && callerKids[0].name === 'up' && callerKids[0].position?.line === 4
+    && callerKids[0].callSite?.line === 28,
+    'asking for a node\'s callers returns only its own callers, with accessors filtered',
+    JSON.stringify(callerKids))
+  check(callerQueries.length === 1 && callerQueries[0].node.name === 'c1'
+    && callerQueries[0].options?.levels === 1,
+    'loading children queries only the clicked node, one level')
+
+  const calleeQueries = []
+  const calleeChildrenOf = childrenOfApi(
+    async () => ({ children: [] }),
+    async (store, node) => {
+      calleeQueries.push(node)
+      return {
+        callees: [
+          { name: 'down', path: 'D2.java', line: 7, callSite: { path: 'D1.java', line: 31 } },
+        ],
+      }
+    },
+    () => false,
+  )
+  const d1 = { name: 'd1', path: 'D1.java', line: 20 }
+  const calleeKids = await calleeChildrenOf({}, d1, 'callees')
+  check(calleeKids.length === 1 && calleeKids[0].name === 'down' && calleeKids[0].callSite?.line === 31
+    && calleeQueries.length === 1 && calleeQueries[0].name === 'd1',
+    'asking for a node\'s callees queries that node and returns its children', JSON.stringify(calleeKids))
+  const emptyChildrenOf = childrenOfApi(
+    async () => ({ children: [] }),
+    async () => ({ callees: [] }),
+    () => false,
+  )
+  const noneKids = await emptyChildrenOf({}, d1, 'callees')
+  check(Array.isArray(noneKids) && noneKids.length === 0,
+    'a leaf node returns an empty children array so the UI can show 无')
+
+  const treeTools = new Function([
+    sourceFunction('ideChainNodeAt', '66-callchain.js'),
+    sourceFunction('ideChainUpdateNode', '66-callchain.js'),
+    sourceFunction('ideChainCountTree', '66-callchain.js'),
+    sourceFunction('ideChainLoadedCount', '66-callchain.js'),
+    sourceFunction('ideChainLeafNode', '66-callchain.js'),
+    'return { ideChainNodeAt, ideChainUpdateNode, ideChainCountTree, ideChainLoadedCount, ideChainLeafNode }',
+  ].join('\n'))()
+  const leafA = treeTools.ideChainLeafNode({ name: 'a', path: 'A.java', line: 1, position: { line: 0, character: 0 } })
+  const leafB = treeTools.ideChainLeafNode({ name: 'b', path: 'B.java', line: 2 })
+  const tree = [{ ...leafA, children: [leafB] }]
+  check(treeTools.ideChainNodeAt(tree, [0, 0])?.name === 'b'
+    && treeTools.ideChainNodeAt(tree, [0, 1]) === undefined
+    && treeTools.ideChainNodeAt(tree, []) === undefined,
+    'the node lookup follows the index path and rejects missing/empty paths')
+  const opened = treeTools.ideChainUpdateNode(tree, [0], (node) => ({ ...node, loaded: true }))
+  check(opened !== tree && opened[0].loaded === true && tree[0].loaded === false
+    && opened[0].children === tree[0].children,
+    'updating a node copies only the path and leaves untouched siblings shared')
+  check(treeTools.ideChainUpdateNode(tree, [9], { name: 'x' }) === tree,
+    'an invalid path leaves the tree unchanged')
+  check(treeTools.ideChainCountTree(tree) === 2,
+    'the column count includes loaded child nodes')
+  check(treeTools.ideChainLoadedCount(tree) === 0 && treeTools.ideChainLoadedCount(opened) === 1,
+    'opening a node (even a childless one) counts as a visible expansion for the scroll-to-edge effect')
+
+  const curvePath = new Function(`${sourceFunction('ideChainCurvePath', '66-callchain.js')}\nreturn ideChainCurvePath`)()
+  check(curvePath(100, 50, 180, 120) === 'M 100 50 C 140 50, 140 120, 180 120',
+    'a branch uses a cubic Bezier from the parent edge to the child edge', curvePath(100, 50, 180, 120))
+  check(curvePath(100, 50, 180, 50) === 'M 100 50 C 140 40, 140 60, 180 50'
+    && curvePath(180, 60, 100, 60) === 'M 180 60 C 140 50, 140 70, 100 60',
+    'aligned nodes still get a soft S curve, and the left side curves the other way')
+
+  const callTarget = new Function(`${sourceFunction('ideChainCallTarget', '66-callchain.js')}\nreturn ideChainCallTarget`)()
+  check(callTarget({ path: 'A.java', line: 10, callSite: { path: 'B.java', line: 206 } }).line === 206
+    && callTarget({ path: 'A.java', line: 10, callSite: { path: 'B.java', line: 206 } }).path === 'B.java'
+    && callTarget({ path: 'A.java', line: 10 }).line === 10
+    && callTarget({ path: 'A.java', line: 10 }).path === 'A.java',
+    'a card displays and jumps to its call-site line, falling back to the declaration when no site exists')
+
+  const wireSource = readFileSync(new URL('../src/client/30-code.js', import.meta.url), 'utf8')
+  check(wireSource.includes('const showChainMap = async (name, position, event) =>'),
+    'the method branch opens the mind-map loader')
+  const centerAt = wireSource.indexOf('ideChainCenterOf(root, name, located, declaresHere)')
+  const callersAt = wireSource.indexOf('ideCallChain(store, center, { levels: 1 })')
+  const calleesAt = wireSource.indexOf('ideChainCalleesOf(store, center)')
+  check(centerAt >= 0 && callersAt > centerAt && calleesAt > centerAt,
+    'both sides are queried from the declaration the click resolved to')
+  check(wireSource.includes('.filter((node) => !ideChainPropertyAccessor(node.name, node.path))'),
+    'callers that are Java property accessors are filtered from the left side too')
+  check(wireSource.includes('ideLspDefinition(store, tab.path, position, name, undefined, { implementationFallback: declaresHere })'),
+    'the click is resolved through goToDefinition before the chain is built')
+  check(wireSource.includes('const expandChainNode = async (side, path) =>')
+    && wireSource.includes('ideChainChildrenOf(store, node, side)')
+    && wireSource.includes('ideChainUpdateNode(current[side], path')
+    && wireSource.includes('ideChainLeafNode'),
+    'each node expands by its own index path through one-level children lookup')
+  check(wireSource.includes('ancestors.has(`${child.path}:${child.line}`)'),
+    'children on the current ancestor path are filtered out, so a call cycle cannot load forever')
+  check(wireSource.includes('onExpand: (side, path) => void expandChainNode(side, path)'),
+    'the mind map receives the per-node expand handler')
+  check(!wireSource.includes('ideChainExpandLevel') && !wireSource.includes('callerLevels'),
+    'the one-click expand-all layer list is gone')
+  check(wireSource.includes("popup.kind === 'chainmap'"), 'the mind map has its own popup branch')
+  check(!wireSource.includes("showUsages(name, position, event, { tree: true, chainOnly: true })"),
+    'a method no longer opens the old usage tree from the chain gesture')
+  const cssSource = readFileSync(new URL('../src/client/00-css.js', import.meta.url), 'utf8')
+  check(cssSource.includes('.iw-cmap-stage') && cssSource.includes('.iw-cmap-top')
+    && cssSource.includes('.iw-cmap-branch') && cssSource.includes('.iw-cmap-children')
+    && cssSource.includes('.iw-cmap-branch.left { flex-direction: row-reverse; }')
+    && cssSource.includes('.iw-cmap-edges')
+    && !cssSource.includes('iw-cmap-children.left::after') && !cssSource.includes('iw-cmap-node::after'),
+    'children stay in an outward column and the old straight pseudo-element lines are gone')
+  const chainSource = readFileSync(new URL('../src/client/66-callchain.js', import.meta.url), 'utf8')
+  check(chainSource.includes('function IdeChainMapNode')
+    && chainSource.includes('h(IdeChainMapNode')
+    && chainSource.includes("onExpand(side === 'left' ? 'callers' : 'callees', path)")
+    && chainSource.includes("side === 'left' ? [arrow, card] : [card, arrow]"),
+    'every node row owns its own expander on the outer edge of the card')
+  check(chainSource.includes("const { path: targetPath, line: targetLine } = ideChainCallTarget(node)")
+    && chainSource.includes("className: 'iw-cmap-line'")
+    && chainSource.includes('onClick: () => onPick(targetPath, targetLine)'),
+    'each card shows its call-site line and navigates to that line when clicked')
+  check(chainSource.includes('function ideChainLanguageAdapterOf(path)')
+    && chainSource.includes('const adapter = ideChainLanguageAdapterOf(path)')
+    && chainSource.includes('adapter.isDeclarationLine(lines, line, name)')
+    && chainSource.includes('const declaration = adapter.enclosing(lines, line + 1)'),
+    'caller attribution resolves one language adapter and asks its declaration methods')
+  check(chainSource.includes('ideChainLanguageAdapterOf(root.path).callSites(lines, range.from, range.to)')
+    && chainSource.includes('ideChainLanguageAdapterOf(path).ignorePropertyAccessor(name)'),
+    'callee candidate filtering and the getter filter also go through the adapter')
+  check(chainSource.includes('function ideChainCurvePath')
+    && chainSource.includes("className: 'iw-cmap-edges'")
+    && chainSource.includes('strokeWidth: 1.5'),
+    'the popup overlays an SVG path layer built from cubic Bezier segments')
+  check(chainSource.includes('counts.callers > previous.callers')
+    && chainSource.includes('body.scrollLeft = body.scrollWidth'),
+    'after an expansion the viewport moves to the corresponding side end')
+  check(!chainSource.includes('\u25be'),
+    'an expanded node never turns into a collapse arrow')
+  check(cssSource.includes('.iw-cmap-current') && cssSource.includes('--dsw-alias-brand-primary')
+    && cssSource.includes('var(--dsw-alias-bg-layer-2'), 'the map follows the workspace theme tokens')
+  check(cssSource.includes('.iw-cmap-line'), 'the call-site line has its own muted, tabular-numeral style')
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(bundleText.includes('IdeChainMapPopup') && bundleText.includes('ideChainCalleesOf'),
+    'the mind map and its callee resolver are in the built bundle')
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  check(zh.chainMapCallers === '调用方' && zh.chainMapCallees === '被调用方'
+    && zh.chainMapEmptyCallers === '无' && zh.chainMapNone === '无',
+    'the columns are labelled callers / callees and an exhausted direction reads 无')
+  check(zh.chainMapLoadCallers === '继续加载调用方' && zh.chainMapLoadCallees === '继续加载被调用方',
+    'the arrow buttons name what they load')
+  check(!('chainMapCollapse' in zh),
+    'the collapse label was removed with the collapse control')
+}
 
 // ---- shortcuts are the plugin's own -----------------------------------------
 {
@@ -4693,6 +5186,69 @@ console.log('\nGit window: 回滚选中的未提交文件')
   check(menu.includes('disabled: git.repo !== true || git.dirty === 0'), '没有未提交改动时回滚菜单项是灰的')
   const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
   check(zh.gitWindowRollback === '回滚…' && zh.gitRollbackConfirm === '确认回滚', '中文回滚文案已登记')
+}
+
+console.log('\nGit window: 右键哪个分支，「更新」就针对哪个分支')
+{
+  const planOf = new Function(`${sourceFunction('ideGitWindowUpdatePlan', '43-git-window.js')}\nreturn ideGitWindowUpdatePlan`)()
+  const git = {
+    branch: 'feature/v1.2',
+    detached: false,
+    upstream: 'origin/feature/v1.2',
+    branches: [
+      { name: 'feature/v1.2', kind: 'local', upstream: 'origin/feature/v1.2', current: true },
+      { name: 'master', kind: 'local', upstream: 'origin/master', current: false },
+      { name: 'scratch', kind: 'local', upstream: '', current: false },
+      { name: 'origin/master', kind: 'remote', upstream: '', current: false },
+    ],
+  }
+  const onMaster = planOf(git, { branch: 'master', kind: 'local' })
+  check(onMaster.branch === 'master' && onMaster.dialog === false && onMaster.disabled === false,
+    '右键 master → 直接更新 master，不打开当前分支的对话框', JSON.stringify(onMaster))
+  const onCurrent = planOf(git, { branch: 'feature/v1.2', kind: 'local' })
+  check(onCurrent.branch === 'feature/v1.2' && onCurrent.dialog === true && onCurrent.disabled === false,
+    '右键当前分支 → 走当前分支的「更新项目」对话框', JSON.stringify(onCurrent))
+  const onBlank = planOf(git, null)
+  check(onBlank.branch === '' && onBlank.dialog === true && onBlank.disabled === false,
+    '空白处右键仍然是更新当前分支', JSON.stringify(onBlank))
+  const onRemote = planOf(git, { branch: 'origin/master', kind: 'remote' })
+  check(onRemote.disabled === true && onRemote.reason === 'gitOnlyLocal',
+    '远端分支不能直接更新 → 置灰并说明原因', JSON.stringify(onRemote))
+  const onNoUpstream = planOf(git, { branch: 'scratch', kind: 'local' })
+  check(onNoUpstream.disabled === true && onNoUpstream.reason === 'gitNoUpstreamShort',
+    '没有上游的本地分支置灰并说明原因', JSON.stringify(onNoUpstream))
+  const onMissing = planOf(git, { branch: 'gone', kind: 'local' })
+  check(onMissing.disabled === true && onMissing.reason === 'gitUnknownBranch',
+    '找不到被右键的分支时不会退回当前分支', JSON.stringify(onMissing))
+
+  const noticeOf = new Function(`
+    ${sourceFunction('ideGitBranchUpdateNotice', '42-git.js')}
+    return ideGitBranchUpdateNotice
+  `)()
+  const updatedNotice = noticeOf({ updated: true, branch: 'master', to: 'abc1234', behind: 2 }, (key, args) => `${key}:${JSON.stringify(args)}`)
+  check(updatedNotice.includes('gitBranchUpdated') && updatedNotice.includes('"count":2')
+    && updatedNotice.includes('master') && updatedNotice.includes('abc1234'),
+    '直接更新的结果文案用更新前落后的数量，不是固定 1 条', updatedNotice)
+  const upToDateNotice = noticeOf({ updated: false, branch: 'master' }, (key, args) => `${key}:${JSON.stringify(args)}`)
+  check(upToDateNotice.includes('gitBranchUpToDate') && upToDateNotice.includes('master'),
+    '没有更新时提示该分支已是最新', upToDateNotice)
+
+  const windowSource = readFileSync(new URL('../src/client/43-git-window.js', import.meta.url), 'utf8')
+  check(windowSource.includes("'data-branch-kind': row.kind"), '分支行带上了 kind，本地 / 远端同名也不会串台')
+  check(windowSource.includes("kind: row?.getAttribute('data-branch-kind') ?? ''"), '右键时一并记住被点分支的 kind')
+  check(windowSource.includes('ideGitWindowUpdatePlan(git, contextMenu)'), '菜单的更新项读的是被右键的那一行')
+  check(windowSource.includes('if (updatePlan.dialog) dialog(\'update\')')
+    && windowSource.includes('else void updateOtherBranch(updatePlan.branch)'),
+    '只有对话框路径才打开「更新项目」，其他分支走直接更新')
+  check(windowSource.includes("ideGitRequest(root, 'update-branch', { branch: name })"),
+    '非当前分支交给宿主的 update-branch（fetch 后只移动引用，不切分支）')
+  const bundleText = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  check(bundleText.includes('ideGitWindowUpdatePlan') && bundleText.includes('gitWindowUpdateBranch'),
+    '新增的分支级更新逻辑与文案都进了 bundle')
+  const zh = JSON.parse(readFileSync(new URL('../locale/zh.json', import.meta.url), 'utf8'))
+  const en = JSON.parse(readFileSync(new URL('../locale/en.json', import.meta.url), 'utf8'))
+  check(zh.gitWindowUpdateBranch === '更新 {branch}' && en.gitWindowUpdateBranch === 'Update {branch}',
+    '分支级更新的文案在两个语言里都有分支占位符')
 }
 
 console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚本')

@@ -1126,6 +1126,8 @@ function IdeCodeView({ tab, tr, store, navigate }) {
 
   // ---- symbol navigation --------------------------------------------------
   const [popup, setPopup] = useState(undefined)
+  // 新的调用链请求会覆盖旧的：晚回来的旧结果不能盖住用户刚点的那一个。
+  const chainMapSeq = useRef(0)
   // Markdown files open rendered; the source stays one click away. A jump to a
   // changed line has no rendered anchor, so it opens the source view once.
   const [mdSource, setMdSource] = useState(false)
@@ -1853,8 +1855,8 @@ function idePickDeclaration(candidates, arityOf, callArity) {
     const lineText = String(lines[position.line] ?? '')
     const afterName = lineText.slice(position.character + String(name ?? '').length).trimStart()
     if (afterName.startsWith('(')) {
-      // Only callers matter here: never fall back to a reference list.
-      return showUsages(name, position, event, { tree: true, chainOnly: true })
+      void showChainMap(name, position, event)
+      return
     }
     if (ideJavaFallbacksApply(tab.path) && ideTypePositionAt(lineText, position.character, name)) {
       store.setNotice(tr('chainNoType'))
@@ -1872,6 +1874,134 @@ function idePickDeclaration(candidates, arityOf, callArity) {
       })
     }
     store.setNotice(tr('chainNoField'))
+  }
+
+  /**
+   * 以选中方法为中心的调用链：左边是直接调用它的方法，右边是它调用的方法。
+   *
+   * 左边沿用 `ideCallChain` 的 semantic + contract + textual 兜底，只走一层；
+   * 右边先扫方法体里的调用形，再逐个问 goToDefinition（重载、接口都由语言
+   * 服务判定），不凭同名猜。两边节点都带声明位置，点击仍然走同一个 `pick`。
+   */
+  const showChainMap = async (name, position, event) => {
+    if (navigate === undefined) {
+      store.setNotice(`${tr('lspFailed')}: lsp-unavailable`)
+      return
+    }
+    store.setNotice('')
+    const seq = chainMapSeq.current + 1
+    chainMapSeq.current = seq
+    const root = { name, path: tab.path, line: position.line + 1, position }
+    const anchor = popupAt(event, IDE_CHAIN_MAP_WIDTH)
+    setPopup({
+      kind: 'chainmap',
+      seq,
+      name,
+      root,
+      callers: [],
+      callees: [],
+      state: 'loading',
+      ...anchor,
+    })
+    const started = ideNow()
+    // 手势多半落在一个「调用点」而不是声明上。此时 findReferences 查到的调用方
+    // 属于被调用的方法，而按点击行找方法体却会落到包含这个调用点的方法上——
+    // 左右两边就会来自两个不同的方法（用户实测）。先把点击点解析成它的真实
+    // 声明位置，再以这个声明为中心查左右两边。
+    const clickedLine = String(lines[position.line] ?? '')
+    const declaresHere = ideJavaFallbacksApply(tab.path)
+      && ideIsMethodDeclaration(clickedLine, name)
+      && !ideTypePositionAt(clickedLine, position.character, name)
+    let located = []
+    try {
+      located = await ideLspDefinition(store, tab.path, position, name, undefined, { implementationFallback: declaresHere })
+    } catch (error) {
+      void error
+    }
+    const centered = ideChainCenterOf(root, name, located, declaresHere)
+    const center = centered.root
+    const canScanBody = centered.canScanBody
+    const [tree, callee] = await Promise.all([
+      ideCallChain(store, center, { levels: 1 }).catch((error) => ({
+        children: [],
+        textual: false,
+        truncated: false,
+        failed: String(error?.code ?? error?.message ?? 'lsp-failed'),
+      })),
+      canScanBody
+        ? ideChainCalleesOf(store, center).catch(() => ({ callees: [], missed: 0, truncated: false }))
+        : Promise.resolve({ callees: [], missed: 0, truncated: false }),
+    ])
+    const callers = (Array.isArray(tree.children) ? tree.children : [])
+      .filter((node) => !ideChainPropertyAccessor(node.name, node.path))
+      .map(ideChainLeafNode)
+    const callees = (Array.isArray(callee.callees) ? callee.callees : []).map(ideChainLeafNode)
+    setPopup((current) => (current?.kind === 'chainmap' && current.seq === seq
+      ? {
+        ...current,
+        // 中心节点用解析后的声明位置：点击调用点也能落在真正的方法上。
+        root: center,
+        callers,
+        callees,
+        rootUnresolved: centered.unresolved,
+        callersTextual: tree.textual === true,
+        callersTruncated: tree.truncated === true,
+        calleesTruncated: callee.truncated === true,
+        calleesMissed: Number(callee.missed) || 0,
+        state: 'ready',
+        ms: Math.round(ideNow() - started),
+      }
+      : current))
+    if (callers.length === 0 && callees.length === 0
+      && typeof tree.failed === 'string' && tree.failed !== '') {
+      const setupHint = ideLspSetupHint(store, tab.path, tree.failed)
+      if (setupHint !== undefined) store.setLspPrompt({ id: setupHint.id })
+    }
+  }
+
+  /**
+   * 点开树上的一个节点：只查它自己的下一层（调用方 / 被调用方）。
+   *
+   * path 是它在 side 数组里的下标路径。加载过的节点再次点击只折叠 / 展开，
+   * 不重新查询；已加载且没有子节点时，节点下面显示「无」。
+   */
+  const expandChainNode = async (side, path) => {
+    const snap = popup
+    if (snap?.kind !== 'chainmap' || snap.state !== 'ready') return
+    const list = Array.isArray(snap[side]) ? snap[side] : []
+    const node = ideChainNodeAt(list, path)
+    if (node === undefined || node.recursive === true) return
+    const seq = snap.seq
+    if (node.loaded === true || node.loading === true) return
+    setPopup((current) => (current?.kind === 'chainmap' && current.seq === seq
+      ? {
+        ...current,
+        [side]: ideChainUpdateNode(current[side], path, (old) => ({ ...old, loading: true })),
+      }
+      : current))
+    const ancestors = new Set([`${snap.root.path}:${snap.root.line}`])
+    let walk = list
+    for (const index of path) {
+      const ancestor = Array.isArray(walk) ? walk[index] : undefined
+      if (ancestor === undefined) break
+      ancestors.add(`${ancestor.path}:${ancestor.line}`)
+      walk = Array.isArray(ancestor.children) ? ancestor.children : []
+    }
+    const children = await ideChainChildrenOf(store, node, side).catch(() => [])
+    const next = children
+      .filter((child) => !ancestors.has(`${child.path}:${child.line}`))
+      .map(ideChainLeafNode)
+    setPopup((current) => (current?.kind === 'chainmap' && current.seq === seq
+      ? {
+        ...current,
+        [side]: ideChainUpdateNode(current[side], path, (old) => ({
+          ...old,
+          loading: false,
+          loaded: true,
+          children: next,
+        })),
+      }
+      : current))
   }
 
   /** 旧的递归调用链已停用（保留就地回滚的余地）。 */
@@ -2261,9 +2391,18 @@ function idePickDeclaration(candidates, arityOf, callArity) {
   // it would both scroll with the source and position against that container.
   const popupView = popup === undefined
     ? null
-    : popup.kind === 'chain'
-      ? h(IdeChainPopup, { key: 'popup', popup, tr, onPick: pick, onClose: closePopup })
-      : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup, store, tr })
+    : popup.kind === 'chainmap'
+      ? h(IdeChainMapPopup, {
+        key: 'popup',
+        popup,
+        tr,
+        onPick: pick,
+        onClose: closePopup,
+        onExpand: (side, path) => void expandChainNode(side, path),
+      })
+      : popup.kind === 'chain'
+        ? h(IdeChainPopup, { key: 'popup', popup, tr, onPick: pick, onClose: closePopup })
+        : h(IdeUsagePopup, { key: 'popup', popup, onPick: pick, onClose: closePopup, store, tr })
   const isMarkdown = tab.kind !== 'jar' && ideIsMarkdownPath(tab.path)
   const markdownBar = isMarkdown && tab.status === 'ready'
     ? h('div', { key: 'mdbar', className: 'iw-md-bar' }, [

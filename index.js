@@ -1584,7 +1584,8 @@ async function gitUpdateBranch(root, payload) {
     from: fromResult.stdout.trim(),
     to: toResult.stdout.trim(),
     ahead: 0,
-    behind: 0,
+    // 更新前落后的提交数：界面的「拉取 N 个提交」用的就是它（与 gitPull 一致）。
+    behind,
     info: await gitInfo(root),
   }
 }

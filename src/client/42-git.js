@@ -147,6 +147,16 @@ function ideGitErrorText(error, tr) {
   return typeof error?.message === 'string' && error.message !== '' ? error.message : tr('gitOpFailed')
 }
 
+/** 「更新其他分支」成功后的结果文案：分支名、更新到的提交与拉取数量。 */
+function ideGitBranchUpdateNotice(value, tr) {
+  if (value?.updated !== true) return tr('gitBranchUpToDate', { branch: value?.branch ?? '' })
+  return tr('gitBranchUpdated', {
+    branch: value.branch,
+    to: value.to,
+    count: Number(value.behind) || 0,
+  })
+}
+
 /** 失败提示：一句当前语言的说明，加上 git 自己输出的原文。 */
 function IdeGitError({ error, tr }) {
   if (error === null || error === undefined) return null
@@ -413,13 +423,7 @@ function IdeGitPopup({ store, git, tr, anchor, onClose }) {
     }
     store.setGitInfo(result.value.info)
     store.afterGitWrite()
-    store.setGitNotice(result.value.updated === true
-      ? tr('gitBranchUpdated', {
-        branch: result.value.branch,
-        to: result.value.to,
-        count: Number(result.value.behind) || 0,
-      })
-      : tr('gitBranchUpToDate', { branch: result.value.branch }))
+    store.setGitNotice(ideGitBranchUpdateNotice(result.value, tr))
   }
 
   const mergeBranch = async (row) => {

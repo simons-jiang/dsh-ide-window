@@ -235,6 +235,7 @@ try {
   const branchUpdate = await gitCommand({ workspaceRoot: repo, action: 'update-branch', branch: 'stale-branch' })
   equal(branchUpdate.updated, true, 'a non-current branch is fast-forwarded')
   equal(branchUpdate.branch, 'stale-branch', 'the updated branch name is returned')
+  equal(branchUpdate.behind, 1, 'the update reports the incoming count it pulled')
   equal(branchUpdate.info.branch, 'feature/git-test', 'updating another branch keeps the current branch checked out')
   const staleHead = git(['rev-parse', '--short', 'stale-branch'], repo).trim()
   const upstreamHead = git(['rev-parse', '--short', 'origin/feature/git-test'], repo).trim()
@@ -251,6 +252,7 @@ try {
   git(['branch', '--set-upstream-to=origin/feature/git-test', 'diverged-branch'])
   const mergedUpdate = await gitCommand({ workspaceRoot: repo, action: 'update-branch', branch: 'diverged-branch' })
   equal(mergedUpdate.merged, true, 'a diverged non-current branch is merged without checkout')
+  equal(mergedUpdate.behind, 1, 'a diverged branch update also reports its incoming count')
   const mergedParents = git(['rev-list', '--parents', '-n', '1', 'diverged-branch']).split(' ').length - 1
   equal(mergedParents, 2, 'the direct branch update creates a merge commit')
   equal(mergedUpdate.info.branch, 'feature/git-test', 'a diverged branch update keeps the current checkout')

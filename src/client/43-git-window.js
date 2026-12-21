@@ -123,6 +123,42 @@ function ideGitWindowFullDate(seconds) {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/**
+ * Git 窗口右键菜单的「更新」指向哪个分支。
+ *
+ * 右键哪一行分支，更新就落到那个分支上；右键空白处仍更新当前分支。
+ * 当前分支走「更新项目」对话框（合并 / 变基可选）；其他本地分支走宿主
+ * 的 update-branch（fetch 上游后快进或无工作区合并），无需先切过去。
+ * 远端分支没有可直接更新的上游，需要给出禁用原因。
+ *
+ * @returns `{ branch, dialog, disabled, reason }`；reason 是禁用原因的字典键。
+ */
+function ideGitWindowUpdatePlan(git, contextMenu) {
+  const name = typeof contextMenu?.branch === 'string' ? contextMenu.branch : ''
+  if (name === '') {
+    return {
+      branch: '',
+      dialog: true,
+      disabled: git.detached === true || git.upstream === '',
+      reason: git.upstream === '' ? 'gitNoUpstreamShort' : '',
+    }
+  }
+  const branches = Array.isArray(git.branches) ? git.branches : []
+  const row = branches.find((item) => item.name === name && item.kind === (contextMenu?.kind ?? 'local'))
+  if (row === undefined) return { branch: name, dialog: false, disabled: true, reason: 'gitUnknownBranch' }
+  if (row.current === true) {
+    return {
+      branch: row.name,
+      dialog: true,
+      disabled: git.detached === true || row.upstream === '',
+      reason: row.upstream === '' ? 'gitNoUpstreamShort' : '',
+    }
+  }
+  if (row.kind !== 'local') return { branch: row.name, dialog: false, disabled: true, reason: 'gitOnlyLocal' }
+  if (row.upstream === '') return { branch: row.name, dialog: false, disabled: true, reason: 'gitNoUpstreamShort' }
+  return { branch: row.name, dialog: false, disabled: false, reason: '' }
+}
+
 function IdeGitFileStatus({ status }) {
   const color = status === 'A' || status === 'U' || status === '?'
     ? '#5fb85f'
@@ -227,6 +263,11 @@ function IdeGitWindow({ store, state, tr, detached }) {
     : (detail?.files ?? [])
   const dialog = (kind) => { if (git.repo === true) store.setGitDialog({ kind }) }
   const targetBranch = contextMenu?.branch ?? ''
+  // 右键菜单认的是被右键的那一行分支，不是当前分支，也不是历史区的筛选分支。
+  const targetRow = contextMenu === null || targetBranch === ''
+    ? null
+    : (git.branches ?? []).find((row) => row.name === targetBranch && row.kind === contextMenu.kind) ?? null
+  const updatePlan = ideGitWindowUpdatePlan(git, contextMenu)
 
   /**
    * 签出分支：本地分支直接切；远程分支由宿主自动建一个跟踪它的本地分支。
@@ -245,11 +286,26 @@ function IdeGitWindow({ store, state, tr, detached }) {
     store.setGitNotice(tr('gitSwitchSuccess', { branch: result.value.branch }))
   }
 
+  /**
+   * 更新被右键的非当前分支：宿主的 update-branch 会 fetch 上游，然后只移动
+   * 该分支的引用（快进，或生成无工作区的合并提交）——不切换当前分支。
+   */
+  const updateOtherBranch = async (name) => {
+    const result = await ideGitRequest(root, 'update-branch', { branch: name })
+    if (result.ok !== true) {
+      store.setGitNotice(ideGitErrorText(result, tr))
+      return
+    }
+    store.setGitInfo(result.value.info)
+    store.afterGitWrite()
+    store.setGitNotice(ideGitBranchUpdateNotice(result.value, tr))
+  }
+
   // The header no longer carries Git write actions; they live in the window's
   // context menu so the title, filter and close button keep the full width.
   const menuItems = [
     // 只在右键落在具体分支行上时出现；当前分支没什么可签出的。
-    ...(targetBranch !== '' && targetBranch !== currentBranch
+    ...(targetRow !== null && targetRow.current !== true
       ? [{
         key: 'checkout',
         icon: IdeBranchIcon,
@@ -261,9 +317,16 @@ function IdeGitWindow({ store, state, tr, detached }) {
     {
       key: 'update',
       icon: IdePullIcon,
-      label: tr('gitWindowUpdate'),
-      disabled: git.repo !== true || git.upstream === '' || git.detached === true,
-      run: () => dialog('update'),
+      // 指明了更新的是哪一个分支：右键哪一行，就是哪一行。
+      label: updatePlan.branch === '' ? tr('gitWindowUpdate') : tr('gitWindowUpdateBranch', { branch: updatePlan.branch }),
+      title: updatePlan.reason === ''
+        ? ''
+        : tr(updatePlan.reason, { name: updatePlan.branch, branch: updatePlan.branch }),
+      disabled: git.repo !== true || updatePlan.disabled,
+      run: () => {
+        if (updatePlan.dialog) dialog('update')
+        else void updateOtherBranch(updatePlan.branch)
+      },
     },
     {
       key: 'commit',
@@ -321,7 +384,12 @@ function IdeGitWindow({ store, state, tr, detached }) {
     // 右键落在某个分支行上时记住它，菜单里才有「签出」这一项；
     // 落在空白处就是通用的那几项。
     const row = event.target?.closest?.('[data-branch]')
-    setContextMenu({ x: event.clientX, y: event.clientY, branch: row?.getAttribute('data-branch') ?? '' })
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      branch: row?.getAttribute('data-branch') ?? '',
+      kind: row?.getAttribute('data-branch-kind') ?? '',
+    })
   }
 
   const loadMore = async () => {
@@ -407,8 +475,9 @@ function IdeGitWindow({ store, state, tr, detached }) {
     key: `${row.kind}:${row.name}`,
     className: `iw-gw-branch${row.name === branch ? ' active' : ''}${row.current === true ? ' current' : ''}`,
     title: row.name,
-    // 右键菜单靠它认出「要签出哪个分支」。
+    // 右键菜单靠它认出「要签出 / 更新哪个分支」；kind 避免本地与远端同名串台。
     'data-branch': row.name,
+    'data-branch-kind': row.kind,
     onClick: () => store.setGitWindowBranch(row.name === branch ? '' : row.name),
   }, [
     h('span', { key: 'tick', className: 'iw-gw-tick' }, row.current === true ? h(IdeCheckIcon, { size: 10 }) : null),
@@ -456,6 +525,7 @@ function IdeGitWindow({ store, state, tr, detached }) {
     role: 'menuitem',
     className: `iw-menu-item${item.danger === true ? ' danger' : ''}`,
     disabled: item.disabled,
+    title: item.title === undefined || item.title === '' ? undefined : item.title,
     onClick: () => {
       setContextMenu(null)
       item.run()
