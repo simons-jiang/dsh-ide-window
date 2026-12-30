@@ -1578,7 +1578,7 @@ function ideCreateStore(refs) {
     const absolutePath = ideAbs(state.rootPath, path)
     const dispose = ideWatch(carrier, face, sessionId, absolutePath, (change) => {
       if (disposed) return
-      const changed = typeof change?.absolutePath === 'string' ? change.absolutePath : ''
+      const changed = typeof change?.absolutePath === 'string' ? idePlatform.toPosix(change.absolutePath) : ''
       if (changed === '') return
       scheduleVcs()
       const tab = tabByAbsolute.get(changed)

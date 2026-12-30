@@ -1839,6 +1839,31 @@ check(liveStore.getState().tabs[0]?.status === 'ready', 'tab stays readable afte
 check(liveStore.getState().dirs.src !== undefined, 'a directory change keeps the expanded child listed')
 liveStore.dispose()
 
+// ---- live updates on Windows -----------------------------------------------
+// The Host reports native absolutePath values on Windows; the client compares
+// them with its internal POSIX paths. Normalise the frame before matching.
+const winChangeLog = []
+const winRemote = stubRemote(winChangeLog)
+winRemote.workspaceFiles.changes = async function* (sessionId, absolutePath) {
+  winChangeLog.push(['changes', sessionId, absolutePath])
+  yield { kind: 'ready' }
+  await new Promise((resolve) => setTimeout(resolve, 25))
+  yield { kind: 'change', change: { absolutePath: 'C:\\work\\app\\Main.java', version: 'v2' } }
+}
+const winLive = stubContext(winRemote, winChangeLog)
+moduleExports.apply(winLive.ctx)
+const winStore = winLive.record.registrations.find((entry) => entry.name === 'main').inject().store
+winStore.rememberSession('session-1')
+winStore.setRoot('C:\\work\\app')
+await tick()
+winStore.openFile('Main.java')
+await tick()
+const winReadsBefore = winChangeLog.filter((entry) => entry[0] === 'read').length
+await new Promise((resolve) => setTimeout(resolve, 80))
+const winReadsAfter = winChangeLog.filter((entry) => entry[0] === 'read').length
+check(winReadsAfter > winReadsBefore, 'a Windows change frame with backslashes re-reads the open file', `${winReadsBefore} -> ${winReadsAfter}`)
+winStore.dispose()
+
 // ---- immersive mode -------------------------------------------------------
 const modeLog = []
 const modeRemote = stubRemote(modeLog)
