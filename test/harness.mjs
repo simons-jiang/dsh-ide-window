@@ -1848,20 +1848,27 @@ winRemote.workspaceFiles.changes = async function* (sessionId, absolutePath) {
   winChangeLog.push(['changes', sessionId, absolutePath])
   yield { kind: 'ready' }
   await new Promise((resolve) => setTimeout(resolve, 25))
-  yield { kind: 'change', change: { absolutePath: 'C:\\work\\app\\Main.java', version: 'v2' } }
+  yield { kind: 'change', change: { absolutePath: 'C:\\work\\workspace-only\\Main.java', version: 'v2' } }
+  yield { kind: 'change', change: { absolutePath: 'C:\\work\\workspace-only\\src', version: 'v2' } }
 }
 const winLive = stubContext(winRemote, winChangeLog)
+winLive.ctx.shortcuts.platform = 'windows'
 moduleExports.apply(winLive.ctx)
 const winStore = winLive.record.registrations.find((entry) => entry.name === 'main').inject().store
 winStore.rememberSession('session-1')
-winStore.setRoot('C:\\work\\app')
+winStore.setRoot('C:\\work\\workspace-only')
+await tick()
+winStore.toggleDir('src')
 await tick()
 winStore.openFile('Main.java')
 await tick()
 const winReadsBefore = winChangeLog.filter((entry) => entry[0] === 'read').length
+const winListsBefore = winChangeLog.filter((entry) => entry[0] === 'list' && String(entry[2]).endsWith('/workspace-only/src')).length
 await new Promise((resolve) => setTimeout(resolve, 80))
 const winReadsAfter = winChangeLog.filter((entry) => entry[0] === 'read').length
+const winListsAfter = winChangeLog.filter((entry) => entry[0] === 'list' && String(entry[2]).endsWith('/workspace-only/src')).length
 check(winReadsAfter > winReadsBefore, 'a Windows change frame with backslashes re-reads the open file', `${winReadsBefore} -> ${winReadsAfter}`)
+check(winListsAfter > winListsBefore, 'a Windows directory frame with backslashes relists the directory', `${winListsBefore} -> ${winListsAfter}`)
 winStore.dispose()
 
 // ---- immersive mode -------------------------------------------------------
