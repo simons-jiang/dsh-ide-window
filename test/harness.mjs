@@ -2920,7 +2920,7 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     && iconSource.includes('M2.6 4.2c0-.8.6-1.4 1.4-1.4h8')
     && iconSource.includes('vectorEffect'),
   'the top-left chat bubble is the enlarged 13px tab icon, not a different round glyph')
-  check(panelSource.includes("onToggleSidebar, onBackToChat, onOpenFeedback: () => setFeedbackOpen(true), treeOpen, onToggleTree: toggleTree }),"),
+  check(panelSource.includes("onToggleSidebar, onBackToChat, onOpenChangelog: () => setChangelogOpen(true), onOpenFeedback: () => setFeedbackOpen(true), treeOpen, onToggleTree: toggleTree }),"),
     'the toolbar back button is wired to the panel back action')
   check(panelSource.includes('function IdeFeedbackDialog')
     && panelSource.includes('template=bug_report.yml')
@@ -2932,6 +2932,22 @@ check(mode.record.selected === 'dsh-ide-window:code', 'open selects the code pan
     check(template.includes('description:') && template.includes('body:'),
       `the ${name} GitHub issue form is present`)
   }
+  check(panelSource.includes('function IdeChangelogDialog')
+    && panelSource.includes('IDE_CHANGELOG')
+    && panelSource.includes("tr('changelogTitle')")
+    && panelSource.includes("kind: 'changelog'"),
+  'the toolbar changelog button opens the inlined changelog dialog')
+  const changelogDocument = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8')
+  const releaseVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+  check(bundle.includes('## [' + releaseVersion + ']') && bundle.includes('### 致谢'),
+    'the bundle carries the current changelog section and credits')
+  check(changelogDocument.includes('### 致谢')
+    && changelogDocument.includes('@JamieYoungYang')
+    && changelogDocument.includes('@dafeiyu-games')
+    && changelogDocument.includes('@Raysnows')
+    && changelogDocument.includes('/issues/1') && changelogDocument.includes('/issues/3')
+    && changelogDocument.includes('/pull/2') && changelogDocument.includes('/pull/4'),
+  'the changelog credits issue reporters and fix authors')
   check(cssSource.includes("html[data-platform='darwin'] .iw-root .iw-back-chat")
     && cssSource.includes("html[data-windows-titlebar] .iw-root .iw-back-chat")
     && cssSource.includes('--dsh-frame-leading-clearance')
@@ -3651,6 +3667,10 @@ function floatTranscriptSource() {
       const localLink = inlineOf('[截图](/tmp/dw-schema-picker.jpg)', 'b', (key) => key)[0]
       check(localLink?.type === 'a' && localLink.props.href.includes('api/file?path=%2Ftmp%2F'),
         'a local link opens the same route', String(localLink?.props?.href))
+      const boldCode = inlineOf('**报 `invalid-revision`**', 'c', (key) => key)[0]
+      const nestedCode = Array.isArray(boldCode?.children?.[0]) ? boldCode.children[0].find((node) => node?.type === 'code') : undefined
+      check(boldCode?.type === 'strong' && nestedCode?.children?.[0] === 'invalid-revision',
+        'inline code inside bold is rendered as code')
     } finally {
       globalThis.document = savedDocument
     }
@@ -5973,7 +5993,10 @@ console.log('\nsetup guide: 引导页交给 AI，而不是让用户自己跑脚�
   check(bundleText.includes('ideGuideText'), 'the client reads the inlined guide')
   check(!bundleText.includes('dsh-ide/guide'), 'the client no longer needs a guide route')
   check(bundleText.includes('setupCopyGuide'), 'the dialog offers the copy-for-AI button')
-  check(!bundleText.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
+  // CHANGELOG 会原样展示历史版本，里面本来就会提到已下线的旧脚本；
+  // 这里只检查除它之外的客户端代码不再打印这个路径。
+  const clientWithoutChangelog = bundleText.replace(/^  const IDE_CHANGELOG = .*$\n?/mu, '')
+  check(!clientWithoutChangelog.includes('enable-navigation'), 'the dialog no longer prints the removed script path')
   check(!bundleText.includes('setupStepScript'), 'the old step-by-step command keys are gone')
   check(bundleText.includes('setupServerNoteJava'), 'the dialog explains the Java server it installs in a note')
   check(!bundleText.includes('setupStepLicence'), 'the licence step is gone from the dialog')

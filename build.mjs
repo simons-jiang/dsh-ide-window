@@ -71,6 +71,15 @@ async function guides() {
  */
 const fontCss = toLf(await readFile(join(sourceDir, 'font.css'), 'utf8'))
 
+/**
+ * 更新日志内联进 bundle：弹窗点开即用，不依赖宿主路由或磁盘。
+ * 正文开头的「更新日志」标题由弹窗标题承担，这里先去掉，避免重复。
+ */
+async function changelog() {
+  const text = toLf(await readFile(join(here, 'CHANGELOG.md'), 'utf8')).replace(/^#\s+[^\n]*\n+/u, '')
+  return `  const IDE_CHANGELOG = ${JSON.stringify(text)}`
+}
+
 const fragments = []
 for (const name of files) {
   const text = toLf(await readFile(join(sourceDir, name), 'utf8'))
@@ -110,6 +119,7 @@ window.__ModuleLoader__.load({
 ${await dictionary('en')}
 ${await dictionary('zh')}
 ${await guides()}
+${await changelog()}
 
     const IDE_FONT_CSS = ${JSON.stringify(fontCss)}
 

@@ -935,5 +935,8 @@
   "feedbackIdeaTitle": "体验建议",
   "feedbackIdeaHint": "新功能、交互流程或使用体验改进",
   "feedbackExisting": "查看已有反馈",
-  "feedbackClose": "关闭"
+  "feedbackClose": "关闭",
+  "changelogTitle": "变更日志",
+  "changelogGitHub": "在 GitHub 查看完整日志",
+  "changelogClose": "关闭"
 }

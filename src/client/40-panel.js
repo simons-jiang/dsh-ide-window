@@ -117,7 +117,7 @@ function IdeProjectMenu({ store, state, projects, tr, onSelectProject }) {
 }
 
 /** The toolbar. */
-function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat, onOpenFeedback, treeOpen, onToggleTree }) {
+function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSidebar, onBackToChat, onOpenChangelog, onOpenFeedback, treeOpen, onToggleTree }) {
   const treeShown = typeof treeOpen === 'boolean' ? treeOpen : state.treeVisible
   return h('div', { className: 'iw-toolbar' }, [
     h('button', {
@@ -184,7 +184,15 @@ function IdeToolbar({ store, state, tr, projects, onSelectProject, onToggleSideb
       title: tr('toggleNav'),
       onClick: onToggleSidebar,
     }, h(IdeSidebarIcon, { size: 15 })),
-    // 反馈放在最右侧，避免挤占项目名、分支、历史、搜索等主体功能。
+    // 变更日志紧挨反馈，两者都在最右侧，避免挤占项目名、分支、历史、搜索等主体功能。
+    h(IdeToolButton, {
+      key: 'changelog',
+      title: tr('changelogTitle'),
+      onClick: onOpenChangelog,
+    }, [
+      h(IdeMenuGlyph, { key: 'icon', kind: 'changelog', size: 15 }),
+      h('span', { key: 'label' }, tr('changelogTitle')),
+    ]),
     h(IdeToolButton, {
       key: 'feedback',
       title: tr('feedbackTitle'),
@@ -633,6 +641,7 @@ function IdeSetupDialog({ tr, open, busy, still, onCheck, onClose, store, pipeli
 const IDE_FEEDBACK_ISSUES_URL = 'https://github.com/simons-jiang/dsh-ide-window/issues'
 const IDE_FEEDBACK_BUG_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=bug_report.yml`
 const IDE_FEEDBACK_IDEA_URL = `${IDE_FEEDBACK_ISSUES_URL}/new?template=feedback.yml`
+const IDE_CHANGELOG_URL = 'https://github.com/simons-jiang/dsh-ide-window/blob/main/CHANGELOG.md'
 
 /** A small chooser that sends bug reports and experience ideas to GitHub Issues. */
 function IdeFeedbackDialog({ tr, open, onClose }) {
@@ -697,6 +706,50 @@ function IdeFeedbackDialog({ tr, open, onClose }) {
   ]))
 }
 
+/** 变更日志弹窗：展示构建时内联的 CHANGELOG.md 正文。 */
+function IdeChangelogDialog({ tr, open, onClose }) {
+  useEffect(() => {
+    if (open !== true) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    globalThis.addEventListener('keydown', onKey)
+    return () => globalThis.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (open !== true) return null
+
+  return h('div', {
+    key: 'backdrop',
+    className: 'iw-setup-backdrop',
+    onPointerDown: onClose,
+  }, h('div', {
+    key: 'card',
+    className: 'iw-setup iw-changelog',
+    role: 'dialog',
+    'aria-modal': 'true',
+    'aria-label': tr('changelogTitle'),
+    onPointerDown: (event) => event.stopPropagation(),
+  }, [
+    h('div', { key: 'title', className: 'iw-setup-title' }, tr('changelogTitle')),
+    h('div', { key: 'body', className: 'iw-changelog-body' }, h(IdeFloatMarkdown, { text: IDE_CHANGELOG, tr })),
+    h('div', { key: 'footer', className: 'iw-changelog-footer' }, [
+      h('a', {
+        key: 'github',
+        className: 'iw-feedback-existing',
+        href: IDE_CHANGELOG_URL,
+        target: '_blank',
+        rel: 'noreferrer',
+      }, tr('changelogGitHub')),
+      h('button', {
+        key: 'close',
+        type: 'button',
+        className: 'iw-btn',
+        onClick: onClose,
+      }, tr('changelogClose')),
+    ]),
+  ]))
+}
+
 /** The centre panel entry. */
 /** How many times the panel body has rendered; a probe can read it. */
 let idePanelRenders = 0
@@ -749,6 +802,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
   // 宿主回报的三件套版本：弹窗据此说清「没装」还是「装了但版本不对」。
   const [setupPipeline, setSetupPipeline] = useState(null)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [changelogOpen, setChangelogOpen] = useState(false)
   useEffect(() => {
     let cancelled = false
     void ideDoctorQuery().then((found) => {
@@ -992,7 +1046,7 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
     },
   }, [
     h(IdeStyles, { key: 'style' }),
-    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat, onOpenFeedback: () => setFeedbackOpen(true), treeOpen, onToggleTree: toggleTree }),
+    h(IdeToolbar, { key: 'toolbar', store, state, tr, projects, onSelectProject: selectProject, onToggleSidebar, onBackToChat, onOpenChangelog: () => setChangelogOpen(true), onOpenFeedback: () => setFeedbackOpen(true), treeOpen, onToggleTree: toggleTree }),
     h('div', { key: 'toasts', className: 'iw-toast-layer', 'aria-live': 'polite' }, notice),
     state.themeMenu === true
       ? h(IdeThemePopup, { key: 'themepopup', store, themeId: ideIsThemeId(state.theme) ? state.theme : '', tr })
@@ -1055,6 +1109,12 @@ function IdePanel({ t, store, translate, onBackToChat, onToggleSidebar, onEnter,
       tr,
       open: feedbackOpen,
       onClose: () => setFeedbackOpen(false),
+    }),
+    h(IdeChangelogDialog, {
+      key: 'changelog',
+      tr,
+      open: changelogOpen,
+      onClose: () => setChangelogOpen(false),
     }),
     h('div', { key: 'workarea', className: 'iw-workarea' }, [
       h('div', { key: 'body', className: 'iw-body' }, [

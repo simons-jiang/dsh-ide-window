@@ -2070,9 +2070,9 @@ function ideFloatInline(text, prefix = '', tr, options) {
       const url = token.slice(1, -1)
       nodes.push(h('a', { key, className: 'iw-float-md-link', href: url, target: '_blank', rel: 'noreferrer' }, url))
     } else if (token.startsWith('**') || token.startsWith('__')) {
-      nodes.push(h('strong', { key }, token.slice(2, -2)))
+      nodes.push(h('strong', { key }, ideFloatInline(token.slice(2, -2), `${key}s`, tr, options)))
     } else if (token.startsWith('~~')) {
-      nodes.push(h('del', { key }, token.slice(2, -2)))
+      nodes.push(h('del', { key }, ideFloatInline(token.slice(2, -2), `${key}s`, tr, options)))
     } else if (/^https?:\/\//.test(token)) {
       const trimmed = token.replace(/[.,;:!?]+$/, '')
       const href = ideFloatSafeUrl(trimmed)
@@ -2082,7 +2082,7 @@ function ideFloatInline(text, prefix = '', tr, options) {
         if (trimmed !== token) pushText(token.slice(trimmed.length))
       }
     } else {
-      nodes.push(h('em', { key }, token.slice(1, -1)))
+      nodes.push(h('em', { key }, ideFloatInline(token.slice(1, -1), `${key}s`, tr, options)))
     }
     last = match.index + token.length
   }

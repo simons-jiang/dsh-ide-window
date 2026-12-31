@@ -273,6 +273,7 @@ tail -f /tmp/dsh-ide-test/logs/dsh-ide-window.log # 自测实例
 ### 4.1 工作区与代码视图
 - **返回对话按钮**：工具栏最左的对话泡泡图标（`iw-back-chat`，`title` 走 `ideShortcutTip`）。按钮 28×28、16px 图标、1px regular 描边，与窗口条相邻的侧栏开关 / 新建会话同为 DSH `.iconButton` 规格；网页版它就是工具栏第一颗按钮。macOS / Windows 桌面端窗口条占掉一部分顶部留白（`--dsh-frame-top-clearance`），靠 `data-platform='darwin'` / `data-windows-titlebar` 选择器把它绝对定位到窗口条里：macOS `top: 11px; left: var(--dsh-frame-leading-clearance, 8px)`（变量连控件后的 8px 空气一起算，直接接上就是同一节奏），Windows 按剩余留白垂直居中、`left: 8px`。
 - **使用反馈**：工具栏最右侧、所有主体操作按钮之后的「使用反馈」按钮打开 `IdeFeedbackDialog`（复用 `iw-setup-backdrop` / `iw-setup` 的模态框样式）。放在右边是为了不挤占项目名、分支、历史、搜索等主体功能。两个选项分别打开仓库的 GitHub Issue Forms（`.github/ISSUE_TEMPLATE/bug_report.yml` / `feedback.yml`），底部还有「查看已有反馈」和关闭；链接是 `IDE_FEEDBACK_*` 常量，界面文字全部走 `feedback*` locale 键。按 Esc、点遮罩或点关闭都会关掉弹层。
+- **变更日志**：工具栏「使用反馈」左侧的「变更日志」按钮打开 `IdeChangelogDialog`（同样复用 `iw-setup-backdrop` / `iw-setup`，卡片内滚动）。正文由 `build.mjs` 从 `CHANGELOG.md` 内联为 `IDE_CHANGELOG`（去掉开头 `# 更新日志` 标题），再用 `IdeFloatMarkdown` 渲染；底部有「在 GitHub 查看完整日志」与「关闭」。发版时如果包含来自 Issue / 反馈的修复，要在该版本下用 `### 致谢` 写明反馈者（附 Issue 链接）并感谢修复 PR 的作者。按 Esc、点遮罩或点关闭都会关掉弹层。
 - 文件树：按需展开/筛选/拖宽/实时刷新/VCS 条；编辑器习惯的排序（文件夹在前，组内不区分大小写、自然排序 `file2` < `file10`）
 - 文件树 VCS 着色：**有改动**的文件名蓝绿色（`#2fa79a`）、**新增/未跟踪**棕红色（`#b35f3d`）；数据来自 `/dsh-ide/status`（`state.vcs`，`path → 两位 porcelain 码`），在根目录确定、工作区变更帧（250ms 合并）、窗口聚焦、手动刷新时更新
 - 文件图标：文件夹 20px；`.java` 按声明类型显示 `C`/`I`/`E`/`@`/`R` 徽标（`/dsh-ide/kinds`）；其他文件是文档轮廓 + 语言色首字母

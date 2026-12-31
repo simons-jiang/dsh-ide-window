@@ -935,5 +935,8 @@
   "feedbackIdeaTitle": "Share an idea",
   "feedbackIdeaHint": "New features or improvements to the workflow and experience",
   "feedbackExisting": "View existing feedback",
-  "feedbackClose": "Close"
+  "feedbackClose": "Close",
+  "changelogTitle": "Changelog",
+  "changelogGitHub": "View full changelog on GitHub",
+  "changelogClose": "Close"
 }

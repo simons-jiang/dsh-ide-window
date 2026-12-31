@@ -4070,6 +4070,39 @@ html.iw-select-code .iw-code .iw-vision {
   text-decoration: none;
 }
 .iw-feedback-existing:hover { text-decoration: underline; }
+/* 变更日志：标题与底部固定，中间 markdown 正文单独滚动。 */
+.iw-setup.iw-changelog {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100% - 48px));
+  max-height: calc(100% - 64px);
+  overflow: hidden;
+}
+.iw-changelog > .iw-setup-title { flex: none; }
+.iw-changelog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -10px;
+  padding: 4px 10px 8px;
+}
+.iw-changelog-body .iw-float-md { font-size: 13px; line-height: 1.7; }
+.iw-changelog-body .iw-float-md-h1 { margin: 20px 0 10px; font-size: 20px; }
+.iw-changelog-body .iw-float-md-h2 { margin: 22px 0 8px; font-size: 18px; }
+.iw-changelog-body .iw-float-md-h3 { margin: 12px 0 4px; font-size: 14px; }
+.iw-changelog-body .iw-float-md-h:first-child,
+.iw-changelog-body .iw-float-md-p:first-child { margin-top: 0; }
+.iw-changelog-body .iw-float-md-p { margin: 8px 0; }
+.iw-changelog-body .iw-float-md-list { margin: 6px 0; padding-left: 22px; }
+.iw-changelog-body .iw-float-md-list li:not(:first-child) { margin-top: 8px; }
+.iw-changelog-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
 /* 第一次进入时的语言选择：先选主语言，再给对应的安装引导。 */
 .iw-setup-choose { margin: 2px 0 16px; }
 .iw-setup-detected {

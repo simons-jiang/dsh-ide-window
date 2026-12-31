@@ -2,9 +2,24 @@
 
 本项目遵循 [语义化版本](https://semver.org/lang/zh-CN/)：修 bug 递增补丁号，新增功能递增次版本号。
 每次发版都会同步到 npm（`dsh-ide-window`），国内镜像（npmmirror）会在几分钟内跟上。
+只涉及 Issue 或外部反馈的修复，会在对应版本的「致谢」里注明反馈者，并感谢提交修复的贡献者。
 
 升级方式：DSH →「插件」→ 打开插件的「版本」区 →「检查更新」，或直接卸载后重新安装。
 （`link:` 本地安装不参与版本检查，拉取仓库即可。）
+
+## [0.7.7] — 2026-12-31
+
+### 新增
+
+- **工具栏「使用反馈」旁边新增「变更日志」入口**：点开就是随插件打包的完整更新记录，按版本列出新增、改进、修复与反馈者致谢；弹窗跟随当前主题并支持滚动浏览，查看某个版本改了什么不必再去仓库翻 `CHANGELOG.md`。
+
+### 修复
+
+- **Windows 下外部工具修改已打开的文件后，代码工作区不会自动刷新，必须手动点刷新或重新聚焦才看到新内容**：宿主推送的变化路径在 Windows 上是反斜杠，代码工作区内部用正斜杠比较，文件与目录的变化帧全被当成无关路径丢弃；现在比较前统一转成 POSIX 路径，实时刷新恢复正常。
+
+### 致谢
+
+- 感谢 [@dafeiyu-games](https://github.com/dafeiyu-games) 反馈 Windows 实时刷新不生效的问题（[#3](https://github.com/simons-jiang/dsh-ide-window/issues/3)），感谢 [@Raysnows](https://github.com/Raysnows) 提交修复（[#4](https://github.com/simons-jiang/dsh-ide-window/pull/4)）。
 
 ## [0.7.6] — 2026-12-30
 
@@ -12,6 +27,10 @@
 
 - **跨分支查看提交时，其他分支新增的文件点开就提示「该文件尚未纳入版本控制」**：原来在提交对比前会先按当前工作区索引判断是否跟踪，切到 `master` 看 `feature` 分支提交里的新增文件永远打不开 diff；现在只有工作树对比才判断未跟踪，提交对提交会直接按 `base`/`target` 生成 patch，其他分支新增的文件以及当前分支已删除文件的历史 diff 都能正常展示。
 - **查看根提交（第一个提交）里的文件报 `invalid-revision`**：根提交没有父提交，`<sha>^` 解析失败导致 diff 打不开；现在会回退到 `git show` 展示该提交自己的 patch，其他非法父提交仍会被拒绝。
+
+### 致谢
+
+- 感谢 [@JamieYoungYang](https://github.com/JamieYoungYang) 反馈跨分支查看提交时新增文件打不开的问题（[#1](https://github.com/simons-jiang/dsh-ide-window/issues/1)），感谢 [@Raysnows](https://github.com/Raysnows) 提交修复（[#2](https://github.com/simons-jiang/dsh-ide-window/pull/2)）。
 
 ## [0.7.5] — 2026-12-30
 
